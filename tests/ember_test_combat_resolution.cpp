@@ -246,6 +246,24 @@ int main() {
     }
 
     {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        match.fighter(0).set_forge_heat_for_test(2);
+
+        // Charged Ember Burst without three Forge Heat stacks must not
+        // create the persistent Flame Ring trap.
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        for (int i = 0; i < 8; ++i) tick(match, input);
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        const Match::Snapshot snapshot = match.capture_state();
+        for (const Match::TrapState& trap : snapshot.traps)
+            assert(!trap.active);
+    }
+
+    {
         Arena arena;
         Fighter fighter(0, arena);
         fighter.set_invuln_frames_for_test(2);
