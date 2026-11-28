@@ -793,7 +793,8 @@ void Match::update(const InputManager& input) {
             const bool forward = attacker.facing() > 0 ? right : left;
             const bool backward = attacker.facing() > 0 ? left : right;
 
-            const int charge_bonus = std::min(4, target.grab_hold_ticks() / 10);
+            const int charge_bonus = std::clamp(
+                (combat::kGrabHoldMaxTicks - target.grab_hold_ticks()) / 10, 0, 4);
             const int throw_damage = combat::kGrabThrowDamage + charge_bonus;
             const double weight_scale =
                 100.0 / static_cast<double>(target.profile().weight);
