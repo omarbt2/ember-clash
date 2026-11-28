@@ -270,6 +270,9 @@ void Fighter::stun_for(int frames) {
     hooks_.stone_guard_charging = false;
     hooks_.stone_guard_released = false;
     hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
 }
 
 Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing, bool is_grab) {
@@ -316,6 +319,9 @@ void Fighter::advance_attack() {
         hooks_.stone_guard_charging = false;
         hooks_.stone_guard_released = false;
         hooks_.stone_guard_charge_ticks = 0;
+        hooks_.ember_burst_charging = false;
+        hooks_.ember_burst_released = false;
+        hooks_.ember_burst_charge_ticks = 0;
     }
 }
 
@@ -354,6 +360,23 @@ void Fighter::update(const PlayerIntent& motion_intent,
         }
     }
 
+    // Kaelen can hold Ember Burst for up to 40 ticks. The move clock
+    // pauses during charge; the captured Forge Heat is already consumed.
+    if (fighter_id_ == FighterId::KaelenAshforge
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::NeutralSpecial
+        && hooks_.ember_burst_charging) {
+        if (combat_intent.special_released || !combat_intent.special_held) {
+            hooks_.ember_burst_charging = false;
+            hooks_.ember_burst_released = true;
+            attack_frame_ = 0;
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+        } else if (hooks_.ember_burst_charge_ticks < 40) {
+            ++hooks_.ember_burst_charge_ticks;
+        }
+    }
+
     const bool started_tick_in_air_hitstun = state_ == State::Hitstun && !grounded_;
     if (started_tick_in_air_hitstun && combat_intent.shield_pressed) {
         tech_buffer_ticks_ = physics::kTechInputBufferTicks;
@@ -369,7 +392,8 @@ void Fighter::update(const PlayerIntent& motion_intent,
             di_reference_velocity_ = Vec2{0.0, 0.0};
         }
     }
-    if (state_ == State::Attacking && !hooks_.stone_guard_charging)
+    if (state_ == State::Attacking
+        && !hooks_.stone_guard_charging && !hooks_.ember_burst_charging)
         advance_attack();
     if (state_ == State::Dodge) {
         if (++dodge_frame_ >= combat::kDodgeFrames) {
@@ -643,6 +667,11 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
             && (fighter_id_ != FighterId::TorgaStonehide
                 || snapshot.state != State::Attacking
                 || snapshot.current_attack_id != AttackId::NeutralSpecial))
+        || ((snapshot.hooks.ember_burst_charging
+             || snapshot.hooks.ember_burst_released)
+            && (fighter_id_ != FighterId::KaelenAshforge
+                || snapshot.state != State::Attacking
+                || snapshot.current_attack_id != AttackId::NeutralSpecial))
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
         || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
@@ -770,6 +799,9 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hooks_.stone_guard_charging = false;
     hooks_.stone_guard_released = false;
     hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
 }
 
 Aabb Fighter::active_hitbox() const {
