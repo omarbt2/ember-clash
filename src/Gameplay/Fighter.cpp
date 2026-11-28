@@ -864,6 +864,8 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hooks_.ember_burst_charging = false;
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
 }
 
 Aabb Fighter::active_hitbox() const {
