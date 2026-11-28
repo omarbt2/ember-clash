@@ -113,7 +113,7 @@ bool parse_hitbox(const Value& value, int startup, int active,
                   std::vector<std::string>& warnings) {
     if (value.as_object() == nullptr) return fail(error, source, path + ": expected object");
     collect_unknown_fields(value, {"t0", "t1", "shape", "off", "size", "damage",
-                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "fx"},
+                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "min_heat", "fx"},
                            path, warnings);
     if (!read_integer(value, "t0", startup, startup + active - 1, out.t0, error, source, path) ||
         !read_integer(value, "t1", startup, startup + active - 1, out.t1, error, source, path)) return false;
@@ -137,6 +137,17 @@ bool parse_hitbox(const Value& value, int startup, int active,
         !read_integer(value, "kb_scale", 0, 100, out.knockback_scale, error, source, path) ||
         !read_integer(value, "hitstun", 0, 180, out.hitstun, error, source, path) ||
         !read_integer(value, "group", 0, 255, out.group, error, source, path)) return false;
+
+    // Optional character-hook gate. Generic hitboxes default to zero heat;
+    // Kaelen's charged specials can author later hit groups at Heat 3.
+    if (const Value* min_heat = value.find("min_heat")) {
+        const double* number = min_heat->as_number();
+        if (number == nullptr || std::floor(*number) != *number
+            || *number < 0.0 || *number > 3.0) {
+            return fail(error, source, path + ".min_heat: expected integer in range [0, 3]");
+        }
+        out.min_heat = static_cast<int>(*number);
+    }
 
     if (const Value* effect = value.find("fx")) {
         const auto* text = effect->as_string();
