@@ -119,6 +119,14 @@ int main() {
     assert(starter.moves.front().id == "jab");
     assert(starter.moves.front().hitboxes.front().knockback_scale == 4);
     assert(starter.moves.back().id == "special_d");
+    const auto grab_move = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "grab"; });
+    assert(grab_move != starter.moves.end());
+    assert(grab_move->category == "grab");
+    assert(grab_move->startup == 6 && grab_move->active == 3
+           && grab_move->recovery == 24);
+    assert(grab_move->hitboxes.size() == 1U);
+    assert(grab_move->hitboxes[0].damage == 0);
     const auto phoenix = std::find_if(starter.moves.begin(), starter.moves.end(),
         [](const data::MoveDefinition& move) { return move.id == "special_u"; });
     assert(phoenix != starter.moves.end());
