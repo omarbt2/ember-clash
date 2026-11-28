@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | DRAFT - pending owner review |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (profile and core hook slice integrated; unique moves, matchup simulation, balance, and full build remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -35,7 +35,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
-assets/data/fighters, src/Gameplay hooks, tools/matchup_sim
+`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, focused P4 tests; `assets/data/fighters` and `tools/matchup_sim` remain open.
 
 ## Technical references
 Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
@@ -44,7 +44,10 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: move tests, hook tests, matchup sim. Manual: 2 playtesters, 3 sessions. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+Targeted profile and hook tests are present; standalone strict GCC/Clang execution is recorded in [P4 runtime slice evidence](../evidence/p4-character-runtime-slice-2026-11-28.md). Full SDL-linked Release build, full CTest, matchup sim, Windows/WASM, and manual playtests remain UNVERIFIED.
+
+## Latest implementation evidence
+[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md).
 
 ## Acceptance checklist
 - [ ] all moves reachable; 40-60% win rate band
