@@ -14,7 +14,7 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 
 ---
 
-Baseline (PARTIALLY VERIFIED): 16 `AttackId`s, schema-1 JSON move catalog wired into Match, data-driven AABB/circle hitboxes, per-swing hit groups, deterministic same-tick trades, direct hitbox priority/clank, eight-move staleness, hit-stop, shield/parry/dodge, P4 fighter identity/weight, Forge Heat, Torga armor, and charge/release character specials. Grab/throw, projectiles/traps, counters/reflectors, and the 19-move target remain incomplete.
+Baseline (PARTIALLY VERIFIED): 16 `AttackId`s, schema-1 JSON move catalog wired into Match, data-driven AABB/circle hitboxes, per-swing hit groups, deterministic same-tick trades, direct hitbox priority/clank, eight-move staleness, hit-stop, shield/parry/dodge, P4 fighter identity/weight, Forge Heat, Torga armor, and charge/release character specials. Grab/throw, projectiles, generic traps, counters/reflectors, and the 19-move target remain incomplete. The fixed Match trap pool currently backs only Kaelen's Flame Ring.
 
 ## 1. Attack state machine
 `Idle -> Startup -> Active -> Recovery -> Idle`, with cancel windows. Frame index counts ticks from 0. Active window = `[startup, startup+active)` (matches `attack_frame_is_active`). Buffering: a press during the last 6 ticks of recovery executes on first actionable tick (04).
@@ -43,8 +43,8 @@ Grab 6 startup, 3 active, ~24 recovery (initial). Beats shield, loses to dodge a
 ## 9. Projectiles (MISSING; P3)
 Entity `{owner, fighter_slot, spawn_tick, lifetime_ticks, pos, vel, shape, group, reflect_count, destroyable_hp}`. Ownership = spawning fighter slot; lifetime capped (<= 300 ticks); max live projectiles per fighter and per match (16/64 budgets, 20). Projectile vs projectile: higher priority destroys lower; equal cancels both. Reflector flips owner (reflect_count++ to cap 2). Projectile persists when owner dies unless `die_with_owner`.
 
-## 10. Traps (MISSING)
-Placed entities with arming time, limit per owner, and visible lifetime; teams do not trigger own team's traps (setting).
+## 10. Traps (PARTIALLY IMPLEMENTED)
+Match owns a fixed four-slot, value-only trap pool. Active trap state contains owner slot, AABB bounds, damage/knockback, lifetime, and per-player rehit ticks; it is included in Match Snapshot v8, restore validation, and state hash. Kaelen's 3-Heat Ember Burst spawns a 60-tick Flame Ring with 15-tick rehit cooldown, and traps persist after their owner is KO'd. Generic JSON-authored trap types, arming delay, owner/team policies, placement limit configuration, and broader lifetime tests remain open.
 
 ## 11. Counters and reflectors
 MISSING in P3. Target design: counter window = N ticks; qualifying hits are negated and trigger a retaliation; counters lose to grabs. Reflector active ticks are authored in fighter data.
