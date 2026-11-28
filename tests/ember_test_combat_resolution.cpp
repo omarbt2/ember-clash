@@ -63,6 +63,9 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+        // Keep the two jab hitboxes just apart: both can hit the opposing
+        // hurtbox, but the active hitboxes do not collide with one another.
+        match.fighter(1).body().x = 252.0f;
 
         // Both jabs are active on the same simulation tick and overlap.
         // Resolving one fighter first must not erase the opponent's already
@@ -76,6 +79,26 @@ int main() {
         assert(match.fighter(1).damage_percent() == 4);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Hitstun);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // The jab hitboxes overlap directly. Equal-priority attacks clank:
+        // neither deals damage and both fighters enter the 10-tick recovery.
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 0);
+        assert(match.fighter(1).damage_percent() == 0);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(match.fighter(0).hitstun_frames() == combat::kClankRecoveryTicks);
+        assert(match.fighter(1).hitstun_frames() == combat::kClankRecoveryTicks);
     }
 
     {
