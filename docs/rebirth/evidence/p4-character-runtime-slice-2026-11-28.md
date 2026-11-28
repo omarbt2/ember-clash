@@ -17,7 +17,7 @@ Working branch: `work/p4-two-fighters-start-2026-11-28`
 
 Base: `c7886287c4541ca941a8ed9f5fa23f9ba1c77a78`
 
-Latest checkpoint at writing: `481e1aef7215812a1f4b79a7f2c25b6636078301`
+Latest checkpoint at writing: `deff65194f88cec07c792dc2d0007fa588b873c6`
 
 P3's data-driven move catalog and Match active-hitbox resolver were preserved as the integration base. The P4 changes were applied on a separate branch; neither the P3 source branch nor the default branch was rewritten.
 
@@ -32,9 +32,10 @@ P3's data-driven move catalog and Match active-hitbox resolver were preserved as
 - Added Torga armor stamina, armor windows, damage threshold, stamina cost, break cooldown, and regeneration.
 - Added grab bypass as an explicit receive-hit parameter for the later P3 grab resolver.
 - Included fighter identity and hook state in Fighter snapshots and Match state hashing.
-- Bumped Match snapshot schema from version 2 to version 3 in declaration, capture, and restore validation.
+- Bumped Match snapshot schema to version 4 in declaration, capture, and restore validation as P3 per-swing hit-group masks were added.
 - Reset character hook state on respawn, rematch, and KO.
 - Added focused profile and hook tests to the CMake-discovered test directory.
+- Added a max-Forge-Heat-only Rising Phoenix second hitbox group using the P3 `min_heat` keyframe gate.
 
 ## Targeted verification
 
@@ -48,11 +49,13 @@ This does NOT verify the full SDL-linked executable, the complete CTest suite, W
 
 ## P3 status retained
 
+The current P3 runtime also has per-group hit consumption, a simultaneous-trade resolver, and `min_heat` gating; see [P3 trade and multi-hit evidence](p3-trades-multihit-2026-11-28.md).
+
 P3 remains IN PROGRESS — PARTIALLY VERIFIED. The current catalog has 16 AttackId-backed moves against the 19-move target. Grab/throws, projectile and trap entities, priority/clank/trade rules, broader scenario coverage, and full SDL-linked integration remain open.
 
 ## P4 still open
 
-- Full unique move behavior is not complete: Kaelen's charge/ring, Flare Dash follow-up/trail, Phoenix second hit, Ground Slam landing behavior; Torga's hold/release shove, wall/ledge-terminated Boulder Charge, Rockfall landing slam, and Quake Stomp.
+- Full unique move behavior is not complete: Kaelen's charged Ember Burst/flame ring, Flare Dash follow-up/trail, Ground Slam landing behavior; Torga's hold/release shove, wall/ledge-terminated Boulder Charge, Rockfall landing slam, and Quake Stomp. Kaelen's Phoenix second hit is now gated by maximum Forge Heat, but requires in-game balance and playtest validation.
 - Per-fighter move catalog data and frame-exact tests for every move remain open.
 - Matchup simulation, AI-vs-AI balance iteration, and supervised 2-player playtests remain open.
 - Character-specific animation, VFX, audio, and complete roster presentation belong to later art/animation work and are not claimed here.
