@@ -31,7 +31,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Per-swing hit groups are tracked and snapshotted; optional `min_heat` gates are evaluated against the fighter's captured special heat. Match gathers both active attacks before applying hits so simultaneous trades are not erased by fighter iteration order. Full SDL-linked CTest remains pending CI.
 3. Grab/throw states — MISSING
 4. Projectile and trap entities in snapshot — MISSING
-5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; priority/clank — MISSING
+5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; direct hitbox clank and 9-point priority are now implemented with regression coverage; counters/reflectors remain MISSING
 6. Scenario DSL and per-move tests — PARTIALLY VERIFIED; deterministic trade and multi-hit regression cases are now present
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
