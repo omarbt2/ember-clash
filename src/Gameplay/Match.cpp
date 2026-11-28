@@ -655,6 +655,25 @@ void Match::update(const InputManager& input) {
                 pending.hitboxes = data::hitboxes_at_tick(
                     *move, attacker.attack_frame(), attacker.body(), pending.facing,
                     pending.heat_stacks);
+                if (attacker.fighter_id() == FighterId::KaelenAshforge
+                    && pending.move == AttackId::SideSpecial
+                    && attacker.flare_followup_active_ticks() > 0
+                    && !attacker.has_hit_group(1)) {
+                    const Aabb& body = attacker.body();
+                    data::ActiveHitbox followup{};
+                    followup.shape = data::HitboxShape::Aabb;
+                    followup.bounds = Aabb{
+                        pending.facing > 0 ? body.x + body.w - 2.0f : body.x - 42.0f,
+                        body.y + 10.0f, 44.0f, 34.0f
+                    };
+                    followup.damage = 5;
+                    followup.angle = 34;
+                    followup.base_knockback = 5;
+                    followup.knockback_scale = 4;
+                    followup.hitstun = 14;
+                    followup.group = 1;
+                    pending.hitboxes.push_back(followup);
+                }
             } else {
                 const Aabb legacy = attacker.active_hitbox();
                 if (legacy.w > 0.0f && legacy.h > 0.0f) {
@@ -1139,6 +1158,9 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.ember_burst_released ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_charge_ticks);
         mix32(fighter_state.hooks.ember_ring_spawned ? 1u : 0u);
+        mix32(fighter_state.hooks.flare_followup_available ? 1u : 0u);
+        mix32(fighter_state.hooks.flare_followup_window_ticks);
+        mix32(fighter_state.hooks.flare_followup_active_ticks);
         mix32(static_cast<std::uint32_t>(fighter_state.grabbed_by_player + 1));
         mix32(static_cast<std::uint32_t>(fighter_state.grab_hold_ticks));
         mix32(static_cast<std::uint32_t>(fighter_state.grab_pummel_cooldown_ticks));
