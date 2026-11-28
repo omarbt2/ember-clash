@@ -223,6 +223,8 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
     if (atk.requires_ground && !grounded_) return false;
     if (atk.requires_air    &&  grounded_) return false;
     if (atk.once_per_airtime && up_special_used_) return false;
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && requested == AttackId::NeutralSpecial && !grounded_) return false;
 
     if (requested == AttackId::SideSpecial && back) facing_ = -facing_;
 
@@ -265,6 +267,9 @@ void Fighter::stun_for(int frames) {
     guard_frames_ = 0;
     hooks_.armor_frames = 0;
     hooks_.special_heat_snapshot = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
 }
 
 Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing, bool is_grab) {
@@ -308,6 +313,9 @@ void Fighter::advance_attack() {
         attack_has_hit_    = false;
         hit_groups_.fill(0);
         hooks_.special_heat_snapshot = 0;
+        hooks_.stone_guard_charging = false;
+        hooks_.stone_guard_released = false;
+        hooks_.stone_guard_charge_ticks = 0;
     }
 }
 
@@ -324,6 +332,28 @@ void Fighter::update(const PlayerIntent& motion_intent,
     tick_fighter_hooks(fighter_id_, hooks_);
     if (ledge_lockout_ticks_ > 0) --ledge_lockout_ticks_;
 
+    // Torga's Stone Guard freezes its attack clock while the special button
+    // is held. Armor is refreshed during the hold unless stamina is broken.
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::NeutralSpecial
+        && hooks_.stone_guard_charging) {
+        if (combat_intent.special_released || !combat_intent.special_held) {
+            hooks_.stone_guard_charging = false;
+            hooks_.stone_guard_released = true;
+            hooks_.armor_frames = 0;
+            attack_frame_ = 0;
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+        } else {
+            if (hooks_.stone_guard_charge_ticks < 60)
+                ++hooks_.stone_guard_charge_ticks;
+            hooks_.armor_frames =
+                hooks_.armor_cooldown_ticks == 0 && hooks_.armor_stamina > 0
+                ? 20 : 0;
+        }
+    }
+
     const bool started_tick_in_air_hitstun = state_ == State::Hitstun && !grounded_;
     if (started_tick_in_air_hitstun && combat_intent.shield_pressed) {
         tech_buffer_ticks_ = physics::kTechInputBufferTicks;
@@ -339,7 +369,8 @@ void Fighter::update(const PlayerIntent& motion_intent,
             di_reference_velocity_ = Vec2{0.0, 0.0};
         }
     }
-    if (state_ == State::Attacking) advance_attack();
+    if (state_ == State::Attacking && !hooks_.stone_guard_charging)
+        advance_attack();
     if (state_ == State::Dodge) {
         if (++dodge_frame_ >= combat::kDodgeFrames) {
             dodge_frame_ = 0;
@@ -731,6 +762,9 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hit_groups_.fill(0);
     hooks_.armor_frames = 0;
     hooks_.special_heat_snapshot = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
 }
 
 Aabb Fighter::active_hitbox() const {
