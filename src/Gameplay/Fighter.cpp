@@ -76,13 +76,19 @@ Vec2 apply_gravity_only(Vec2 v, bool fast_fall_held) {
 } // namespace
 
 Fighter::Fighter(int player_index, const Arena& arena)
+    : Fighter(player_index, arena, default_fighter_for_slot(player_index)) {}
+
+Fighter::Fighter(int player_index, const Arena& arena, FighterId fighter_id)
     : player_index_(player_index),
+      fighter_id_(fighter_id),
       sprite_(std::make_unique<Sprite>(Sprite::build_animation_strip(
           art::palette_for(player_index, art::color_blind_enabled())))) {
+    reset_fighter_hooks(hooks_);
     respawn(arena);
 }
 
 void Fighter::respawn(const Arena& arena) {
+    reset_fighter_hooks(hooks_);
     body_.x = arena.spawn_x(player_index_);
     body_.y = arena.spawn_y() - kHeight;  // feet flush with the spawn y
     body_.w = kWidth;
@@ -132,6 +138,7 @@ void Fighter::set_respawn_invuln_ticks(int ticks) {
 // Used by Match::reset() to wipe a rematch's per-fighter state back to a
 // fresh match. Resets stocks, damage, and any in-progress attack/hitstun.
 void Fighter::reset_for_rematch() {
+    reset_fighter_hooks(hooks_);
     stocks_        = combat::kStartingStocks;
     surge_meter_   = 0;
     shield_ = combat::kShieldMax; guard_frames_ = 0; dodge_frame_ = 0;
@@ -227,6 +234,7 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
         if (atk.self_vy < 0.0f) grounded_ = false;
     }
     if (atk.once_per_airtime) up_special_used_ = true;
+    fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
     return true;
 }
 
@@ -251,9 +259,11 @@ void Fighter::stun_for(int frames) {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     guard_frames_ = 0;
+    hooks_.armor_frames = 0;
+    hooks_.special_heat_snapshot = 0;
 }
 
-Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing) {
+Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing, bool is_grab) {
     if (dead_ || invuln_frames_ > 0) return HitOutcome::Ignored;
     if (dodge_invulnerable()) {
         add_surge(combat::kSurgeGainDodge);
@@ -274,6 +284,11 @@ Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int a
         }
         return HitOutcome::Blocked;
     }
+    if (fighter_hook_absorb_armor(fighter_id_, hooks_, damage, is_grab)) {
+        damage_percent_ = std::min(combat::kMaxDamagePercent, damage_percent_ + damage);
+        add_surge(damage * combat::kSurgeGainPerDamageTaken);
+        return HitOutcome::Armored;
+    }
     apply_hit(damage, kb, hitstun);
     add_surge(damage * combat::kSurgeGainPerDamageTaken);
     return HitOutcome::Hit;
@@ -287,6 +302,7 @@ void Fighter::advance_attack() {
         current_attack_id_ = AttackId::None;
         attack_frame_      = 0;
         attack_has_hit_    = false;
+        hooks_.special_heat_snapshot = 0;
     }
 }
 
@@ -300,6 +316,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
     if (dodge_cooldown_ > 0) --dodge_cooldown_;
     if (parry_flash_ > 0) --parry_flash_;
     if (surge_frames_ > 0) --surge_frames_;
+    tick_fighter_hooks(fighter_id_, hooks_);
     if (ledge_lockout_ticks_ > 0) --ledge_lockout_ticks_;
 
     const bool started_tick_in_air_hitstun = state_ == State::Hitstun && !grounded_;
@@ -451,7 +468,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
         if (drop_through) effective_intent.jump_pressed = false;
         const MotionState in{velocity_, grounded_, jumps_remaining_,
                              jump_buffer_ticks_, coyote_ticks_};
-        const MotionResult out = step_motion(in, effective_intent);
+        const MotionResult out = step_motion(in, effective_intent, profile().motion);
         velocity_ = out.velocity;
         jumps_remaining_ = out.jumps_remaining;
         jump_buffer_ticks_ = out.jump_buffer_ticks;
@@ -568,7 +585,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
 
 Fighter::Snapshot Fighter::capture_state() const {
     return Snapshot{
-        player_index_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
+        player_index_, fighter_id_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
         jump_buffer_ticks_, coyote_ticks_, dead_, damage_percent_, facing_,
         state_, current_attack_id_, attack_frame_, attack_has_hit_,
         hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
@@ -576,12 +593,14 @@ Fighter::Snapshot Fighter::capture_state() const {
         parry_flash_, up_special_used_, air_dodge_used_,
         ledge_invulnerability_used_, tech_buffer_ticks_,
         tech_frames_, ledge_lockout_ticks_, ledge_hang_ticks_,
-        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture()
+        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture(), hooks_
     };
 }
 
 bool Fighter::restore_state(const Snapshot& snapshot) {
     if (snapshot.player_index != player_index_
+        || snapshot.fighter_id != fighter_id_
+        || !fighter_hook_state_is_valid_for(fighter_id_, snapshot.hooks)
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
         || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
@@ -661,8 +680,17 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     ledge_climb_x_ = snapshot.ledge_climb_x;
     ledge_platform_top_ = snapshot.ledge_platform_top;
     anim_driver_ = candidate;
+    hooks_ = snapshot.hooks;
     if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
     return true;
+}
+
+void Fighter::on_ko() {
+    dead_ = true;
+    reset_fighter_hooks(hooks_);
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
 }
 
 void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
@@ -692,6 +720,8 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     current_attack_id_ = AttackId::None;
     attack_frame_      = 0;
     attack_has_hit_    = false;
+    hooks_.armor_frames = 0;
+    hooks_.special_heat_snapshot = 0;
 }
 
 Aabb Fighter::active_hitbox() const {
