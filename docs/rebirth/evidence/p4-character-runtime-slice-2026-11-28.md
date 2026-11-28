@@ -1,5 +1,14 @@
 # P4 Character Runtime Slice — 2026-11-28
 
+| Field | Value |
+|---|---|
+| Purpose | Evidence record for the first P4 character runtime slice. |
+| Status | PARTIALLY VERIFIED — not the P4 exit gate. |
+| Owner | Project owner (omarbt2). |
+| Revision date | 2026-11-28 |
+
+Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN.
+
 Status: PARTIALLY VERIFIED. This is an implementation checkpoint, not the P4 exit gate.
 
 ## Source checkpoint
