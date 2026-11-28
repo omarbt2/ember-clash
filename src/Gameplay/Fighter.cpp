@@ -281,6 +281,7 @@ void Fighter::stun_for(int frames) {
     hooks_.ember_burst_charging = false;
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
@@ -332,6 +333,7 @@ void Fighter::advance_attack() {
         hooks_.ember_burst_charging = false;
         hooks_.ember_burst_released = false;
         hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
         staleness_recorded_this_swing_ = false;
         staleness_multiplier_for_current_swing_ = 1.0;
     }
@@ -688,10 +690,14 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
                 || snapshot.state != State::Attacking
                 || snapshot.current_attack_id != AttackId::NeutralSpecial))
         || ((snapshot.hooks.ember_burst_charging
-             || snapshot.hooks.ember_burst_released)
+             || snapshot.hooks.ember_burst_released
+             || snapshot.hooks.ember_ring_spawned)
             && (fighter_id_ != FighterId::KaelenAshforge
                 || snapshot.state != State::Attacking
                 || snapshot.current_attack_id != AttackId::NeutralSpecial))
+        || (snapshot.hooks.ember_ring_spawned
+            && (!snapshot.hooks.ember_burst_released
+                || snapshot.hooks.special_heat_snapshot < kForgeHeatMax))
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
         || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
@@ -865,6 +871,7 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hooks_.ember_burst_charging = false;
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
