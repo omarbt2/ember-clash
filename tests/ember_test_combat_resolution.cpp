@@ -128,6 +128,41 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+
+        // P2 is Torga. Holding Neutral Special charges Stone Guard, keeps
+        // armor active, and freezes the move clock. Releasing the key emits
+        // one forward shove whose damage scales with charge duration.
+        input.set_held_for_test(SDLK_KP_4, true);
+        tick(match, input);
+        assert(match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
+        assert(match.fighter(1).stone_guard_charging());
+        for (int i = 0; i < 20; ++i) tick(match, input);
+
+        assert(match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_charge_ticks() == 20);
+        assert(match.fighter(1).armor_active());
+        assert(match.fighter(0).damage_percent() == 0);
+
+        const Match::Snapshot charging_snapshot = match.capture_state();
+        input.poll_key_for_test(SDLK_KP_4, false);
+        tick(match, input);
+        assert(!match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_released());
+        assert(match.fighter(0).damage_percent() == 8); // 6 + 20/10
+        assert(!match.fighter(1).armor_active());
+
+        // Restoring a mid-charge checkpoint restores charge time and hold
+        // state, rather than accidentally resuming as a released shove.
+        assert(match.restore_state(charging_snapshot));
+        assert(match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_charge_ticks() == 20);
+        assert(match.fighter(1).armor_active());
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_grounded_for_test(false);
 
         // Neutral Air has two authored hit groups. Group 0 lands first;
