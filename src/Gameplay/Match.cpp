@@ -37,20 +37,28 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         ? combat::kSurgeDamageMul : 1.0;
     const double knockback_scale = attacker.surge_active()
         ? combat::kSurgeKnockbackMul : 1.0;
-    const int scaled_damage = static_cast<int>(std::lround(hitbox.damage * damage_scale));
+    const bool is_kaelen_special =
+        attacker.fighter_id() == FighterId::KaelenAshforge
+        && (attacker.current_attack_id() == AttackId::NeutralSpecial
+            || attacker.current_attack_id() == AttackId::SideSpecial
+            || attacker.current_attack_id() == AttackId::UpSpecial
+            || attacker.current_attack_id() == AttackId::DownSpecial);
+    const int heat_percent = is_kaelen_special
+        ? attacker.special_heat_percent() : 100;
+    const int scaled_damage = static_cast<int>(std::lround(
+        hitbox.damage * damage_scale * static_cast<double>(heat_percent) / 100.0));
 
-    // knockback = base * (1 + target_damage / divisor), then Surge scaling.
-    // P3 content formula: base + scaled damage growth. The roster's per-fighter
-    // weight table is not implemented yet, so runtime currently uses the neutral
-    // reference weight (100); the formula remains explicit for later data hookup.
-    constexpr double kReferenceWeight = 100.0;
+    // P3 content formula: authored base knockback plus damage growth. P4
+    // supplies the target's real archetype weight; Kaelen's weight 100 keeps
+    // the baseline unchanged while Torga's 135 reduces launch velocity.
     const double damage_after_hit = static_cast<double>(target.damage_percent()
                                                         + scaled_damage);
     const double damage_growth = static_cast<double>(hitbox.knockback_scale)
-        * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor)
-        * (100.0 / kReferenceWeight);
+        * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
+    const double weight_scale = 100.0 / static_cast<double>(target.profile().weight);
     const double kb = (static_cast<double>(hitbox.base_knockback) + damage_growth)
-                    * knockback_scale;
+                    * weight_scale * knockback_scale
+                    * static_cast<double>(heat_percent) / 100.0;
 
     // Content angle convention: degrees, 0 = forward, 90 = upward, 270 = downward.
     const double radians = static_cast<double>(hitbox.angle % 360)
@@ -78,6 +86,7 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
     }
     if (outcome == Fighter::HitOutcome::Hit) {
         attacker.add_surge(scaled_damage * combat::kSurgeGainPerDamageDealt);
+        attacker.record_successful_hit();
     }
     return outcome;
 }
@@ -314,7 +323,7 @@ void Match::update(const InputManager& input) {
     for (int i = 0; i < kFighterCount; ++i) {
         Fighter& f = *fighters_[i];
         if (!f.is_dead() && arena_.is_out_of_bounds(f.body())) {
-            f.set_dead_for_test(true);
+            f.on_ko();
             died_this_tick[static_cast<std::size_t>(i)] = true;
             if (f.stocks() > 0) {
                 f.set_stocks_for_test(f.stocks() - 1);
@@ -668,6 +677,15 @@ std::uint64_t Match::state_hash() const {
         mix_bool(f.is_grounded());
         mix_bool(f.is_dead());
         mix32(static_cast<std::uint32_t>(f.player_index()));
+        mix32(static_cast<std::uint32_t>(f.fighter_id()));
+        const Fighter::Snapshot fighter_state = f.capture_state();
+        mix32(fighter_state.hooks.forge_heat);
+        mix32(fighter_state.hooks.forge_heat_idle_ticks);
+        mix32(fighter_state.hooks.special_heat_snapshot);
+        mix32(fighter_state.hooks.armor_stamina);
+        mix32(fighter_state.hooks.armor_frames);
+        mix32(fighter_state.hooks.armor_regen_ticks);
+        mix32(fighter_state.hooks.armor_cooldown_ticks);
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
         mix32(static_cast<std::uint32_t>(f.stocks()));
         mix32(static_cast<std::uint32_t>(f.facing()));
@@ -694,7 +712,6 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(f.tech_frames()));
         mix32(static_cast<std::uint32_t>(f.ledge_lockout_ticks()));
         mix32(static_cast<std::uint32_t>(f.ledge_hang_ticks()));
-        const Fighter::Snapshot fighter_state = f.capture_state();
         mix_f64(fighter_state.di_reference_velocity.x);
         mix_f64(fighter_state.di_reference_velocity.y);
         mix_bool(fighter_state.ledge_invulnerability_used);
