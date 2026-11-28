@@ -163,6 +163,39 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+        match.fighter(0).set_forge_heat_for_test(3);
+
+        // Kaelen consumes three Forge Heat stacks when Ember Burst starts.
+        // The held special pauses its attack clock; release creates a charged
+        // radial hitbox and applies the 30% Heat damage multiplier.
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        assert(match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).forge_heat() == 0);
+        assert(match.fighter(0).special_heat_snapshot() == 3);
+        for (int i = 0; i < 16; ++i) tick(match, input);
+
+        assert(match.fighter(0).ember_burst_charge_ticks() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+        const Match::Snapshot charge_checkpoint = match.capture_state();
+
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        assert(!match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).ember_burst_released());
+        assert(match.fighter(1).damage_percent() == 13); // (8 + 16/8) * 1.3
+        assert(match.fighter(0).special_heat_snapshot() == 3);
+
+        assert(match.restore_state(charge_checkpoint));
+        assert(match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).ember_burst_charge_ticks() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_grounded_for_test(false);
 
         // Neutral Air has two authored hit groups. Group 0 lands first;
