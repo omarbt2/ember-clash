@@ -25,6 +25,7 @@ struct FighterHookState {
     bool ember_burst_charging{false};             // Kaelen: hold to charge
     bool ember_burst_released{false};             // Kaelen: burst is ready
     std::uint8_t ember_burst_charge_ticks{0};     // capped at 40 ticks
+    bool ember_ring_spawned{false};                // max-Heat flame trap was created
 };
 static_assert(std::is_trivially_copyable_v<FighterHookState>);
 
@@ -105,6 +106,7 @@ inline void fighter_hook_attack_started(FighterId id, FighterHookState& state,
             state.ember_burst_charging = true;
             state.ember_burst_released = false;
             state.ember_burst_charge_ticks = 0;
+            state.ember_ring_spawned = false;
         }
     }
 
