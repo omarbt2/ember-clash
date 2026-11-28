@@ -376,6 +376,15 @@ Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
     return HitOutcome::Grabbed;
 }
 
+void Fighter::cancel_grab_hold() {
+    if (state_ != State::Grabbed) return;
+    state_ = State::Idle;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    velocity_ = Vec2{0.0, 0.0};
+}
+
 bool Fighter::apply_grab_pummel(int damage) {
     if (state_ != State::Grabbed || grab_hold_ticks_ <= 0
         || grab_pummel_cooldown_ticks_ > 0 || damage <= 0) return false;
@@ -845,7 +854,9 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
         || snapshot.grab_pummel_cooldown_ticks < 0
         || snapshot.grab_pummel_cooldown_ticks > combat::kGrabPummelCooldownTicks
         || (snapshot.state == State::Grabbed
-            && (snapshot.grabbed_by_player < 0 || snapshot.grab_hold_ticks <= 0))
+            && (snapshot.grabbed_by_player < 0
+                || snapshot.grabbed_by_player == player_index_
+                || snapshot.grab_hold_ticks <= 0))
         || (snapshot.state != State::Grabbed
             && (snapshot.grabbed_by_player != -1 || snapshot.grab_hold_ticks != 0
                 || snapshot.grab_pummel_cooldown_ticks != 0))
