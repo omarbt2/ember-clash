@@ -84,7 +84,10 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
     } else {
         attacker.mark_attack_hit();
     }
-    if (outcome == Fighter::HitOutcome::Hit) {
+    if (outcome == Fighter::HitOutcome::Hit
+        || outcome == Fighter::HitOutcome::Armored) {
+        // Armor prevents flinch, not contact: it still takes damage and a
+        // clean blade connection can build Forge Heat / Surge.
         attacker.add_surge(scaled_damage * combat::kSurgeGainPerDamageDealt);
         attacker.record_successful_hit();
     }
