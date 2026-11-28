@@ -3,6 +3,7 @@
 #include "World/Arena.h"
 #include "Physics/Motion.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 
