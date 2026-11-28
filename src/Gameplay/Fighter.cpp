@@ -638,6 +638,11 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     if (snapshot.player_index != player_index_
         || snapshot.fighter_id != fighter_id_
         || !fighter_hook_state_is_valid_for(fighter_id_, snapshot.hooks)
+        || ((snapshot.hooks.stone_guard_charging
+             || snapshot.hooks.stone_guard_released)
+            && (fighter_id_ != FighterId::TorgaStonehide
+                || snapshot.state != State::Attacking
+                || snapshot.current_attack_id != AttackId::NeutralSpecial))
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
         || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
