@@ -408,7 +408,8 @@ void Match::update(const InputManager& input) {
             ? find_move(move_catalog_, pending.move) : nullptr;
         if (move != nullptr) {
             pending.hitboxes = data::hitboxes_at_tick(
-                *move, attacker.attack_frame(), attacker.body(), pending.facing);
+                *move, attacker.attack_frame(), attacker.body(), pending.facing,
+                pending.heat_stacks);
         } else {
             const Aabb legacy = attacker.active_hitbox();
             if (legacy.w > 0.0f && legacy.h > 0.0f) {
@@ -426,15 +427,13 @@ void Match::update(const InputManager& input) {
                 pending.hitboxes.push_back(fallback);
             }
         }
-        std::vector<data::ActiveHitbox> eligible_hitboxes;
-        eligible_hitboxes.reserve(pending.hitboxes.size());
+        std::vector<data::ActiveHitbox> unconsumed_hitboxes;
+        unconsumed_hitboxes.reserve(pending.hitboxes.size());
         for (const data::ActiveHitbox& hitbox : pending.hitboxes) {
-            if (hitbox.min_heat <= pending.heat_stacks
-                && !attacker.has_hit_group(hitbox.group)) {
-                eligible_hitboxes.push_back(hitbox);
-            }
+            if (!attacker.has_hit_group(hitbox.group))
+                unconsumed_hitboxes.push_back(hitbox);
         }
-        pending.hitboxes = std::move(eligible_hitboxes);
+        pending.hitboxes = std::move(unconsumed_hitboxes);
         pending.active = !pending.hitboxes.empty();
     }
 
