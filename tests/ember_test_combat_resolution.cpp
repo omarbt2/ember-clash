@@ -322,6 +322,72 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
+        // The first Flare Dash uses the normal group 0 move data. Releasing
+        // and re-pressing Special inside the 10-tick cancel window enables
+        // the separate group 1 slash for three active ticks.
+        Fighter& kaelen = match.fighter(0);
+        Fighter& torga = match.fighter(1);
+        torga.body().x = kaelen.body().x + 260.0f;
+
+        input.set_held_for_test(SDLK_D, true);
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        assert(kaelen.current_attack_id() == AttackId::SideSpecial);
+        assert(kaelen.flare_followup_available());
+
+        for (int i = 0; i < 3; ++i) tick(match, input);
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        assert(kaelen.flare_followup_available());
+
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        assert(!kaelen.flare_followup_available());
+        assert(kaelen.flare_followup_active_ticks() == 3);
+
+        const Match::Snapshot followup_snapshot = match.capture_state();
+        const std::uint64_t followup_hash = match.state_hash();
+        assert(followup_snapshot.version == 10);
+        tick(match, input);
+        assert(kaelen.flare_followup_active_ticks() == 2);
+        assert(match.restore_state(followup_snapshot));
+        assert(match.state_hash() == followup_hash);
+        assert(kaelen.flare_followup_active_ticks() == 3);
+
+        // Group 0 is outside its box while group 1's wider follow-up overlaps.
+        torga.body().x = kaelen.body().x + 72.0f;
+        torga.body().y = kaelen.body().y + 14.0f;
+        torga.velocity() = Vec2{0.0, 0.0};
+        torga.set_grounded_for_test(true);
+        tick(match, input);
+
+        assert(kaelen.has_hit_group(1));
+        assert(!kaelen.has_hit_group(0));
+        assert(torga.damage_percent() == 5);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // No re-press means the cancel window expires and never activates
+        // the follow-up slash.
+        input.set_held_for_test(SDLK_D, true);
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        for (int i = 0; i < 10; ++i) tick(match, input);
+        assert(!match.fighter(0).flare_followup_available());
+        assert(match.fighter(0).flare_followup_active_ticks() == 0);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
         // Jab + Shield starts Grab and bypasses P2's active guard. The target
         // is frozen in Grabbed state and the attacker can pummel or throw.
         input.set_held_for_test(SDLK_J, true);
@@ -340,7 +406,7 @@ int main() {
         // Snapshot restore, including the paused Grab attack on the attacker.
         const Match::Snapshot grabbed_snapshot = match.capture_state();
         const std::uint64_t grabbed_hash = match.state_hash();
-        assert(grabbed_snapshot.version == 9);
+        assert(grabbed_snapshot.version == 10);
         assert(match.restore_state(grabbed_snapshot));
         assert(match.state_hash() == grabbed_hash);
         assert(match.fighter(1).is_grabbed());
