@@ -277,6 +277,7 @@ public:
                            int hitstun_frames, int attacker_facing,
                            bool is_grab = false);
     HitOutcome receive_grab(int attacker_player, int hold_ticks);
+    void cancel_grab_hold();
     bool apply_grab_pummel(int damage);
     bool apply_grab_throw(int damage, Vec2 knockback_velocity, int hitstun_frames);
     void finish_grab_attack();
