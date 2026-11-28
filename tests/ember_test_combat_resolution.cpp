@@ -185,11 +185,33 @@ int main() {
         assert(match.fighter(0).ember_burst_released());
         assert(match.fighter(1).damage_percent() == 13); // (8 + 16/8) * 1.3
         assert(match.fighter(0).special_heat_snapshot() == 3);
+        assert(match.fighter(0).ember_ring_spawned());
+
+        // Maximum Heat leaves a persistent 60-tick trap. The trap is an
+        // authoritative Match entity, survives snapshots, and applies its
+        // own damage on the next live tick after the burst hit-stop.
+        const Match::Snapshot ring_checkpoint = match.capture_state();
+        assert(ring_checkpoint.traps[0].active);
+        assert(ring_checkpoint.traps[0].owner_index == 0);
+        assert(ring_checkpoint.traps[0].damage == 3);
+        assert(ring_checkpoint.traps[0].ticks_remaining == 60);
+        const std::uint64_t ring_hash = match.state_hash();
+
+        for (int i = 0; i < combat::kHitStopFrames + 1; ++i) tick(match, input);
+        const Match::Snapshot aged_ring = match.capture_state();
+        assert(aged_ring.traps[0].active);
+        assert(aged_ring.traps[0].ticks_remaining == 59);
+        assert(match.fighter(1).damage_percent() == 16);
+
+        assert(match.restore_state(ring_checkpoint));
+        assert(match.state_hash() == ring_hash);
+        assert(match.capture_state().traps[0].ticks_remaining == 60);
 
         assert(match.restore_state(charge_checkpoint));
         assert(match.fighter(0).ember_burst_charging());
         assert(match.fighter(0).ember_burst_charge_ticks() == 16);
         assert(match.fighter(1).damage_percent() == 0);
+        assert(!match.capture_state().traps[0].active);
     }
 
     {
