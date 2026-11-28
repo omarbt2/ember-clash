@@ -42,6 +42,8 @@ struct CombatIntent {
     // Rebirth Phase 2 additions (all default false so older call sites that
     // brace-initialise only the first three fields keep compiling).
     bool special_pressed = false;  // special button (direction picks which)
+    bool special_held = false;     // Torga Stone Guard charge/hold
+    bool special_released = false; // Torga Stone Guard release edge
     bool smash_held      = false;  // modifier: strong button becomes a smash
     bool shield_held     = false;  // guard (parry window on the first frames)
     bool shield_pressed  = false;  // edge: also used for the buffered landing tech
