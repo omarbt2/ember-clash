@@ -82,6 +82,24 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+        match.fighter(0).set_grounded_for_test(false);
+
+        // Neutral Air has two authored hit groups. Group 0 lands first;
+        // after hit-stop, group 1 remains eligible and lands once as the
+        // follow-through instead of being suppressed by a move-wide hit flag.
+        input.set_held_for_test(SDLK_L, true);
+        tick(match, input);
+        for (int i = 0; i < 18; ++i) tick(match, input);
+
+        assert(match.fighter(1).damage_percent() == 10);
+        assert(match.fighter(0).has_hit_group(0));
+        assert(match.fighter(0).has_hit_group(1));
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_surge_meter_for_test(combat::kSurgeMeterMax);
         input.set_held_for_test(SDLK_Y, true); // activate P1 Surge
         input.set_held_for_test(SDLK_J, true); // and start Jab in the same tick
