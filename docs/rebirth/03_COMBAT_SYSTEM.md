@@ -47,10 +47,10 @@ Entity `{owner, fighter_slot, spawn_tick, lifetime_ticks, pos, vel, shape, group
 Placed entities with arming time, limit per owner, and visible lifetime; teams do not trigger own team's traps (setting).
 
 ## 11. Counters and reflectors
-Counter window = N ticks; if hit with qualifying move, hit is negated and a retaliation move starts; counters lose to grabs. Reflector active ticks listed in fighter data.
+MISSING in P3. Target design: counter window = N ticks; qualifying hits are negated and trigger a retaliation; counters lose to grabs. Reflector active ticks are authored in fighter data.
 
 ## 12. Priority and clanking
-Two overlapping active hitboxes: damage difference >= 9 -> higher wins; otherwise clank, both enter 10-tick recovery pause (initial). Simultaneous hits on each other resolve as trade.
+Initial rules are implemented for two simultaneous fighters: directly overlapping active hitboxes with a damage difference >= 9 cancel the weaker swing while the stronger swing continues; otherwise both swings are cancelled into a 10-tick recovery using the current Hitstun lock state. Reciprocal contacts whose hitboxes do not collide can trade. The Hitstun reuse is functional but a dedicated Clank animation/state remains a presentation follow-up.
 
 ## 13. Invulnerability
 Sources: respawn (90 ticks VERIFIED as 1.5 s), dodge, specific move frames, ledge. Invulnerable defenders still show hit effect "whiff"; grabs ignore intangible only if listed.
