@@ -208,7 +208,7 @@ public:
     void set_invuln_frames_for_test(int f) { invuln_frames_ = f; }
     void set_jump_buffer_ticks_for_test(int ticks) { jump_buffer_ticks_ = ticks; }
     void set_coyote_ticks_for_test(int ticks) { coyote_ticks_ = ticks; }
-    void set_attack_has_hit_for_test(bool hit) { attack_has_hit_ = hit; if (hit) mark_hit_group(0); }
+    void set_attack_has_hit_for_test(bool hit) { if (hit) mark_hit_group(0); else { attack_has_hit_ = false; hit_groups_.fill(0); } }
     void set_guard_state_for_test(int shield, int frames) {
         shield_ = shield;
         guard_frames_ = frames;
