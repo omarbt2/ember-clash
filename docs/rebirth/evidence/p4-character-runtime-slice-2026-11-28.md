@@ -32,7 +32,7 @@ P3's data-driven move catalog and Match active-hitbox resolver were preserved as
 - Added Torga armor stamina, armor windows, damage threshold, stamina cost, break cooldown, and regeneration.
 - Added grab bypass as an explicit receive-hit parameter for the later P3 grab resolver.
 - Included fighter identity and hook state in Fighter snapshots and Match state hashing.
-- Match snapshot schema is now version 6: P3 per-swing hit-group masks moved the schema to v4; P4 Stone Guard charge/release fields moved it to v5; Kaelen Ember Burst charge/release fields moved it to v6. Declaration, capture, restore validation, and the snapshot regression test were updated together.
+- Match snapshot schema is now version 7: P3 per-swing hit-group masks moved the schema to v4; P4 Stone Guard fields moved it to v5; Ember Burst fields moved it to v6; P3 staleness history and current-swing multiplier moved it to v7. Declaration, capture, restore validation, and the snapshot regression test were updated together.
 - Reset character hook state on respawn, rematch, and KO.
 - Added focused profile and hook tests to the CMake-discovered test directory.
 - Added a max-Forge-Heat-only Rising Phoenix second hitbox group using the P3 `min_heat` keyframe gate.
