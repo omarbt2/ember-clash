@@ -13,7 +13,7 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN.
 
 - Match owns a fixed-size pool of four value-only TrapState entities; no dynamic ownership or pointer serialization is required.
 - Trap data includes owner fighter slot, AABB, damage, base knockback, knockback scale, hitstun, remaining ticks, and per-player rehit cooldowns.
-- Traps are cleared on match reset, copied into Match Snapshot v8, validated during restore, and folded into the deterministic Match state hash.
+- Traps are cleared on match reset, copied into Match Snapshot v9, validated during restore, and folded into the deterministic Match state hash.
 - A trap remains active when its owner is KO'd or respawns.
 - Kaelen's Ember Burst spawns one Flame Ring only when its captured Forge Heat is 3, with 60 ticks of lifetime, 3 damage, and 15 ticks between repeat hits.
 - The trap uses the same hitbox-vs-hurtbox collision evaluator as normal combat and resolves damage through Fighter::receive_hit, so defender armor/guard rules remain authoritative.
