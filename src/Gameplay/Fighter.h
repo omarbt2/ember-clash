@@ -10,6 +10,7 @@
 #include "Gameplay/FighterProfile.h"
 #include "Gameplay/FighterHooks.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <type_traits>
@@ -61,6 +62,7 @@ public:
         AttackId current_attack_id{AttackId::None};
         int attack_frame{0};
         bool attack_has_hit{false};
+        std::array<std::uint64_t, 4> hit_groups{};
         int hitstun_frames{0};
         int stocks{0};
         int invuln_frames{0};
@@ -136,6 +138,20 @@ public:
     void on_ko();
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
+    bool has_hit_group(int group) const {
+        if (group < 0 || group > 255) return true;
+        const auto word = static_cast<std::size_t>(group / 64);
+        const auto bit = static_cast<unsigned>(group % 64);
+        return (hit_groups_[word] & (std::uint64_t{1} << bit)) != 0;
+    }
+    void mark_hit_group(int group) {
+        if (group < 0 || group > 255) return;
+        const auto word = static_cast<std::size_t>(group / 64);
+        const auto bit = static_cast<unsigned>(group % 64);
+        hit_groups_[word] |= (std::uint64_t{1} << bit);
+        attack_has_hit_ = true;
+    }
+    const std::array<std::uint64_t, 4>& hit_groups() const { return hit_groups_; }
     int  parry_flash() const { return parry_flash_; }
     bool up_special_used() const { return up_special_used_; }
     bool air_dodge_used() const { return air_dodge_used_; }
@@ -145,7 +161,7 @@ public:
     int ledge_hang_ticks() const { return ledge_hang_ticks_; }
     bool ledge_invulnerability_used() const { return ledge_invulnerability_used_; }
     bool is_ledge_hanging() const { return state_ == State::LedgeHang; }
-    void mark_attack_hit() { attack_has_hit_ = true; }
+    void mark_attack_hit() { mark_hit_group(0); }
     void add_surge(int amount);
     void stun_for(int frames);   // generic stun (parried attacker, shield break)
     void set_surge_meter_for_test(int m) { surge_meter_ = m; }
@@ -192,7 +208,7 @@ public:
     void set_invuln_frames_for_test(int f) { invuln_frames_ = f; }
     void set_jump_buffer_ticks_for_test(int ticks) { jump_buffer_ticks_ = ticks; }
     void set_coyote_ticks_for_test(int ticks) { coyote_ticks_ = ticks; }
-    void set_attack_has_hit_for_test(bool hit) { attack_has_hit_ = hit; }
+    void set_attack_has_hit_for_test(bool hit) { attack_has_hit_ = hit; if (hit) mark_hit_group(0); }
     void set_guard_state_for_test(int shield, int frames) {
         shield_ = shield;
         guard_frames_ = frames;
@@ -274,6 +290,7 @@ private:
     AttackId  current_attack_id_{AttackId::None};
     int       attack_frame_    {0};
     bool      attack_has_hit_  {false};
+    std::array<std::uint64_t, 4> hit_groups_{};
     int       hitstun_frames_  {0};
 
     // M5 match-flow state
