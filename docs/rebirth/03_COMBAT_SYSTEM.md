@@ -14,16 +14,16 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 
 ---
 
-Baseline (VERIFIED): 16 `AttackId`s, `Attack{startup, active, recovery, damage, base_knockback, hitstun, angle, hitbox, self_vx/vy, once_per_airtime}`; hit-stop 3 f; shield/parry/dodge constants in `CombatConfig.h`; `Fighter::receive_hit` returns Ignored/Hit/Blocked/Parried/Dodged. Everything below beyond that is PROPOSED.
+Baseline (PARTIALLY VERIFIED): 16 `AttackId`s, schema-1 JSON move catalog wired into Match, data-driven AABB/circle hitboxes, per-swing hit groups, deterministic same-tick trades, hit-stop, shield/parry/dodge, P4 fighter identity/weight, Kaelen Forge Heat and Torga armor. Grab/throw, projectile/trap, priority/clank, staleness, and the 19-move target remain incomplete.
 
 ## 1. Attack state machine
 `Idle -> Startup -> Active -> Recovery -> Idle`, with cancel windows. Frame index counts ticks from 0. Active window = `[startup, startup+active)` (matches `attack_frame_is_active`). Buffering: a press during the last 6 ticks of recovery executes on first actionable tick (04).
 
 ## 2. Hitboxes and hurtboxes
-Each move: list of hitbox *keyframes* `{start_tick, end_tick, shape(AABB|circle), offset, size, damage, angle, base_kb, kb_scale, hitstun, group, effect}`. Fighter hurtbox: body AABB (48x64 today, VERIFIED) with per-state shrink (crouch/air). Multi-hit: `group` id; one hit per group per target per swing; `rehit_ticks` for multi-hit. Hit detection is evaluated in fixed player index order each tick to make simultaneous hits deterministic.
+Each move: list of hitbox *keyframes* `{t0, t1, shape(AABB|circle), off, size, damage, angle, base_kb, kb_scale, hitstun, group, min_heat?, fx}`. Fighter hurtbox is currently the body AABB (48x64). Implemented: one hit per group per swing, group masks are included in Fighter snapshots/state hash, and separate groups may land on later active ticks. Optional `min_heat` (0..3) gates a keyframe. Match gathers all active attacks before resolution and uses a shared pre-resolution damage snapshot, so simultaneous trades are not lost to player-index iteration. `rehit_ticks` within one group remains unimplemented.
 
 ## 3. Damage and knockback (initial)
-`KB = base_kb + kb_scale * damage_percent_after_hit / 100 * (100 / weight)`; launch vector = angle * KB; hitstun = max(4, round(KB * 0.4)) (kMinHitstunFrames=4 VERIFIED; coefficient PROPOSED). Weight table in 05. Surge multipliers VERIFIED (1.25/1.15).
+`KB = (base_kb + kb_scale * damage_percent_after_hit / kKnockbackDamageDivisor) * (100 / weight) * SurgeKnockbackMultiplier * HeatMultiplier`. Weight is now sourced from the selected fighter profile (Kaelen 100, Torga 135). Hitstun uses the keyframe's authored value with the four-tick minimum clamp. Surge multipliers remain 1.25 damage / 1.15 knockback.
 
 ## 4. DI and hitstun
 During hitstun the victim holds a direction: launch vector rotates up to 15 degrees toward the held direction (PROPOSED); survival DI/ASDI details in 04.
@@ -59,12 +59,12 @@ Sources: respawn (90 ticks VERIFIED as 1.5 s), dodge, specific move frames, ledg
 Combos are not guaranteed: hitstun and DI make true combos rare at higher %. Design rule: no zero-to-death infinite; guard against by hitstun decay (`staleness`: repeated move reduces damage 5%, floor 60%, queue of 8, PROPOSED).
 
 ## 15. Data representation
-Moves are intended to be stored as JSON (design target: 19). The schema-1 loader and starter catalog currently cover the 16 moves present in `AttackId`; reconcile the three-move gap before treating the roster as complete. The loader is not yet connected to runtime combat; `Attack.cpp` remains authoritative. A separate keyframe evaluator now produces mirrored world-space AABB/circle hitboxes for inclusive keyframe windows, but `Match` still needs migration to consume the catalog. Example (Jab, illustrative initial targets):
+Moves are intended to be stored as JSON (design target: 19). The schema-1 loader and starter catalog cover the 16 moves currently mapped from `AttackId`; the stated 19-move target still requires a documented roster decision. Match consumes the catalog at runtime. Keyframes support AABB/circle shapes, groups, and optional `min_heat` requirements. Example (Jab, illustrative initial targets):
 ```json
 { "id":"jab","category":"ground","startup":4,"active":3,"recovery":9,
   "cancel":{"to":["jab2"],"from":7,"to_tick":13},
   "hitboxes":[{"t0":4,"t1":6,"shape":"aabb","off":[30,18],"size":[34,22],
-    "damage":3,"angle":361,"base_kb":20,"kb_scale":6,"hitstun":9,"group":0,"fx":"spark_light"}] }
+    "damage":3,"angle":361,"base_kb":20,"kb_scale":6,"hitstun":9,"group":0,"min_heat":0,"fx":"spark_light"}] }
 ```
 C++ hooks: `onStart`, `onActive(tick)`, `onHit`, `onEnd` registered by name for unique behavior (05).
 
