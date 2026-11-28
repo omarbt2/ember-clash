@@ -486,7 +486,7 @@ void Match::update(const InputManager& input) {
                    && pending.move == AttackId::UpSpecial) {
             // Rockfall Leap is a short vertical recovery. The impact becomes
             // active only on descent; landing creates a broad ground slam.
-            if (attacker.attack_frame() >= 12 && attacker.attack_frame() <= 20
+            if (attacker.attack_frame() >= 12 && attacker.attack_frame() <= 30
                 && attacker.velocity().y >= 0.0) {
                 const Aabb& body = attacker.body();
                 data::ActiveHitbox rockfall{};
