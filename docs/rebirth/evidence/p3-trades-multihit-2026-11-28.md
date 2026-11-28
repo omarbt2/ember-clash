@@ -24,12 +24,13 @@ The P3 JSON move catalog and Match keyframe resolver remain the base. No rewrite
 - Match now gathers both fighters' active hitboxes before applying contacts. A hit on player 1 can no longer erase a swing that was already active for player 2 during the same tick.
 - Damage/knockback calculations for same-tick contacts use the defender's damage percentage captured at the start of hit resolution.
 - Fighter tracks 256 hit groups (four 64-bit words). A group can hit at most once per swing; groups are copied into Fighter snapshots and folded into Match state hashing.
+- Staleness stores the last eight successful move IDs per fighter. Repeating a move reduces its damage by 5% per occurrence, floor 60%; the swing multiplier is captured at move start, and the history/current multiplier are included in snapshots and state hashes.
 - Direct active-hitbox collision is checked before hurtbox resolution. A damage gap of at least 9 gives the stronger move priority; otherwise both moves are cancelled into a 10-tick recovery lock. Non-colliding reciprocal contacts still trade.
 - Distinct groups can land on separate active ticks, enabling authored multi-hit follow-throughs.
 - Move keyframes accept optional `min_heat` values from 0 to 3. The parser validates the value, the hitbox evaluator filters gated keyframes, and Match passes the fighter's currently available heat.
 - NAir now has a second, weaker follow-through hit group.
 - Rising Phoenix has a second hit group gated by Kaelen's maximum Forge Heat (3).
-- Match snapshot schema was bumped to version 4 for per-swing hit-group state. The current branch later bumps it to version 5 for P4 Stone Guard fields and version 6 for Kaelen Ember Burst charge fields; see the P4 runtime evidence for the latest schema.
+- Match snapshot schema was bumped to version 4 for per-swing hit-group state, then version 5 for P4 Stone Guard, version 6 for Kaelen Ember Burst, and version 7 for staleness history. Declaration, capture, restore validation, and the snapshot regression test were updated together; see P4 evidence for the latest schema.
 
 ## Regression coverage added
 
@@ -37,6 +38,7 @@ The P3 JSON move catalog and Match keyframe resolver remain the base. No rewrite
 - Equal-priority Jab clank: both attacks are cancelled, neither fighter takes damage, and both receive the 10-tick recovery lock.
 - High-priority Forward Smash vs Jab: the 12-point damage gap cancels Jab and lets Forward Smash connect.
 - Multi-hit NAir: group 0 lands first, group 1 lands after hit-stop, and the defender receives the expected combined damage.
+- P4 profile regression exercises eight successful Jab uses, the 60% staleness floor, a different move retaining 100%, and history surviving Fighter Snapshot restore.
 - Data scenarios check both groups and the Phoenix heat gate.
 - P4 hook test verifies the Phoenix second keyframe is absent below Heat 3 and available at Heat 3.
 
@@ -50,7 +52,7 @@ The earlier standalone move-content and hitbox-evaluator tests passed strict GCC
 
 - Grab, Pummel, hold, and directional throws.
 - Projectile and trap entities with snapshot/restore and lifetime rules.
-- Counter and reflector resolution. (Priority/clank now has initial runtime behavior and tests; full pairwise matrix remains open.)
+- Grab/throw, projectile/trap lifetime, counter/reflector resolution, rehit cooldowns within a group, and the scenario DSL. Priority/clank now has initial runtime behavior and tests; a full pairwise matrix remains open.
 - Rehit cooldowns within the same group, staleness, and the scenario DSL.
 - Resolution of the documented 19-move target against the currently implemented 16 AttackId entries.
 - Full CTest and required platform build matrix.
