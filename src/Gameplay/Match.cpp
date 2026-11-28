@@ -38,6 +38,23 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
                                   int target_damage_at_tick_start) {
     if (attacker.has_hit_group(group)) return Fighter::HitOutcome::Ignored;
 
+    // Grab bypasses Guard and Armor. It captures the target for a bounded
+    // window instead of applying conventional damage/knockback on contact.
+    if (attack_id == AttackId::Grab) {
+        const int hold_ticks = std::clamp(
+            combat::kGrabHoldBaseTicks
+                + target.damage_percent() / combat::kGrabHoldDamageBonusDivisor,
+            1, combat::kGrabHoldMaxTicks);
+        const Fighter::HitOutcome grab_outcome =
+            target.receive_grab(attacker.player_index(), hold_ticks);
+        if (grab_outcome != Fighter::HitOutcome::Ignored
+            && attacker.state() == Fighter::State::Attacking
+            && attacker.current_attack_id() == AttackId::Grab) {
+            attacker.mark_hit_group(group);
+        }
+        return grab_outcome;
+    }
+
     const double damage_scale = surge_active ? combat::kSurgeDamageMul : 1.0;
     const double knockback_scale = surge_active ? combat::kSurgeKnockbackMul : 1.0;
     const bool is_kaelen_special =
@@ -326,6 +343,8 @@ void Match::update(const InputManager& input) {
     //    gets the bookkeeping this frame instead of next. The KO tick is
     //    the timer's start boundary, not one of its 30 elapsed wait ticks.
     std::array<bool, kFighterCount> died_this_tick{};
+    std::array<PlayerIntent, kFighterCount> tick_motion_intents{};
+    std::array<CombatIntent, kFighterCount> tick_combat_intents{};
     for (int i = 0; i < kFighterCount; ++i) {
         Fighter& f = *fighters_[i];
         if (!f.is_dead() && arena_.is_out_of_bounds(f.body())) {
@@ -371,6 +390,8 @@ void Match::update(const InputManager& input) {
                 }
             }
         }
+        tick_motion_intents[static_cast<std::size_t>(i)] = motion;
+        tick_combat_intents[static_cast<std::size_t>(i)] = combat;
         self.update(motion, combat, arena_);
     }
 
@@ -719,6 +740,81 @@ void Match::update(const InputManager& input) {
         }
     }
 
+    // 3.5) Resolve P3 grab follow-ups after both fighters have advanced.
+    // Jab while the target is held is a pummel. Strong or Special releases a
+    // directional throw. The captured target timer expires naturally if the
+    // attacker does not choose a follow-up in time.
+    for (int attacker_index = 0; attacker_index < kFighterCount; ++attacker_index) {
+        const int target_index = (attacker_index == 0) ? 1 : 0;
+        Fighter& attacker = *fighters_[attacker_index];
+        Fighter& target = *fighters_[target_index];
+        if (attacker.state() != Fighter::State::Attacking
+            || attacker.current_attack_id() != AttackId::Grab
+            || !attacker.attack_has_hit()) {
+            continue;
+        }
+
+        if (!target.is_grabbed()
+            || target.grabbed_by_player() != attacker_index) {
+            attacker.finish_grab_attack();
+            continue;
+        }
+
+        const CombatIntent& combat_intent =
+            tick_combat_intents[static_cast<std::size_t>(attacker_index)];
+        const PlayerIntent& motion_intent =
+            tick_motion_intents[static_cast<std::size_t>(attacker_index)];
+
+        if (combat_intent.jab_pressed) {
+            target.apply_grab_pummel(combat::kGrabPummelDamage);
+        }
+
+        if (combat_intent.ftilt_pressed || combat_intent.special_pressed) {
+            const bool up = motion_intent.up_held && !motion_intent.fast_fall_held;
+            const bool down = motion_intent.fast_fall_held && !motion_intent.up_held;
+            const bool right = motion_intent.move_right && !motion_intent.move_left;
+            const bool left = motion_intent.move_left && !motion_intent.move_right;
+            const bool forward = attacker.facing() > 0 ? right : left;
+            const bool backward = attacker.facing() > 0 ? left : right;
+
+            const int charge_bonus = std::min(4, target.grab_hold_ticks() / 10);
+            const int throw_damage = combat::kGrabThrowDamage + charge_bonus;
+            const double weight_scale =
+                100.0 / static_cast<double>(target.profile().weight);
+            const double throw_power =
+                (12.0 + static_cast<double>(target.damage_percent()) * 0.03)
+                * weight_scale;
+
+            Vec2 throw_velocity{};
+            if (up) {
+                throw_velocity = Vec2{0.0, -throw_power * 1.25};
+            } else if (down) {
+                throw_velocity = Vec2{static_cast<double>(attacker.facing())
+                                          * throw_power * 0.20,
+                                      throw_power * 0.85};
+            } else if (backward) {
+                throw_velocity = Vec2{-static_cast<double>(attacker.facing())
+                                          * throw_power,
+                                      -throw_power * 0.15};
+            } else {
+                // Neutral defaults to a forward throw.
+                (void)forward;
+                throw_velocity = Vec2{static_cast<double>(attacker.facing())
+                                          * throw_power,
+                                      -throw_power * 0.45};
+            }
+
+            if (target.apply_grab_throw(throw_damage, throw_velocity,
+                                        combat::kGrabThrowHitstun)) {
+                attacker.finish_grab_attack();
+                attacker.add_surge(throw_damage * combat::kSurgeGainPerDamageDealt);
+            }
+            continue;
+        }
+
+        if (!target.is_grabbed()) attacker.finish_grab_attack();
+    }
+
     // 4) Respawn tick: when a fighter's timer reaches 0, respawn them and
     //    apply the post-respawn invulnerability window. Skipped once the
     //    fighter's stocks have hit 0 - they stay off-stage and the match
@@ -1044,6 +1140,9 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(f.attack_frame()));
         mix_bool(f.attack_has_hit());
         mix32(static_cast<std::uint32_t>(f.hitstun_frames()));
+        mix32(static_cast<std::uint32_t>(fighter_state.grabbed_by_player + 1));
+        mix32(static_cast<std::uint32_t>(fighter_state.grab_hold_ticks));
+        mix32(static_cast<std::uint32_t>(fighter_state.grab_pummel_cooldown_ticks));
         mix32(static_cast<std::uint32_t>(f.invuln_frames()));
         mix32(static_cast<std::uint32_t>(f.shield()));
         mix32(static_cast<std::uint32_t>(f.guard_frames()));
@@ -1119,6 +1218,7 @@ std::uint64_t Match::state_hash() const {
         mix_bool(motion.up_held);
         mix_bool(motion.run_held);
         mix_bool(combat.jab_pressed);
+        mix_bool(combat.grab_pressed);
         mix_bool(combat.ftilt_pressed);
         mix_bool(combat.nair_pressed);
         mix_bool(combat.special_pressed);
