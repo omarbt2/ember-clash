@@ -395,6 +395,22 @@ void Match::update(const InputManager& input) {
         self.update(motion, combat, arena_);
     }
 
+    // A held target is released immediately if the grabber is interrupted,
+    // KO'd, or otherwise leaves the active Grab swing. This also handles
+    // simultaneous trades where the grabber is stunned in the same tick.
+    for (int target_index = 0; target_index < kFighterCount; ++target_index) {
+        Fighter& target = *fighters_[target_index];
+        if (!target.is_grabbed()) continue;
+        const int owner = target.grabbed_by_player();
+        if (owner < 0 || owner >= kFighterCount
+            || fighters_[owner]->is_dead()
+            || fighters_[owner]->state() != Fighter::State::Attacking
+            || fighters_[owner]->current_attack_id() != AttackId::Grab
+            || !fighters_[owner]->attack_has_hit()) {
+            target.cancel_grab_hold();
+        }
+    }
+
     // Persistent traps are independent match entities. Tick their lifetime
     // and per-target rehit cooldown once per live simulation tick. They remain
     // in the world even if their owner is KO'd.
