@@ -816,6 +816,7 @@ double Fighter::staleness_multiplier_for(AttackId move) const {
 void Fighter::record_successful_hit(AttackId move) {
     fighter_hook_successful_hit(fighter_id_, hooks_);
     if (move == AttackId::None || move == AttackId::Count
+        || state_ != State::Attacking || current_attack_id_ != move
         || staleness_recorded_this_swing_) return;
 
     if (stale_history_count_ < static_cast<int>(stale_move_history_.size())) {
