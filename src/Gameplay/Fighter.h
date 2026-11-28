@@ -134,6 +134,9 @@ public:
     bool stone_guard_charging() const { return hooks_.stone_guard_charging; }
     bool stone_guard_released() const { return hooks_.stone_guard_released; }
     int  stone_guard_charge_ticks() const { return hooks_.stone_guard_charge_ticks; }
+    bool ember_burst_charging() const { return hooks_.ember_burst_charging; }
+    bool ember_burst_released() const { return hooks_.ember_burst_released; }
+    int  ember_burst_charge_ticks() const { return hooks_.ember_burst_charge_ticks; }
     bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
         && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
         && hooks_.armor_cooldown_ticks == 0; }
