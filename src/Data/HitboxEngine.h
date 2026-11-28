@@ -24,7 +24,8 @@ struct ActiveHitbox {
 std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
                                            int move_tick,
                                            const Aabb& fighter_body,
-                                           int facing);
+                                           int facing,
+                                           int available_heat = 0);
 
 // Tests an active hitbox against the current AABB hurtbox. Circle hitboxes use
 // closest-point distance; they are not approximated as rectangular hits.
