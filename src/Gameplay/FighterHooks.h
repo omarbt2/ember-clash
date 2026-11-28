@@ -64,7 +64,7 @@ constexpr bool fighter_hook_state_is_valid_for(FighterId id,
     return state.forge_heat == 0 && state.forge_heat_idle_ticks == 0
         && state.special_heat_snapshot == 0
         && !state.ember_burst_charging && !state.ember_burst_released
-        && state.ember_burst_charge_ticks == 0;
+        && state.ember_burst_charge_ticks == 0 && !state.ember_ring_spawned;
 }
 
 inline void tick_fighter_hooks(FighterId id, FighterHookState& state) {
