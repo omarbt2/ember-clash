@@ -626,7 +626,7 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 4;
+    snapshot.version = 5;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
     for (int i = 0; i < kFighterCount; ++i) {
@@ -656,7 +656,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 4
+    if (snapshot.version != 5
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -891,6 +891,8 @@ std::uint64_t Match::state_hash() const {
         mix_bool(combat.ftilt_pressed);
         mix_bool(combat.nair_pressed);
         mix_bool(combat.special_pressed);
+        mix_bool(combat.special_held);
+        mix_bool(combat.special_released);
         mix_bool(combat.smash_held);
         mix_bool(combat.shield_held);
         mix_bool(combat.shield_pressed);
