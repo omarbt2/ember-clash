@@ -37,10 +37,11 @@ public:
         Dodge,       // Rebirth: spot / directional dodge with invuln window
         Tech,        // defensive landing recovery after a buffered tech input
         LedgeHang,   // hanging from a stage edge, awaiting jump/climb/drop
+        Grabbed,     // held by the opponent before pummel/throw/release
     };
 
     // Result of an incoming attack, reported to Match.
-    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored };
+    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored, Grabbed };
 
     // Complete value-only fighter simulation snapshot. Sprite ownership is
     // presentation-only; its animation driver state is included so a restore
@@ -89,6 +90,9 @@ public:
         float ledge_platform_top{0.0f};
         anim::Driver::Snapshot animation{};
         FighterHookState hooks{};
+        int grabbed_by_player{-1};
+        int grab_hold_ticks{0};
+        int grab_pummel_cooldown_ticks{0};
     };
     static_assert(std::is_trivially_copyable_v<Snapshot>);
 
@@ -154,6 +158,9 @@ public:
     void on_ko();
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
+    bool is_grabbed() const { return state_ == State::Grabbed; }
+    int grabbed_by_player() const { return grabbed_by_player_; }
+    int grab_hold_ticks() const { return grab_hold_ticks_; }
     bool has_hit_group(int group) const {
         if (group < 0 || group > 255) return true;
         const auto word = static_cast<std::size_t>(group / 64);
@@ -269,6 +276,10 @@ public:
     HitOutcome receive_hit(int damage, Vec2 knockback_velocity,
                            int hitstun_frames, int attacker_facing,
                            bool is_grab = false);
+    HitOutcome receive_grab(int attacker_player, int hold_ticks);
+    bool apply_grab_pummel(int damage);
+    bool apply_grab_throw(int damage, Vec2 knockback_velocity, int hitstun_frames);
+    void finish_grab_attack();
 
     // Renders the fighter using its assigned palette color. When in an
     // active attack frame, also draws the active hitbox outline in red so
@@ -316,6 +327,9 @@ private:
     int       stale_history_count_{0};
     bool      staleness_recorded_this_swing_{false};
     double    staleness_multiplier_for_current_swing_{1.0};
+    int       grabbed_by_player_{-1};
+    int       grab_hold_ticks_{0};
+    int       grab_pummel_cooldown_ticks_{0};
     int       hitstun_frames_  {0};
 
     // M5 match-flow state
