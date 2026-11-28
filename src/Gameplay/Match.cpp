@@ -113,6 +113,7 @@ const char* move_id_for_attack(AttackId id) {
     case AttackId::SideSpecial: return "special_s";
     case AttackId::UpSpecial: return "special_u";
     case AttackId::DownSpecial: return "special_d";
+    case AttackId::Grab: return "grab";
     case AttackId::None: case AttackId::Count: break;
     }
     return nullptr;
