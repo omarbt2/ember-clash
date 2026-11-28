@@ -437,6 +437,44 @@ void Match::update(const InputManager& input) {
         pending.active = !pending.hitboxes.empty();
     }
 
+    // Resolve direct hitbox clashes before hurtbox contacts. A nine-point
+    // damage advantage wins priority; otherwise both swings are cancelled
+    // into the ten-tick clank recovery. If the boxes only touch the opposing
+    // hurtboxes without colliding with each other, the attacks may trade.
+    PendingAttack& p0 = pending_attacks[0];
+    PendingAttack& p1 = pending_attacks[1];
+    if (p0.active && p1.active) {
+        const data::ActiveHitbox* clash0 = nullptr;
+        const data::ActiveHitbox* clash1 = nullptr;
+        for (const data::ActiveHitbox& h0 : p0.hitboxes) {
+            for (const data::ActiveHitbox& h1 : p1.hitboxes) {
+                if (data::hitboxes_overlap(h0, h1)) {
+                    clash0 = &h0;
+                    clash1 = &h1;
+                    break;
+                }
+            }
+            if (clash0 != nullptr) break;
+        }
+
+        if (clash0 != nullptr && clash1 != nullptr) {
+            const int damage0 = clash0->damage;
+            const int damage1 = clash1->damage;
+            const int difference = damage0 > damage1
+                ? damage0 - damage1 : damage1 - damage0;
+            if (difference >= combat::kClankPriorityThreshold) {
+                const int loser = damage0 > damage1 ? 1 : 0;
+                fighters_[loser]->stun_for(combat::kClankRecoveryTicks);
+                pending_attacks[static_cast<std::size_t>(loser)].active = false;
+            } else {
+                fighters_[0]->stun_for(combat::kClankRecoveryTicks);
+                fighters_[1]->stun_for(combat::kClankRecoveryTicks);
+                p0.active = false;
+                p1.active = false;
+            }
+        }
+    }
+
     for (int a = 0; a < kFighterCount; ++a) {
         PendingAttack& pending = pending_attacks[static_cast<std::size_t>(a)];
         if (!pending.active) continue;
