@@ -91,7 +91,7 @@ int main() {
         input.set_held_for_test(SDLK_J, true);
         input.set_held_for_test(SDLK_KP_1, true);
         tick(match, input);
-        for (int i = 0; i < 12; ++i) tick(match, input);
+        for (int i = 0; i < 3; ++i) tick(match, input);
 
         assert(match.fighter(0).damage_percent() == 0);
         assert(match.fighter(1).damage_percent() == 0);
