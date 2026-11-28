@@ -23,7 +23,8 @@ bool aabb_overlaps(const Aabb& a, const Aabb& b) {
 std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
                                            int move_tick,
                                            const Aabb& fighter_body,
-                                           int facing) {
+                                           int facing,
+                                           int available_heat) {
     std::vector<ActiveHitbox> active;
     if (move_tick < 0 || (facing != -1 && facing != 1) || !valid_bounds(fighter_body))
         return active;
@@ -31,6 +32,7 @@ std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
     for (const HitboxKeyframe& keyframe : move.hitboxes) {
         if (keyframe.t0 < 0 || keyframe.t1 < keyframe.t0 ||
             move_tick < keyframe.t0 || move_tick > keyframe.t1) continue;
+        if (keyframe.min_heat > available_heat) continue;
         if (!std::isfinite(keyframe.offset_x) || !std::isfinite(keyframe.offset_y) ||
             !std::isfinite(keyframe.size_x) || !std::isfinite(keyframe.size_y) ||
             keyframe.size_x <= 0.0f || keyframe.size_y <= 0.0f) continue;
