@@ -19,6 +19,9 @@ struct FighterHookState {
     std::uint8_t armor_frames{0};               // active armor window
     std::uint8_t armor_regen_ticks{0};          // 1 stamina / 6 ticks
     std::uint8_t armor_cooldown_ticks{0};       // break lockout, <= 90
+    bool stone_guard_charging{false};            // Torga: hold to charge
+    bool stone_guard_released{false};            // Torga: shove is active after release
+    std::uint8_t stone_guard_charge_ticks{0};    // capped at 60 ticks
 };
 static_assert(std::is_trivially_copyable_v<FighterHookState>);
 
@@ -37,7 +40,9 @@ constexpr bool fighter_hook_state_is_valid(const FighterHookState& state) {
         && state.armor_stamina <= kTorgaArmorMaxStamina
         && state.armor_frames <= 20
         && state.armor_regen_ticks < kTorgaArmorRegenPeriod
-        && state.armor_cooldown_ticks <= kTorgaArmorBreakCooldown;
+        && state.armor_cooldown_ticks <= kTorgaArmorBreakCooldown
+        && state.stone_guard_charge_ticks <= 60
+        && !(state.stone_guard_charging && state.stone_guard_released);
 }
 
 constexpr bool fighter_hook_state_is_valid_for(FighterId id,
@@ -46,7 +51,9 @@ constexpr bool fighter_hook_state_is_valid_for(FighterId id,
     if (id == FighterId::KaelenAshforge) {
         return state.armor_stamina == kTorgaArmorMaxStamina
             && state.armor_frames == 0 && state.armor_regen_ticks == 0
-            && state.armor_cooldown_ticks == 0;
+            && state.armor_cooldown_ticks == 0
+            && !state.stone_guard_charging && !state.stone_guard_released
+            && state.stone_guard_charge_ticks == 0;
     }
     return state.forge_heat == 0 && state.forge_heat_idle_ticks == 0
         && state.special_heat_snapshot == 0;
@@ -91,7 +98,10 @@ inline void fighter_hook_attack_started(FighterId id, FighterHookState& state,
 
     if (id != FighterId::TorgaStonehide) return;
     if (attack == AttackId::NeutralSpecial) {
-        state.armor_frames = 20; // Stone Guard startup/window
+        state.stone_guard_charging = true;
+        state.stone_guard_released = false;
+        state.stone_guard_charge_ticks = 0;
+        state.armor_frames = 20; // Stone Guard charge window
     } else if (attack == AttackId::SideSpecial || attack == AttackId::ForwardSmash) {
         state.armor_frames = 8;
     } else if (surge_active
