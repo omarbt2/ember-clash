@@ -147,6 +147,8 @@ public:
     int  ember_burst_charge_ticks() const { return hooks_.ember_burst_charge_ticks; }
     bool ember_ring_spawned() const { return hooks_.ember_ring_spawned; }
     void mark_ember_ring_spawned() { hooks_.ember_ring_spawned = true; }
+    bool flare_followup_available() const { return hooks_.flare_followup_available; }
+    int flare_followup_active_ticks() const { return hooks_.flare_followup_active_ticks; }
     bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
         && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
         && hooks_.armor_cooldown_ticks == 0; }
