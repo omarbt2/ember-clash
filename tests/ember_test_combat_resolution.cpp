@@ -105,6 +105,29 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+
+        // P2 starts a 16-damage Forward Smash first. P1 times a 4-damage
+        // Jab into its active window. The 12-point priority gap cancels the
+        // weaker swing while the stronger attack still connects.
+        input.set_held_for_test(SDLK_KP_2, true);
+        input.set_held_for_test(SDLK_KP_0, true);
+        tick(match, input);
+        for (int i = 0; i < 13; ++i) tick(match, input);
+
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        for (int i = 0; i < 3; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Attacking);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_grounded_for_test(false);
 
         // Neutral Air has two authored hit groups. Group 0 lands first;
