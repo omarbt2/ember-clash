@@ -30,7 +30,7 @@ The P3 JSON move catalog and Match keyframe resolver remain the base. No rewrite
 - Move keyframes accept optional `min_heat` values from 0 to 3. The parser validates the value, the hitbox evaluator filters gated keyframes, and Match passes the fighter's currently available heat.
 - NAir now has a second, weaker follow-through hit group.
 - Rising Phoenix has a second hit group gated by Kaelen's maximum Forge Heat (3).
-- Match snapshot schema was bumped to version 4 for per-swing hit-group state, then version 5 for P4 Stone Guard, version 6 for Kaelen Ember Burst, and version 7 for staleness history. Declaration, capture, restore validation, and the snapshot regression test were updated together; see P4 evidence for the latest schema.
+- Match Match snapshot schema has since advanced to version 9: v4 added hit groups, v5 Stone Guard state, v6 Ember Burst state, v7 staleness, v8 trap entities, and v9 Grab state. Declaration, capture, restore validation, and the snapshot regression test were updated together; see P4 evidence for the latest schema.
 
 ## Regression coverage added
 
