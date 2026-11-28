@@ -30,40 +30,38 @@ namespace {
 // by the defender (guard/parry/dodge/invulnerability), not bypassed by Match.
 // Any non-ignored contact consumes the current attack's one-hit budget.
 Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
-                                 const data::ActiveHitbox& hitbox) {
-    if (attacker.attack_has_hit()) return Fighter::HitOutcome::Ignored;
-
-    const double damage_scale = attacker.surge_active()
-        ? combat::kSurgeDamageMul : 1.0;
-    const double knockback_scale = attacker.surge_active()
-        ? combat::kSurgeKnockbackMul : 1.0;
+                                 const data::ActiveHitbox& hitbox,
+                                 AttackId attack_id, int attacker_facing,
+                                 bool surge_active, int heat_percent,
+                                 int target_damage_at_tick_start) {
+    const double damage_scale = surge_active ? combat::kSurgeDamageMul : 1.0;
+    const double knockback_scale = surge_active ? combat::kSurgeKnockbackMul : 1.0;
     const bool is_kaelen_special =
         attacker.fighter_id() == FighterId::KaelenAshforge
-        && (attacker.current_attack_id() == AttackId::NeutralSpecial
-            || attacker.current_attack_id() == AttackId::SideSpecial
-            || attacker.current_attack_id() == AttackId::UpSpecial
-            || attacker.current_attack_id() == AttackId::DownSpecial);
-    const int heat_percent = is_kaelen_special
-        ? attacker.special_heat_percent() : 100;
+        && (attack_id == AttackId::NeutralSpecial
+            || attack_id == AttackId::SideSpecial
+            || attack_id == AttackId::UpSpecial
+            || attack_id == AttackId::DownSpecial);
+    const int effective_heat_percent = is_kaelen_special ? heat_percent : 100;
     const int scaled_damage = static_cast<int>(std::lround(
-        hitbox.damage * damage_scale * static_cast<double>(heat_percent) / 100.0));
+        hitbox.damage * damage_scale
+        * static_cast<double>(effective_heat_percent) / 100.0));
 
-    // P3 content formula: authored base knockback plus damage growth. P4
-    // supplies the target's real archetype weight; Kaelen's weight 100 keeps
-    // the baseline unchanged while Torga's 135 reduces launch velocity.
-    const double damage_after_hit = static_cast<double>(target.damage_percent()
+    // All attacks scheduled on this tick use the same pre-resolution damage
+    // snapshot. This makes simultaneous trades independent of fighter index.
+    const double damage_after_hit = static_cast<double>(target_damage_at_tick_start
                                                         + scaled_damage);
     const double damage_growth = static_cast<double>(hitbox.knockback_scale)
         * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
     const double weight_scale = 100.0 / static_cast<double>(target.profile().weight);
     const double kb = (static_cast<double>(hitbox.base_knockback) + damage_growth)
                     * weight_scale * knockback_scale
-                    * static_cast<double>(heat_percent) / 100.0;
+                    * static_cast<double>(effective_heat_percent) / 100.0;
 
     // Content angle convention: degrees, 0 = forward, 90 = upward, 270 = downward.
     const double radians = static_cast<double>(hitbox.angle % 360)
                         * 3.14159265358979323846 / 180.0;
-    const double sx = std::cos(radians) * static_cast<double>(attacker.facing());
+    const double sx = std::cos(radians) * static_cast<double>(attacker_facing);
     const double sy = -std::sin(radians);
     const double mag = std::sqrt(sx * sx + sy * sy);
     const double nx  = (mag > 1e-6) ? sx / mag : sx;
@@ -71,23 +69,21 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
     const Vec2 knockback_velocity{nx * kb, ny * kb};
 
     const Fighter::HitOutcome outcome = target.receive_hit(
-        scaled_damage, knockback_velocity, hitbox.hitstun, attacker.facing());
+        scaled_damage, knockback_velocity, hitbox.hitstun, attacker_facing);
     if (outcome == Fighter::HitOutcome::Ignored) return outcome;
 
-    // One contact per swing, including a blocked, parried, or dodged swing.
-    // Parry stun resets the attack state, so mark after stun_for() to keep a
-    // stale precomputed hitbox from resolving against another target in the
-    // same match tick (important when the roster grows beyond two fighters).
+    // The move may already have been cancelled by a simultaneous incoming
+    // hit. Do not resurrect its attack state just to mark a contact.
     if (outcome == Fighter::HitOutcome::Parried) {
         attacker.stun_for(combat::kParryAttackerStun);
-        attacker.mark_attack_hit();
-    } else {
+    } else if (attacker.state() == Fighter::State::Attacking
+               && attacker.current_attack_id() == attack_id) {
         attacker.mark_attack_hit();
     }
     if (outcome == Fighter::HitOutcome::Hit
         || outcome == Fighter::HitOutcome::Armored) {
         // Armor prevents flinch, not contact: it still takes damage and a
-        // clean blade connection can build Forge Heat / Surge.
+        // clean connection can build Forge Heat / Surge.
         attacker.add_surge(scaled_damage * combat::kSurgeGainPerDamageDealt);
         attacker.record_successful_hit();
     }
@@ -371,58 +367,90 @@ void Match::update(const InputManager& input) {
         self.update(motion, combat, arena_);
     }
 
-    // 3) Resolve data-authored active hitboxes. The immutable catalog is loaded
-    // once at match construction; frame-local active shapes are derived from the
-    // current fighter pose and tick, so rollback/replay needs no cached geometry.
+    // 3) Gather every attack that was active at the start of hit resolution
+    // before applying any hit. Without this two-phase pass, fighter 0 could
+    // stun fighter 1 and erase its already-active hitbox before fighter 1's
+    // turn, making trades depend on player index rather than the simulation.
+    struct PendingAttack {
+        bool active{false};
+        AttackId move{AttackId::None};
+        int facing{1};
+        bool surge_active{false};
+        int heat_percent{100};
+        std::vector<data::ActiveHitbox> hitboxes;
+    };
+    std::array<PendingAttack, kFighterCount> pending_attacks{};
+    std::array<int, kFighterCount> damage_at_tick_start{};
+    for (int i = 0; i < kFighterCount; ++i) {
+        damage_at_tick_start[static_cast<std::size_t>(i)] =
+            fighters_[i]->damage_percent();
+    }
+
     for (int a = 0; a < kFighterCount; ++a) {
         Fighter& attacker = *fighters_[a];
-        if (attacker.state() != Fighter::State::Attacking || attacker.attack_has_hit()) continue;
+        if (attacker.state() != Fighter::State::Attacking || attacker.attack_has_hit())
+            continue;
+
+        PendingAttack& pending = pending_attacks[static_cast<std::size_t>(a)];
+        pending.move = attacker.current_attack_id();
+        pending.facing = attacker.facing();
+        pending.surge_active = attacker.surge_active();
+        pending.heat_percent = attacker.special_heat_percent();
         const data::MoveDefinition* move = move_catalog_loaded_
-            ? find_move(move_catalog_, attacker.current_attack_id()) : nullptr;
-        std::vector<data::ActiveHitbox> content_hitboxes;
+            ? find_move(move_catalog_, pending.move) : nullptr;
         if (move != nullptr) {
-            content_hitboxes = data::hitboxes_at_tick(
-                *move, attacker.attack_frame(), attacker.body(), attacker.facing());
+            pending.hitboxes = data::hitboxes_at_tick(
+                *move, attacker.attack_frame(), attacker.body(), pending.facing);
         } else {
             const Aabb legacy = attacker.active_hitbox();
             if (legacy.w > 0.0f && legacy.h > 0.0f) {
                 data::ActiveHitbox fallback{};
                 fallback.shape = data::HitboxShape::Aabb;
                 fallback.bounds = legacy;
-                const Attack& attack = get_attack(attacker.current_attack_id());
+                const Attack& attack = get_attack(pending.move);
                 fallback.damage = attack.damage;
                 fallback.angle = static_cast<int>(std::lround(
                     std::atan2(-attack.knockback_angle_y, attack.knockback_angle_x)
                     * 180.0 / 3.14159265358979323846));
                 fallback.base_knockback = attack.base_knockback;
+                fallback.knockback_scale = 0;
                 fallback.hitstun = attack.hitstun_frames;
-                content_hitboxes.push_back(fallback);
+                pending.hitboxes.push_back(fallback);
             }
         }
-        if (content_hitboxes.empty()) continue;
+        pending.active = !pending.hitboxes.empty();
+    }
 
-        for (int d = 0; d < kFighterCount; ++d) {
-            if (d == a) continue;
-            Fighter& target = *fighters_[d];
-            if (target.is_dead()) continue;
-            bool contact = false;
-            data::ActiveHitbox contacted{};
-            for (const data::ActiveHitbox& active : content_hitboxes) {
-                if (data::hitbox_overlaps(active, target.body())) {
-                    contact = true;
-                    contacted = active;
-                    break;
-                }
+    for (int a = 0; a < kFighterCount; ++a) {
+        PendingAttack& pending = pending_attacks[static_cast<std::size_t>(a)];
+        if (!pending.active) continue;
+        const int d = (a == 0) ? 1 : 0;
+        Fighter& attacker = *fighters_[a];
+        Fighter& target = *fighters_[d];
+        if (target.is_dead()) continue;
+
+        bool contact = false;
+        data::ActiveHitbox contacted{};
+        for (const data::ActiveHitbox& active : pending.hitboxes) {
+            if (data::hitbox_overlaps(active, target.body())) {
+                contact = true;
+                contacted = active;
+                break;
             }
-            if (!contact) continue;
-            const Fighter::HitOutcome outcome = apply_attack(attacker, target, contacted);
-            if (outcome != Fighter::HitOutcome::Ignored) {
-                const Vec2 c = aabb_center(contacted.bounds);
-                last_hit_ = HitEvent{static_cast<float>(c.x), static_cast<float>(c.y), true};
-                hit_spark_age_ = combat::kHitSparkFrames;
-                if (outcome == Fighter::HitOutcome::Hit)
-                    hit_stop_frames_ = combat::kHitStopFrames;
-            }
+        }
+        if (!contact) continue;
+
+        const Fighter::HitOutcome outcome = apply_attack(
+            attacker, target, contacted, pending.move, pending.facing,
+            pending.surge_active, pending.heat_percent,
+            damage_at_tick_start[static_cast<std::size_t>(d)]);
+        if (outcome != Fighter::HitOutcome::Ignored) {
+            const Vec2 center = aabb_center(contacted.bounds);
+            last_hit_ = HitEvent{static_cast<float>(center.x),
+                                 static_cast<float>(center.y), true};
+            hit_spark_age_ = combat::kHitSparkFrames;
+            if (outcome == Fighter::HitOutcome::Hit)
+                hit_stop_frames_ = combat::kHitStopFrames;
         }
     }
 
