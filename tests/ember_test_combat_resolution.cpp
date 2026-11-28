@@ -348,6 +348,10 @@ int main() {
         const Match::Snapshot followup_snapshot = match.capture_state();
         const std::uint64_t followup_hash = match.state_hash();
         assert(followup_snapshot.version == 10);
+        assert(followup_snapshot.traps[0].active);
+        assert(followup_snapshot.traps[0].owner_index == 0);
+        assert(followup_snapshot.traps[0].damage == 2);
+        assert(followup_snapshot.traps[0].ticks_remaining == 18);
         tick(match, input);
         assert(kaelen.flare_followup_active_ticks() == 2);
         assert(match.restore_state(followup_snapshot));
@@ -381,6 +385,9 @@ int main() {
         for (int i = 0; i < 10; ++i) tick(match, input);
         assert(!match.fighter(0).flare_followup_available());
         assert(match.fighter(0).flare_followup_active_ticks() == 0);
+        const Match::Snapshot no_followup_snapshot = match.capture_state();
+        for (const Match::TrapState& trap : no_followup_snapshot.traps)
+            assert(!trap.active);
     }
 
     {
