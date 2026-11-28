@@ -1,4 +1,5 @@
 #include "Gameplay/Fighter.h"
+#include "Data/HitboxEngine.h"
 
 #include <cassert>
 #include <type_traits>
@@ -29,6 +30,28 @@ int main() {
     assert(kaelen.forge_heat == 0);
     assert(kaelen.special_heat_snapshot == 3);
     assert(forge_heat_special_percent(kaelen) == 130);
+
+    // P4 Rising Phoenix authors a second hit group that is gated behind
+    // maximum Forge Heat. The same content evaluator enforces that gate.
+    data::MoveDefinition phoenix{};
+    phoenix.id = "special_u";
+    phoenix.startup = 5;
+    phoenix.active = 8;
+    phoenix.hitboxes.push_back(data::HitboxKeyframe{
+        5, 12, data::HitboxShape::Aabb, 4.0f, -20.0f, 40.0f, 60.0f,
+        7, 84, 6, 6, 14, 0, 0, "rising_phoenix"
+    });
+    phoenix.hitboxes.push_back(data::HitboxKeyframe{
+        10, 12, data::HitboxShape::Aabb, 4.0f, -24.0f, 40.0f, 60.0f,
+        4, 90, 3, 3, 8, 1, 3, "phoenix_followup"
+    });
+    const Aabb test_body{100.0f, 100.0f, 48.0f, 64.0f};
+    const auto unheated_phoenix = data::hitboxes_at_tick(phoenix, 10, test_body, 1, 0);
+    const auto heated_phoenix = data::hitboxes_at_tick(phoenix, 10, test_body, 1,
+                                                       kaelen.special_heat_snapshot);
+    assert(unheated_phoenix.size() == 1U);
+    assert(heated_phoenix.size() == 2U);
+    assert(heated_phoenix[1].group == 1 && heated_phoenix[1].damage == 4);
     fighter_hook_successful_hit(FighterId::KaelenAshforge, kaelen);
     assert(kaelen.forge_heat == 1);
 
