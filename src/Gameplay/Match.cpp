@@ -427,7 +427,26 @@ void Match::update(const InputManager& input) {
                 shove.group = 0;
                 pending.hitboxes.push_back(shove);
             }
-        } else {
+        } else if (attacker.fighter_id() == FighterId::KaelenAshforge
+                   && pending.move == AttackId::NeutralSpecial) {
+            // Ember Burst is charged while held. The released radial blast
+            // grows with charge time; the Forge Heat snapshot scales its
+            // damage and knockback in apply_attack().
+            if (attacker.ember_burst_released()
+                && attacker.attack_frame() >= 1 && attacker.attack_frame() <= 3) {
+                const Aabb& body = attacker.body();
+                const int charge = attacker.ember_burst_charge_ticks();
+                data::ActiveHitbox burst{};
+                burst.shape = data::HitboxShape::Aabb;
+                burst.bounds = Aabb{body.x - 20.0f, body.y - 6.0f, 88.0f, 76.0f};
+                burst.damage = std::min(13, 8 + charge / 8);
+                burst.angle = 45;
+                burst.base_knockback = 7 + charge / 10;
+                burst.knockback_scale = 7;
+                burst.hitstun = 18;
+                burst.group = 0;
+                pending.hitboxes.push_back(burst);
+            }        } else {
             const data::MoveDefinition* move = move_catalog_loaded_
                 ? find_move(move_catalog_, pending.move) : nullptr;
             if (move != nullptr) {
@@ -800,6 +819,9 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.stone_guard_charging ? 1u : 0u);
         mix32(fighter_state.hooks.stone_guard_released ? 1u : 0u);
         mix32(fighter_state.hooks.stone_guard_charge_ticks);
+        mix32(fighter_state.hooks.ember_burst_charging ? 1u : 0u);
+        mix32(fighter_state.hooks.ember_burst_released ? 1u : 0u);
+        mix32(fighter_state.hooks.ember_burst_charge_ticks);
         for (const std::uint64_t group_mask : fighter_state.hit_groups)
             mix64(group_mask);
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
