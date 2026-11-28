@@ -63,6 +63,10 @@ public:
         int attack_frame{0};
         bool attack_has_hit{false};
         std::array<std::uint64_t, 4> hit_groups{};
+        std::array<AttackId, 8> stale_move_history{};
+        int stale_history_count{0};
+        bool staleness_recorded_this_swing{false};
+        double staleness_multiplier_for_current_swing{1.0};
         int hitstun_frames{0};
         int stocks{0};
         int invuln_frames{0};
@@ -140,7 +144,11 @@ public:
     bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
         && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
         && hooks_.armor_cooldown_ticks == 0; }
-    void record_successful_hit() { fighter_hook_successful_hit(fighter_id_, hooks_); }
+    void record_successful_hit(AttackId move = AttackId::None);
+    double staleness_multiplier_for(AttackId move) const;
+    double current_swing_staleness_multiplier() const {
+        return staleness_multiplier_for_current_swing_;
+    }
     void on_ko();
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
@@ -302,6 +310,10 @@ private:
     int       attack_frame_    {0};
     bool      attack_has_hit_  {false};
     std::array<std::uint64_t, 4> hit_groups_{};
+    std::array<AttackId, 8> stale_move_history_{};
+    int       stale_history_count_{0};
+    bool      staleness_recorded_this_swing_{false};
+    double    staleness_multiplier_for_current_swing_{1.0};
     int       hitstun_frames_  {0};
 
     // M5 match-flow state
