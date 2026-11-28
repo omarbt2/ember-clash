@@ -100,6 +100,8 @@ void Fighter::respawn(const Arena& arena) {
     dead_           = false;
     damage_percent_ = 0;
     facing_         = (player_index_ == 0) ? 1 : -1;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
     state_          = State::Idle;
     current_attack_id_ = AttackId::None;
     attack_frame_      = 0;
@@ -142,6 +144,10 @@ void Fighter::reset_for_rematch() {
     reset_fighter_hooks(hooks_);
     stocks_        = combat::kStartingStocks;
     surge_meter_   = 0;
+    stale_move_history_.fill(AttackId::None);
+    stale_history_count_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
     shield_ = combat::kShieldMax; guard_frames_ = 0; dodge_frame_ = 0;
     dodge_cooldown_ = 0; surge_frames_ = 0; parry_flash_ = 0;
     up_special_used_ = false; air_dodge_used_ = false;
@@ -229,6 +235,8 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
     if (requested == AttackId::SideSpecial && back) facing_ = -facing_;
 
     current_attack_id_ = requested;
+    staleness_multiplier_for_current_swing_ = staleness_multiplier_for(requested);
+    staleness_recorded_this_swing_ = false;
     attack_frame_      = 0;
     attack_has_hit_    = false;
     hit_groups_.fill(0);
@@ -273,6 +281,8 @@ void Fighter::stun_for(int frames) {
     hooks_.ember_burst_charging = false;
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
 }
 
 Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing, bool is_grab) {
@@ -322,6 +332,8 @@ void Fighter::advance_attack() {
         hooks_.ember_burst_charging = false;
         hooks_.ember_burst_released = false;
         hooks_.ember_burst_charge_ticks = 0;
+        staleness_recorded_this_swing_ = false;
+        staleness_multiplier_for_current_swing_ = 1.0;
     }
 }
 
@@ -649,7 +661,8 @@ Fighter::Snapshot Fighter::capture_state() const {
         player_index_, fighter_id_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
         jump_buffer_ticks_, coyote_ticks_, dead_, damage_percent_, facing_,
         state_, current_attack_id_, attack_frame_, attack_has_hit_, hit_groups_,
-        hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
+        stale_move_history_, stale_history_count_, staleness_recorded_this_swing_,
+        staleness_multiplier_for_current_swing_, hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
         dodge_frame_, dodge_cooldown_, dodge_dir_, surge_meter_, surge_frames_,
         parry_flash_, up_special_used_, air_dodge_used_,
         ledge_invulnerability_used_, tech_buffer_ticks_,
@@ -662,6 +675,13 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     if (snapshot.player_index != player_index_
         || snapshot.fighter_id != fighter_id_
         || !fighter_hook_state_is_valid_for(fighter_id_, snapshot.hooks)
+        || snapshot.stale_history_count < 0 || snapshot.stale_history_count > 8
+        || !std::isfinite(snapshot.staleness_multiplier_for_current_swing)
+        || snapshot.staleness_multiplier_for_current_swing < 0.60
+        || snapshot.staleness_multiplier_for_current_swing > 1.0
+        || ((snapshot.state != State::Attacking)
+            && (snapshot.staleness_recorded_this_swing
+                || snapshot.staleness_multiplier_for_current_swing != 1.0))
         || ((snapshot.hooks.stone_guard_charging
              || snapshot.hooks.stone_guard_released)
             && (fighter_id_ != FighterId::TorgaStonehide
@@ -711,6 +731,16 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
             && snapshot.current_attack_id != AttackId::None)) {
         return false;
     }
+    for (int i = 0; i < 8; ++i) {
+        const AttackId id = snapshot.stale_move_history[static_cast<std::size_t>(i)];
+        const bool in_history = i < snapshot.stale_history_count;
+        if (static_cast<int>(id) < static_cast<int>(AttackId::None)
+            || static_cast<int>(id) >= static_cast<int>(AttackId::Count)
+            || (in_history && id == AttackId::None)
+            || (!in_history && id != AttackId::None)) {
+            return false;
+        }
+    }
 
     // Validate animation data before mutating the fighter.
     anim::Driver candidate;
@@ -731,6 +761,10 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     attack_frame_ = snapshot.attack_frame;
     attack_has_hit_ = snapshot.attack_has_hit;
     hit_groups_ = snapshot.hit_groups;
+    stale_move_history_ = snapshot.stale_move_history;
+    stale_history_count_ = snapshot.stale_history_count;
+    staleness_recorded_this_swing_ = snapshot.staleness_recorded_this_swing;
+    staleness_multiplier_for_current_swing_ = snapshot.staleness_multiplier_for_current_swing;
     hitstun_frames_ = snapshot.hitstun_frames;
     stocks_ = snapshot.stocks;
     invuln_frames_ = snapshot.invuln_frames;
@@ -760,10 +794,38 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
 void Fighter::on_ko() {
     dead_ = true;
     reset_fighter_hooks(hooks_);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
     current_attack_id_ = AttackId::None;
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+}
+
+double Fighter::staleness_multiplier_for(AttackId move) const {
+    if (move == AttackId::None || move == AttackId::Count) return 1.0;
+    int occurrences = 0;
+    for (int i = 0; i < stale_history_count_; ++i) {
+        if (stale_move_history_[static_cast<std::size_t>(i)] == move)
+            ++occurrences;
+    }
+    const double multiplier = 1.0 - 0.05 * static_cast<double>(occurrences);
+    return multiplier < 0.60 ? 0.60 : multiplier;
+}
+
+void Fighter::record_successful_hit(AttackId move) {
+    fighter_hook_successful_hit(fighter_id_, hooks_);
+    if (move == AttackId::None || move == AttackId::Count
+        || staleness_recorded_this_swing_) return;
+
+    if (stale_history_count_ < static_cast<int>(stale_move_history_.size())) {
+        stale_move_history_[static_cast<std::size_t>(stale_history_count_++)] = move;
+    } else {
+        for (std::size_t i = 1; i < stale_move_history_.size(); ++i)
+            stale_move_history_[i - 1] = stale_move_history_[i];
+        stale_move_history_.back() = move;
+    }
+    staleness_recorded_this_swing_ = true;
 }
 
 void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
