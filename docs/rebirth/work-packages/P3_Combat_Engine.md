@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (schema-1 catalog is wired to Match; two-phase trades, multi-hit groups, hit-group snapshots, and heat-gated keyframes added; P3 gate not met) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (schema-1 catalog, per-group hits, heat gates, deterministic trades, priority/clank, and eight-move staleness implemented; grab/projectile/trap/counter scope and P3 gate remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
@@ -31,8 +31,8 @@ Anything owned by a later phase; changes to approved shared constants without a 
 2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Per-swing hit groups are tracked and snapshotted; optional `min_heat` gates are evaluated against the fighter's captured special heat. Match gathers both active attacks before applying hits so simultaneous trades are not erased by fighter iteration order. Full SDL-linked CTest remains pending CI.
 3. Grab/throw states — MISSING
 4. Projectile and trap entities in snapshot — MISSING
-5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; direct hitbox clank and 9-point priority are now implemented with regression coverage; counters/reflectors remain MISSING
-6. Scenario DSL and per-move tests — PARTIALLY VERIFIED; deterministic trade and multi-hit regression cases are now present
+5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; direct hitbox clank and 9-point priority implemented; eight-move staleness implemented; counters/reflectors remain MISSING
+6. Scenario DSL and per-move tests — PARTIALLY VERIFIED; 16 move scenarios, deterministic trades/clank/priority, heat-gated Phoenix and staleness tests are present
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Latest implementation evidence
@@ -49,7 +49,7 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-9 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: strict schema/parser and hitbox-evaluator tests, starter-catalog validation, frame-exact scenarios, deterministic simultaneous-trade test, multi-hit group test, and heat-gated keyframe test. Priority matrix, projectile lifetime, grab/throw scenarios, and DSL remain missing. Full Release + CTest and Windows/WASM are pending the current CI run.
+Automated: strict schema/parser and hitbox-evaluator tests, starter-catalog validation, frame-exact scenarios, deterministic simultaneous-trade test, multi-hit groups, heat-gated keyframes, direct hitbox clank/priority, and staleness floor/snapshot coverage. Full priority matrix, projectile/trap lifetime, grab/throw scenarios, and scenario DSL remain missing. Full Release + CTest and Windows/WASM are pending CI.
 
 ## Acceptance checklist
 - [ ] 03 s16 satisfied
