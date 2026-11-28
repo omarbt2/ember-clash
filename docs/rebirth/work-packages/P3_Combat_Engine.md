@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (combat resolution, regression coverage, and schema-1 move catalog loader started; phase gate not met) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (schema-1 catalog is wired to Match; two-phase trades, multi-hit groups, hit-group snapshots, and heat-gated keyframes added; P3 gate not met) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
@@ -28,16 +28,16 @@ Anything owned by a later phase; changes to approved shared constants without a 
 
 ## Ordered task breakdown
 1. JSON loader + validators — PARTIALLY VERIFIED: schema-1 parser/validator and 16-move starter catalog exist; Match now loads the catalog and maps the currently implemented `AttackId` roster. The stated 19-move target does not match the current 16-entry `AttackId` table.
-2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Starter-move frame scenarios and content payload/geometry tests pass on GCC and Clang; full SDL-linked combat integration CTest remains unverified due to incomplete runner SDL headers.
-3. Grab/throw states
-4. Projectile and trap entities in snapshot
-5. Armor + priority + clank
-6. Scenario DSL and per-move tests
+2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Per-swing hit groups are tracked and snapshotted; optional `min_heat` gates are evaluated against the fighter's captured special heat. Match gathers both active attacks before applying hits so simultaneous trades are not erased by fighter iteration order. Full SDL-linked CTest remains pending CI.
+3. Grab/throw states — MISSING
+4. Projectile and trap entities in snapshot — MISSING
+5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; priority/clank — MISSING
+6. Scenario DSL and per-move tests — PARTIALLY VERIFIED; deterministic trade and multi-hit regression cases are now present
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Latest implementation evidence
 
-Runtime loader-to-Match integration and content fingerprint/snapshot compatibility: [P3 runtime integration evidence](../evidence/p3-runtime-hitbox-integration-2026-11-26.md).
+Runtime loader-to-Match integration: [P3 runtime integration evidence](../evidence/p3-runtime-hitbox-integration-2026-11-26.md). Latest trade/multi-hit/heat-gate slice: [P3 trade and multi-hit evidence](../evidence/p3-trades-multihit-2026-11-28.md).
 
 ## Expected changed areas / new files
 src/Gameplay, src/Data (new), tests/, assets/data/
@@ -49,7 +49,7 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-9 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: strict schema/parser and hitbox-evaluator tests on GCC and Clang, starter-catalog validation, frame-exact scenarios, priority matrix, projectile lifetime. Manual: hitbox overlay review. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+Automated: strict schema/parser and hitbox-evaluator tests, starter-catalog validation, frame-exact scenarios, deterministic simultaneous-trade test, multi-hit group test, and heat-gated keyframe test. Priority matrix, projectile lifetime, grab/throw scenarios, and DSL remain missing. Full Release + CTest and Windows/WASM are pending the current CI run.
 
 ## Acceptance checklist
 - [ ] 03 s16 satisfied
