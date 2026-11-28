@@ -79,4 +79,29 @@ bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox) {
     return dx * dx + dy * dy <= radius * radius;
 }
 
+
+bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b) {
+    if (!valid_bounds(a.bounds) || !valid_bounds(b.bounds)) return false;
+    if (a.shape == HitboxShape::Aabb && b.shape == HitboxShape::Aabb)
+        return aabb_overlaps(a.bounds, b.bounds);
+
+    const auto is_circle = [](const ActiveHitbox& hitbox) {
+        return hitbox.shape == HitboxShape::Circle
+            && std::fabs(hitbox.bounds.w - hitbox.bounds.h) <= 0.001F;
+    };
+    const bool a_circle = is_circle(a);
+    const bool b_circle = is_circle(b);
+    if (a_circle && b_circle) {
+        const float ar = a.bounds.w * 0.5F;
+        const float br = b.bounds.w * 0.5F;
+        const float dx = (a.bounds.x + ar) - (b.bounds.x + br);
+        const float dy = (a.bounds.y + ar) - (b.bounds.y + br);
+        const float radius = ar + br;
+        return dx * dx + dy * dy <= radius * radius;
+    }
+    if (a_circle) return hitbox_overlaps(a, b.bounds);
+    if (b_circle) return hitbox_overlaps(b, a.bounds);
+    return false;
+}
+
 } // namespace ember::data
