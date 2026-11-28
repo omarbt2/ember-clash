@@ -404,27 +404,52 @@ void Match::update(const InputManager& input) {
                 || pending.move == AttackId::UpSpecial
                 || pending.move == AttackId::DownSpecial)
             ? attacker.special_heat_snapshot() : attacker.forge_heat();
-        const data::MoveDefinition* move = move_catalog_loaded_
-            ? find_move(move_catalog_, pending.move) : nullptr;
-        if (move != nullptr) {
-            pending.hitboxes = data::hitboxes_at_tick(
-                *move, attacker.attack_frame(), attacker.body(), pending.facing,
-                pending.heat_stacks);
+        if (attacker.fighter_id() == FighterId::TorgaStonehide
+            && pending.move == AttackId::NeutralSpecial) {
+            // Stone Guard has no hitbox while it is charging. On release it
+            // emits a three-tick forward shove whose power scales with charge.
+            if (attacker.stone_guard_released()
+                && attacker.attack_frame() >= 1 && attacker.attack_frame() <= 3) {
+                const Aabb& body = attacker.body();
+                const int charge = attacker.stone_guard_charge_ticks();
+                data::ActiveHitbox shove{};
+                shove.shape = data::HitboxShape::Aabb;
+                shove.bounds = Aabb{
+                    static_cast<float>(attacker.facing() > 0
+                        ? body.x + body.w - 4.0f : body.x - 64.0f),
+                    body.y + 10.0f, 68.0f, 44.0f
+                };
+                shove.damage = std::min(12, 6 + charge / 10);
+                shove.angle = 24;
+                shove.base_knockback = 7 + charge / 12;
+                shove.knockback_scale = 6;
+                shove.hitstun = 18;
+                shove.group = 0;
+                pending.hitboxes.push_back(shove);
+            }
         } else {
-            const Aabb legacy = attacker.active_hitbox();
-            if (legacy.w > 0.0f && legacy.h > 0.0f) {
-                data::ActiveHitbox fallback{};
-                fallback.shape = data::HitboxShape::Aabb;
-                fallback.bounds = legacy;
-                const Attack& attack = get_attack(pending.move);
-                fallback.damage = attack.damage;
-                fallback.angle = static_cast<int>(std::lround(
-                    std::atan2(-attack.knockback_angle_y, attack.knockback_angle_x)
-                    * 180.0 / 3.14159265358979323846));
-                fallback.base_knockback = attack.base_knockback;
-                fallback.knockback_scale = 0;
-                fallback.hitstun = attack.hitstun_frames;
-                pending.hitboxes.push_back(fallback);
+            const data::MoveDefinition* move = move_catalog_loaded_
+                ? find_move(move_catalog_, pending.move) : nullptr;
+            if (move != nullptr) {
+                pending.hitboxes = data::hitboxes_at_tick(
+                    *move, attacker.attack_frame(), attacker.body(), pending.facing,
+                    pending.heat_stacks);
+            } else {
+                const Aabb legacy = attacker.active_hitbox();
+                if (legacy.w > 0.0f && legacy.h > 0.0f) {
+                    data::ActiveHitbox fallback{};
+                    fallback.shape = data::HitboxShape::Aabb;
+                    fallback.bounds = legacy;
+                    const Attack& attack = get_attack(pending.move);
+                    fallback.damage = attack.damage;
+                    fallback.angle = static_cast<int>(std::lround(
+                        std::atan2(-attack.knockback_angle_y, attack.knockback_angle_x)
+                        * 180.0 / 3.14159265358979323846));
+                    fallback.base_knockback = attack.base_knockback;
+                    fallback.knockback_scale = 0;
+                    fallback.hitstun = attack.hitstun_frames;
+                    pending.hitboxes.push_back(fallback);
+                }
             }
         }
         std::vector<data::ActiveHitbox> unconsumed_hitboxes;
@@ -772,6 +797,9 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.armor_frames);
         mix32(fighter_state.hooks.armor_regen_ticks);
         mix32(fighter_state.hooks.armor_cooldown_ticks);
+        mix32(fighter_state.hooks.stone_guard_charging ? 1u : 0u);
+        mix32(fighter_state.hooks.stone_guard_released ? 1u : 0u);
+        mix32(fighter_state.hooks.stone_guard_charge_ticks);
         for (const std::uint64_t group_mask : fighter_state.hit_groups)
             mix64(group_mask);
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
