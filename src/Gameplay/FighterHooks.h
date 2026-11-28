@@ -22,6 +22,9 @@ struct FighterHookState {
     bool stone_guard_charging{false};            // Torga: hold to charge
     bool stone_guard_released{false};            // Torga: shove is active after release
     std::uint8_t stone_guard_charge_ticks{0};    // capped at 60 ticks
+    bool ember_burst_charging{false};             // Kaelen: hold to charge
+    bool ember_burst_released{false};             // Kaelen: burst is ready
+    std::uint8_t ember_burst_charge_ticks{0};     // capped at 40 ticks
 };
 static_assert(std::is_trivially_copyable_v<FighterHookState>);
 
@@ -42,7 +45,9 @@ constexpr bool fighter_hook_state_is_valid(const FighterHookState& state) {
         && state.armor_regen_ticks < kTorgaArmorRegenPeriod
         && state.armor_cooldown_ticks <= kTorgaArmorBreakCooldown
         && state.stone_guard_charge_ticks <= 60
-        && !(state.stone_guard_charging && state.stone_guard_released);
+        && !(state.stone_guard_charging && state.stone_guard_released)
+        && state.ember_burst_charge_ticks <= 40
+        && !(state.ember_burst_charging && state.ember_burst_released);
 }
 
 constexpr bool fighter_hook_state_is_valid_for(FighterId id,
@@ -56,7 +61,9 @@ constexpr bool fighter_hook_state_is_valid_for(FighterId id,
             && state.stone_guard_charge_ticks == 0;
     }
     return state.forge_heat == 0 && state.forge_heat_idle_ticks == 0
-        && state.special_heat_snapshot == 0;
+        && state.special_heat_snapshot == 0
+        && !state.ember_burst_charging && !state.ember_burst_released
+        && state.ember_burst_charge_ticks == 0;
 }
 
 inline void tick_fighter_hooks(FighterId id, FighterHookState& state) {
@@ -94,6 +101,11 @@ inline void fighter_hook_attack_started(FighterId id, FighterHookState& state,
         state.special_heat_snapshot = state.forge_heat;
         state.forge_heat = 0;
         state.forge_heat_idle_ticks = 0;
+        if (attack == AttackId::NeutralSpecial) {
+            state.ember_burst_charging = true;
+            state.ember_burst_released = false;
+            state.ember_burst_charge_ticks = 0;
+        }
     }
 
     if (id != FighterId::TorgaStonehide) return;
