@@ -111,7 +111,9 @@ int main() {
 
     const data::MoveDefinition* phoenix = find_move(catalog, "special_u");
     assert(phoenix != nullptr && phoenix->hitboxes.size() == 2U);
-    const auto phoenix_followup = data::hitboxes_at_tick(*phoenix, 10, body, 1);
+    const auto phoenix_unheated = data::hitboxes_at_tick(*phoenix, 10, body, 1, 0);
+    assert(phoenix_unheated.size() == 1U);
+    const auto phoenix_followup = data::hitboxes_at_tick(*phoenix, 10, body, 1, 3);
     assert(phoenix_followup.size() == 2U);
     assert(phoenix_followup[1].group == 1);
     assert(phoenix_followup[1].min_heat == 3);
