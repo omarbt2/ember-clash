@@ -120,6 +120,8 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     s.combat.ftilt_pressed   = input.pressed(b.ftilt);
     s.combat.nair_pressed    = input.pressed(b.nair);
     s.combat.special_pressed = input.pressed(b.special);
+    s.combat.special_held = input.held(b.special);
+    s.combat.special_released = input.released(b.special);
     s.combat.smash_held      = input.held(b.smash);
     s.combat.shield_held     = input.held(b.shield);
     s.combat.shield_pressed  = input.pressed(b.shield);
