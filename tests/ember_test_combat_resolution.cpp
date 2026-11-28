@@ -218,6 +218,60 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+
+        // P2 Torga uses Down + Special for Quake Stomp. Put P1 under the
+        // ground wave and verify the grounded, full-strength shockwave.
+        const float torga_x = match.fighter(1).body().x;
+        match.fighter(0).body().x = torga_x + 8.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_DOWN, true);
+        tick(match, input);
+        for (int i = 0; i < 19; ++i) tick(match, input);
+
+        assert(match.fighter(1).current_attack_id() == AttackId::DownSpecial
+               || match.fighter(1).state() == Fighter::State::Idle
+               || match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(match.fighter(0).damage_percent() == 11);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P2 faces left. Boulder Charge should close the gap and connect
+        // with its custom heavy shoulder hitbox rather than generic Flare Dash.
+        match.fighter(0).body().x = 186.0f;
+        match.fighter(1).body().x = 250.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_LEFT, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 12);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Torga's Rockfall Leap is intentionally shorter than Kaelen's
+        // Phoenix recovery, then produces a downward impact on descent.
+        match.fighter(0).body().x = match.fighter(1).body().x + 4.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_KP_8, true);
+        tick(match, input);
+        for (int i = 0; i < 28; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 5
+               || match.fighter(0).damage_percent() == 10);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_grounded_for_test(false);
 
         // Neutral Air has two authored hit groups. Group 0 lands first;
