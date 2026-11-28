@@ -131,6 +131,9 @@ public:
     int  special_heat_percent() const { return forge_heat_special_percent(hooks_); }
     int  armor_stamina() const { return hooks_.armor_stamina; }
     int  armor_frames() const { return hooks_.armor_frames; }
+    bool stone_guard_charging() const { return hooks_.stone_guard_charging; }
+    bool stone_guard_released() const { return hooks_.stone_guard_released; }
+    int  stone_guard_charge_ticks() const { return hooks_.stone_guard_charge_ticks; }
     bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
         && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
         && hooks_.armor_cooldown_ticks == 0; }
