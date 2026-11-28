@@ -24,6 +24,7 @@ The P3 JSON move catalog and Match keyframe resolver remain the base. No rewrite
 - Match now gathers both fighters' active hitboxes before applying contacts. A hit on player 1 can no longer erase a swing that was already active for player 2 during the same tick.
 - Damage/knockback calculations for same-tick contacts use the defender's damage percentage captured at the start of hit resolution.
 - Fighter tracks 256 hit groups (four 64-bit words). A group can hit at most once per swing; groups are copied into Fighter snapshots and folded into Match state hashing.
+- Direct active-hitbox collision is checked before hurtbox resolution. A damage gap of at least 9 gives the stronger move priority; otherwise both moves are cancelled into a 10-tick recovery lock. Non-colliding reciprocal contacts still trade.
 - Distinct groups can land on separate active ticks, enabling authored multi-hit follow-throughs.
 - Move keyframes accept optional `min_heat` values from 0 to 3. The parser validates the value, the hitbox evaluator filters gated keyframes, and Match passes the fighter's currently available heat.
 - NAir now has a second, weaker follow-through hit group.
@@ -32,7 +33,9 @@ The P3 JSON move catalog and Match keyframe resolver remain the base. No rewrite
 
 ## Regression coverage added
 
-- Simultaneous Jab trade: both fighters take the hit and enter hitstun.
+- Simultaneous Jab trade with hitboxes separated but both hurtboxes contacted: both fighters take the hit and enter hitstun.
+- Equal-priority Jab clank: both attacks are cancelled, neither fighter takes damage, and both receive the 10-tick recovery lock.
+- High-priority Forward Smash vs Jab: the 12-point damage gap cancels Jab and lets Forward Smash connect.
 - Multi-hit NAir: group 0 lands first, group 1 lands after hit-stop, and the defender receives the expected combined damage.
 - Data scenarios check both groups and the Phoenix heat gate.
 - P4 hook test verifies the Phoenix second keyframe is absent below Heat 3 and available at Heat 3.
@@ -47,7 +50,7 @@ The earlier standalone move-content and hitbox-evaluator tests passed strict GCC
 
 - Grab, Pummel, hold, and directional throws.
 - Projectile and trap entities with snapshot/restore and lifetime rules.
-- Priority, clanking, counter, and reflector resolution.
+- Counter and reflector resolution. (Priority/clank now has initial runtime behavior and tests; full pairwise matrix remains open.)
 - Rehit cooldowns within the same group, staleness, and the scenario DSL.
 - Resolution of the documented 19-move target against the currently implemented 16 AttackId entries.
 - Full CTest and required platform build matrix.
