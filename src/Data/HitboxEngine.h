@@ -31,4 +31,7 @@ std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
 // closest-point distance; they are not approximated as rectangular hits.
 bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox);
 
+// Tests contact between two active hitboxes for P3 priority/clank resolution.
+bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b);
+
 } // namespace ember::data
