@@ -100,6 +100,9 @@ void Fighter::respawn(const Arena& arena) {
     dead_           = false;
     damage_percent_ = 0;
     facing_         = (player_index_ == 0) ? 1 : -1;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
     state_          = State::Idle;
@@ -144,6 +147,9 @@ void Fighter::reset_for_rematch() {
     reset_fighter_hooks(hooks_);
     stocks_        = combat::kStartingStocks;
     surge_meter_   = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     stale_move_history_.fill(AttackId::None);
     stale_history_count_ = 0;
     staleness_recorded_this_swing_ = false;
@@ -512,7 +518,8 @@ void Fighter::update(const PlayerIntent& motion_intent,
         }
     }
     if (state_ == State::Attacking
-        && !hooks_.stone_guard_charging && !hooks_.ember_burst_charging)
+        && !hooks_.stone_guard_charging && !hooks_.ember_burst_charging
+        && !(current_attack_id_ == AttackId::Grab && attack_has_hit_))
         advance_attack();
     if (state_ == State::Dodge) {
         if (++dodge_frame_ >= combat::kDodgeFrames) {
@@ -944,6 +951,9 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
 
 void Fighter::on_ko() {
     dead_ = true;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     reset_fighter_hooks(hooks_);
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
