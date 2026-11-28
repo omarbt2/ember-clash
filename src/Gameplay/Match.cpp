@@ -31,9 +31,11 @@ namespace {
 // Any non-ignored contact consumes the current attack's one-hit budget.
 Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
                                  const data::ActiveHitbox& hitbox,
-                                 AttackId attack_id, int attacker_facing,
-                                 bool surge_active, int heat_percent,
-                                 int target_damage_at_tick_start) {
+                                 AttackId attack_id, int group,
+                                 int attacker_facing, bool surge_active,
+                                 int heat_percent, int target_damage_at_tick_start) {
+    if (attacker.has_hit_group(group)) return Fighter::HitOutcome::Ignored;
+
     const double damage_scale = surge_active ? combat::kSurgeDamageMul : 1.0;
     const double knockback_scale = surge_active ? combat::kSurgeKnockbackMul : 1.0;
     const bool is_kaelen_special =
@@ -78,7 +80,7 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         attacker.stun_for(combat::kParryAttackerStun);
     } else if (attacker.state() == Fighter::State::Attacking
                && attacker.current_attack_id() == attack_id) {
-        attacker.mark_attack_hit();
+        attacker.mark_hit_group(group);
     }
     if (outcome == Fighter::HitOutcome::Hit
         || outcome == Fighter::HitOutcome::Armored) {
@@ -377,6 +379,7 @@ void Match::update(const InputManager& input) {
         int facing{1};
         bool surge_active{false};
         int heat_percent{100};
+        int heat_stacks{0};
         std::vector<data::ActiveHitbox> hitboxes;
     };
     std::array<PendingAttack, kFighterCount> pending_attacks{};
@@ -396,6 +399,12 @@ void Match::update(const InputManager& input) {
         pending.facing = attacker.facing();
         pending.surge_active = attacker.surge_active();
         pending.heat_percent = attacker.special_heat_percent();
+        pending.heat_stacks = attacker.fighter_id() == FighterId::KaelenAshforge
+            && (pending.move == AttackId::NeutralSpecial
+                || pending.move == AttackId::SideSpecial
+                || pending.move == AttackId::UpSpecial
+                || pending.move == AttackId::DownSpecial)
+            ? attacker.special_heat_snapshot() : attacker.forge_heat();
         const data::MoveDefinition* move = move_catalog_loaded_
             ? find_move(move_catalog_, pending.move) : nullptr;
         if (move != nullptr) {
@@ -418,6 +427,15 @@ void Match::update(const InputManager& input) {
                 pending.hitboxes.push_back(fallback);
             }
         }
+        std::vector<data::ActiveHitbox> eligible_hitboxes;
+        eligible_hitboxes.reserve(pending.hitboxes.size());
+        for (const data::ActiveHitbox& hitbox : pending.hitboxes) {
+            if (hitbox.min_heat <= pending.heat_stacks
+                && !attacker.has_hit_group(hitbox.group)) {
+                eligible_hitboxes.push_back(hitbox);
+            }
+        }
+        pending.hitboxes = std::move(eligible_hitboxes);
         pending.active = !pending.hitboxes.empty();
     }
 
@@ -429,28 +447,29 @@ void Match::update(const InputManager& input) {
         Fighter& target = *fighters_[d];
         if (target.is_dead()) continue;
 
-        bool contact = false;
-        data::ActiveHitbox contacted{};
+        std::array<bool, 256> groups_resolved_this_tick{};
         for (const data::ActiveHitbox& active : pending.hitboxes) {
-            if (data::hitbox_overlaps(active, target.body())) {
-                contact = true;
-                contacted = active;
-                break;
+            if (active.group < 0 || active.group > 255) continue;
+            const std::size_t group_index = static_cast<std::size_t>(active.group);
+            if (groups_resolved_this_tick[group_index]
+                || attacker.has_hit_group(active.group)
+                || !data::hitbox_overlaps(active, target.body())) {
+                continue;
             }
-        }
-        if (!contact) continue;
+            groups_resolved_this_tick[group_index] = true;
 
-        const Fighter::HitOutcome outcome = apply_attack(
-            attacker, target, contacted, pending.move, pending.facing,
-            pending.surge_active, pending.heat_percent,
-            damage_at_tick_start[static_cast<std::size_t>(d)]);
-        if (outcome != Fighter::HitOutcome::Ignored) {
-            const Vec2 center = aabb_center(contacted.bounds);
-            last_hit_ = HitEvent{static_cast<float>(center.x),
-                                 static_cast<float>(center.y), true};
-            hit_spark_age_ = combat::kHitSparkFrames;
-            if (outcome == Fighter::HitOutcome::Hit)
-                hit_stop_frames_ = combat::kHitStopFrames;
+            const Fighter::HitOutcome outcome = apply_attack(
+                attacker, target, active, pending.move, active.group,
+                pending.facing, pending.surge_active, pending.heat_percent,
+                damage_at_tick_start[static_cast<std::size_t>(d)]);
+            if (outcome != Fighter::HitOutcome::Ignored) {
+                const Vec2 center = aabb_center(active.bounds);
+                last_hit_ = HitEvent{static_cast<float>(center.x),
+                                     static_cast<float>(center.y), true};
+                hit_spark_age_ = combat::kHitSparkFrames;
+                if (outcome == Fighter::HitOutcome::Hit)
+                    hit_stop_frames_ = combat::kHitStopFrames;
+            }
         }
     }
 
@@ -717,6 +736,8 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.armor_frames);
         mix32(fighter_state.hooks.armor_regen_ticks);
         mix32(fighter_state.hooks.armor_cooldown_ticks);
+        for (const std::uint64_t group_mask : fighter_state.hit_groups)
+            mix64(group_mask);
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
         mix32(static_cast<std::uint32_t>(f.stocks()));
         mix32(static_cast<std::uint32_t>(f.facing()));
