@@ -183,6 +183,7 @@ Match::~Match() = default;
 
 void Match::reset() {
     arena_.reset(arena_id_);
+    traps_.fill(TrapState{});
     for (int i = 0; i < kFighterCount; ++i) {
         fighters_[i] = std::make_unique<Fighter>(i, arena_);
         respawn_timer_[i] = -1;
@@ -372,6 +373,58 @@ void Match::update(const InputManager& input) {
         self.update(motion, combat, arena_);
     }
 
+    // Persistent traps are independent match entities. Tick their lifetime
+    // and per-target rehit cooldown once per live simulation tick. They remain
+    // in the world even if their owner is KO'd.
+    for (TrapState& trap : traps_) {
+        if (!trap.active) continue;
+        data::ActiveHitbox trap_hitbox{};
+        trap_hitbox.shape = data::HitboxShape::Aabb;
+        trap_hitbox.bounds = trap.bounds;
+        trap_hitbox.damage = trap.damage;
+        trap_hitbox.base_knockback = trap.base_knockback;
+        trap_hitbox.knockback_scale = trap.knockback_scale;
+        trap_hitbox.hitstun = trap.hitstun;
+        for (int target_index = 0; target_index < kFighterCount; ++target_index) {
+            if (target_index == trap.owner_index) continue;
+            Fighter& target = *fighters_[target_index];
+            int& rehit = trap.rehit_ticks[static_cast<std::size_t>(target_index)];
+            if (rehit > 0) {
+                --rehit;
+                continue;
+            }
+            if (target.is_dead()
+                || !data::hitbox_overlaps(trap_hitbox, target.body())) continue;
+
+            const double damage_after_hit = static_cast<double>(
+                target.damage_percent() + trap.damage);
+            const double damage_growth = static_cast<double>(trap.knockback_scale)
+                * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
+            const double kb = (static_cast<double>(trap.base_knockback) + damage_growth)
+                * (100.0 / static_cast<double>(target.profile().weight));
+            const double direction = target.body().x + target.body().w * 0.5
+                                   >= trap.bounds.x + trap.bounds.w * 0.5 ? 1.0 : -1.0;
+            const Vec2 launch{direction * kb * 0.35, -kb * 0.94};
+            const Fighter::HitOutcome outcome = target.receive_hit(
+                trap.damage, launch, trap.hitstun, direction > 0.0 ? 1 : -1);
+            if (outcome == Fighter::HitOutcome::Ignored) continue;
+
+            rehit = 15;
+            const Vec2 center = aabb_center(trap.bounds);
+            last_hit_ = HitEvent{static_cast<float>(center.x),
+                                 static_cast<float>(center.y), true};
+            hit_spark_age_ = combat::kHitSparkFrames;
+            if (outcome == Fighter::HitOutcome::Hit)
+                hit_stop_frames_ = combat::kHitStopFrames;
+            if (trap.owner_index >= 0 && trap.owner_index < kFighterCount
+                && outcome == Fighter::HitOutcome::Hit) {
+                fighters_[trap.owner_index]->add_surge(
+                    trap.damage * combat::kSurgeGainPerDamageDealt);
+            }
+        }
+        if (--trap.ticks_remaining <= 0) trap = TrapState{};
+    }
+
     // 3) Gather every attack that was active at the start of hit resolution
     // before applying any hit. Without this two-phase pass, fighter 0 could
     // stun fighter 1 and erase its already-active hitbox before fighter 1's
@@ -451,7 +504,32 @@ void Match::update(const InputManager& input) {
                 burst.hitstun = 18;
                 burst.group = 0;
                 pending.hitboxes.push_back(burst);
-            }        } else {
+
+                // At maximum Forge Heat, the released burst leaves a real
+                // 60-tick floor flame ring. It is a snapshottable Match trap,
+                // not a render-only effect.
+                if (attacker.special_heat_snapshot() >= kForgeHeatMax
+                    && !attacker.ember_ring_spawned()) {
+                    for (TrapState& trap : traps_) {
+                        if (trap.active) continue;
+                        trap.active = true;
+                        trap.owner_index = a;
+                        trap.bounds = Aabb{
+                            body.x - 20.0f, body.y + body.h - 12.0f,
+                            88.0f, 14.0f
+                        };
+                        trap.damage = 3;
+                        trap.base_knockback = 4;
+                        trap.knockback_scale = 4;
+                        trap.hitstun = 10;
+                        trap.ticks_remaining = 60;
+                        trap.rehit_ticks.fill(0);
+                        attacker.mark_ember_ring_spawned();
+                        break;
+                    }
+                }
+            }
+        } else {
             const data::MoveDefinition* move = move_catalog_loaded_
                 ? find_move(move_catalog_, pending.move) : nullptr;
             if (move != nullptr) {
@@ -654,6 +732,7 @@ Match::Snapshot Match::capture_state() const {
     snapshot.version = 8;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
+    snapshot.traps = traps_;
     for (int i = 0; i < kFighterCount; ++i) {
         snapshot.fighters[static_cast<std::size_t>(i)] = fighters_[i]->capture_state();
         snapshot.has_ai[static_cast<std::size_t>(i)] = ai_[i] != nullptr;
@@ -700,6 +779,24 @@ bool Match::restore_state(const Snapshot& snapshot) {
     for (int timer : snapshot.respawn_timer) {
         if (timer < -1) return false;
     }
+    for (const TrapState& trap : snapshot.traps) {
+        if (!trap.active) {
+            if (trap.owner_index != -1) return false;
+            continue;
+        }
+        if (trap.owner_index < 0 || trap.owner_index >= kFighterCount
+            || !std::isfinite(trap.bounds.x) || !std::isfinite(trap.bounds.y)
+            || !std::isfinite(trap.bounds.w) || !std::isfinite(trap.bounds.h)
+            || trap.bounds.w <= 0.0f || trap.bounds.h <= 0.0f
+            || trap.damage <= 0 || trap.base_knockback < 0
+            || trap.knockback_scale < 0 || trap.hitstun < 0
+            || trap.ticks_remaining <= 0 || trap.ticks_remaining > 300) {
+            return false;
+        }
+        for (int rehit : trap.rehit_ticks) {
+            if (rehit < 0 || rehit > 300) return false;
+        }
+    }
 
     // Validate and build all replacement objects before changing the live
     // match. An invalid snapshot therefore leaves the current simulation intact.
@@ -729,6 +826,7 @@ bool Match::restore_state(const Snapshot& snapshot) {
     arena_id_ = snapshot.arena_id;
     fighters_ = std::move(candidate_fighters);
     ai_ = std::move(candidate_ai);
+    traps_ = snapshot.traps;
     training_recorder_ = candidate_training;
     respawn_timer_ = snapshot.respawn_timer;
     ko_banner_ticks_ = snapshot.ko_banner_ticks;
@@ -800,6 +898,23 @@ std::uint64_t Match::state_hash() const {
     mix_f32(arena_.spawn_x(1));
     mix_f32(arena_.spawn_y());
 
+    // --- Persistent trap entities ---
+    for (const TrapState& trap : traps_) {
+        mix_bool(trap.active);
+        mix32(static_cast<std::uint32_t>(trap.owner_index));
+        mix_f32(trap.bounds.x);
+        mix_f32(trap.bounds.y);
+        mix_f32(trap.bounds.w);
+        mix_f32(trap.bounds.h);
+        mix32(static_cast<std::uint32_t>(trap.damage));
+        mix32(static_cast<std::uint32_t>(trap.base_knockback));
+        mix32(static_cast<std::uint32_t>(trap.knockback_scale));
+        mix32(static_cast<std::uint32_t>(trap.hitstun));
+        mix32(static_cast<std::uint32_t>(trap.ticks_remaining));
+        for (int rehit : trap.rehit_ticks)
+            mix32(static_cast<std::uint32_t>(rehit));
+    }
+
     // --- All fighter state that can affect a later simulation tick ---
     for (int i = 0; i < kFighterCount; ++i) {
         const Fighter& f = *fighters_[i];
@@ -828,6 +943,7 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.ember_burst_charging ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_released ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_charge_ticks);
+        mix32(fighter_state.hooks.ember_ring_spawned ? 1u : 0u);
         mix32(static_cast<std::uint32_t>(fighter_state.stale_history_count));
         for (const AttackId stale_move : fighter_state.stale_move_history)
             mix32(static_cast<std::uint32_t>(stale_move));
