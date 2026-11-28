@@ -3,6 +3,7 @@
 #include "Data/MoveContent.h"
 #include "Gameplay/Attack.h"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -118,6 +119,12 @@ int main() {
     assert(starter.moves.front().id == "jab");
     assert(starter.moves.front().hitboxes.front().knockback_scale == 4);
     assert(starter.moves.back().id == "special_d");
+    const auto phoenix = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_u"; });
+    assert(phoenix != starter.moves.end());
+    assert(phoenix->hitboxes.size() == 2U);
+    assert(phoenix->hitboxes[1].group == 1);
+    assert(phoenix->hitboxes[1].min_heat == 3);
 
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;
