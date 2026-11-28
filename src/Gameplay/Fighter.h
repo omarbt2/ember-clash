@@ -171,6 +171,11 @@ public:
     void add_surge(int amount);
     void stun_for(int frames);   // generic stun (parried attacker, shield break)
     void set_surge_meter_for_test(int m) { surge_meter_ = m; }
+    void set_forge_heat_for_test(int stacks) {
+        hooks_.forge_heat = static_cast<std::uint8_t>(
+            stacks < 0 ? 0 : (stacks > kForgeHeatMax ? kForgeHeatMax : stacks));
+        hooks_.forge_heat_idle_ticks = 0;
+    }
 
     // Mutable accessors are intentionally not part of the public surface;
     // they're for the headless combat test and for engine glue that needs
