@@ -26,6 +26,9 @@ struct FighterHookState {
     bool ember_burst_released{false};             // Kaelen: burst is ready
     std::uint8_t ember_burst_charge_ticks{0};     // capped at 40 ticks
     bool ember_ring_spawned{false};                // max-Heat flame trap was created
+    bool flare_followup_available{false};           // Kaelen: re-press Special window
+    std::uint8_t flare_followup_window_ticks{0};    // 10-tick cancel window
+    std::uint8_t flare_followup_active_ticks{0};    // follow-up slash active frames
 };
 static_assert(std::is_trivially_copyable_v<FighterHookState>);
 
@@ -48,7 +51,13 @@ constexpr bool fighter_hook_state_is_valid(const FighterHookState& state) {
         && state.stone_guard_charge_ticks <= 60
         && !(state.stone_guard_charging && state.stone_guard_released)
         && state.ember_burst_charge_ticks <= 40
-        && !(state.ember_burst_charging && state.ember_burst_released);
+        && !(state.ember_burst_charging && state.ember_burst_released)
+        && state.flare_followup_window_ticks <= 10
+        && state.flare_followup_active_ticks <= 3
+        && !(state.flare_followup_available && state.flare_followup_active_ticks > 0)
+        && (state.flare_followup_available
+            ? state.flare_followup_window_ticks > 0
+            : state.flare_followup_window_ticks == 0);
 }
 
 constexpr bool fighter_hook_state_is_valid_for(FighterId id,
@@ -64,7 +73,10 @@ constexpr bool fighter_hook_state_is_valid_for(FighterId id,
     return state.forge_heat == 0 && state.forge_heat_idle_ticks == 0
         && state.special_heat_snapshot == 0
         && !state.ember_burst_charging && !state.ember_burst_released
-        && state.ember_burst_charge_ticks == 0 && !state.ember_ring_spawned;
+        && state.ember_burst_charge_ticks == 0 && !state.ember_ring_spawned
+        && !state.flare_followup_available
+        && state.flare_followup_window_ticks == 0
+        && state.flare_followup_active_ticks == 0;
 }
 
 inline void tick_fighter_hooks(FighterId id, FighterHookState& state) {
@@ -77,6 +89,8 @@ inline void tick_fighter_hooks(FighterId id, FighterHookState& state) {
         state.forge_heat_idle_ticks = 0;
     }
 
+    if (state.flare_followup_active_ticks > 0)
+        --state.flare_followup_active_ticks;
     if (state.armor_frames > 0) --state.armor_frames;
     if (state.armor_cooldown_ticks > 0) {
         --state.armor_cooldown_ticks;
@@ -107,6 +121,10 @@ inline void fighter_hook_attack_started(FighterId id, FighterHookState& state,
             state.ember_burst_released = false;
             state.ember_burst_charge_ticks = 0;
             state.ember_ring_spawned = false;
+        } else if (attack == AttackId::SideSpecial) {
+            state.flare_followup_available = true;
+            state.flare_followup_window_ticks = 10;
+            state.flare_followup_active_ticks = 0;
         }
     }
 
