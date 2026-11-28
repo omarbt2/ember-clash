@@ -391,8 +391,7 @@ void Match::update(const InputManager& input) {
 
     for (int a = 0; a < kFighterCount; ++a) {
         Fighter& attacker = *fighters_[a];
-        if (attacker.state() != Fighter::State::Attacking || attacker.attack_has_hit())
-            continue;
+        if (attacker.state() != Fighter::State::Attacking) continue;
 
         PendingAttack& pending = pending_attacks[static_cast<std::size_t>(a)];
         pending.move = attacker.current_attack_id();
