@@ -7,6 +7,8 @@
 #include "Gameplay/Animation.h"
 #include "Physics/Motion.h"
 #include "Gameplay/CombatConfig.h"
+#include "Gameplay/FighterProfile.h"
+#include "Gameplay/FighterHooks.h"
 
 #include <cstdint>
 #include <memory>
@@ -37,13 +39,14 @@ public:
     };
 
     // Result of an incoming attack, reported to Match.
-    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged };
+    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored };
 
     // Complete value-only fighter simulation snapshot. Sprite ownership is
     // presentation-only; its animation driver state is included so a restore
     // also resumes the same visual frame without serializing an SDL texture.
     struct Snapshot {
         int player_index{0};
+        FighterId fighter_id{FighterId::KaelenAshforge};
         Aabb body{};
         Vec2 velocity{};
         Vec2 di_reference_velocity{};
@@ -79,11 +82,13 @@ public:
         float ledge_climb_x{0.0f};
         float ledge_platform_top{0.0f};
         anim::Driver::Snapshot animation{};
+        FighterHookState hooks{};
     };
     static_assert(std::is_trivially_copyable_v<Snapshot>);
 
     // 0 = P1, 1 = P2. Determines spawn position (via Arena) and palette.
     Fighter(int player_index, const Arena& arena);
+    Fighter(int player_index, const Arena& arena, FighterId fighter_id);
 
     int player_index() const { return player_index_; }
     const Aabb& body() const { return body_; }
@@ -117,6 +122,18 @@ public:
     }
     int  surge_meter() const { return surge_meter_; }
     int  surge_frames() const { return surge_frames_; }
+    FighterId fighter_id() const { return fighter_id_; }
+    const FighterProfile& profile() const { return fighter_profile(fighter_id_); }
+    int  forge_heat() const { return hooks_.forge_heat; }
+    int  special_heat_snapshot() const { return hooks_.special_heat_snapshot; }
+    int  special_heat_percent() const { return forge_heat_special_percent(hooks_); }
+    int  armor_stamina() const { return hooks_.armor_stamina; }
+    int  armor_frames() const { return hooks_.armor_frames; }
+    bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
+        && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
+        && hooks_.armor_cooldown_ticks == 0; }
+    void record_successful_hit() { fighter_hook_successful_hit(fighter_id_, hooks_); }
+    void on_ko();
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
     int  parry_flash() const { return parry_flash_; }
@@ -213,7 +230,8 @@ public:
 
     // Rebirth Phase 2: full hit resolution including guard, parry, dodge.
     HitOutcome receive_hit(int damage, Vec2 knockback_velocity,
-                           int hitstun_frames, int attacker_facing);
+                           int hitstun_frames, int attacker_facing,
+                           bool is_grab = false);
 
     // Renders the fighter using its assigned palette color. When in an
     // active attack frame, also draws the active hitbox outline in red so
@@ -223,6 +241,7 @@ public:
 
 private:
     int   player_index_{0};
+    FighterId fighter_id_{FighterId::KaelenAshforge};
     Aabb  body_{};
     Vec2  velocity_{};
     Vec2  di_reference_velocity_{};
@@ -248,6 +267,7 @@ private:
     // frame timer, and exposes the global frame index for the sprite.
     // Headless-testable via src/Gameplay/Animation.{h,cpp}.
     anim::Driver anim_driver_{};
+    FighterHookState hooks_{};
 
     // Combat state
     State     state_           {State::Idle};
