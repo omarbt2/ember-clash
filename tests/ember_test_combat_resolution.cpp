@@ -63,6 +63,25 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+
+        // Both jabs are active on the same simulation tick and overlap.
+        // Resolving one fighter first must not erase the opponent's already
+        // active swing: this is a simultaneous trade, not a player-0 win.
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 4);
+        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_surge_meter_for_test(combat::kSurgeMeterMax);
         input.set_held_for_test(SDLK_Y, true); // activate P1 Surge
         input.set_held_for_test(SDLK_J, true); // and start Jab in the same tick
