@@ -370,6 +370,25 @@ int main() {
     }
 
     {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_O, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+        assert(match.fighter(1).is_grabbed());
+
+        // If the grabber is interrupted by hitstun before the throw, the
+        // held fighter is released immediately on the next Match tick.
+        match.fighter(0).stun_for(8);
+        tick(match, input);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(!match.fighter(1).is_grabbed());
+        assert(match.fighter(1).grabbed_by_player() == -1);
+    }
+
+    {
         Arena arena;
         Fighter fighter(0, arena);
         fighter.set_invuln_frames_for_test(2);
