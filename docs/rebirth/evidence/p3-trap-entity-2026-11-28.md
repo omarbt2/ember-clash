@@ -33,4 +33,4 @@ Generic content-authored trap variants, arming delay, per-owner configurable lim
 
 ## Verification
 
-The regression tests are in the CMake-discovered CTest source set. Full Linux/Windows Release + CTest and WebAssembly validation remain UNVERIFIED until the current CI run completes.
+The regression tests are in the CMake-discovered CTest source set. The trap lifetime/rehit/snapshot and low-Heat non-spawn regressions are present in `ember_test_combat_resolution.cpp`. Full Linux/Windows Release + CTest and WebAssembly validation remain UNVERIFIED until the current CI run completes.
