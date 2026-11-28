@@ -246,6 +246,16 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
         velocity_.y = static_cast<double>(atk.self_vy);
         if (atk.self_vy < 0.0f) grounded_ = false;
     }
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && requested == AttackId::SideSpecial) {
+        // Boulder Charge is heavier and slower than Kaelen's Flare Dash.
+        velocity_.x = 6.0 * static_cast<double>(facing_);
+    } else if (fighter_id_ == FighterId::TorgaStonehide
+               && requested == AttackId::UpSpecial) {
+        // Rockfall Leap is deliberately shorter and weaker than Rising Phoenix.
+        velocity_.y = -8.5;
+        grounded_ = false;
+    }
     if (atk.once_per_airtime) up_special_used_ = true;
     fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
     return true;
@@ -579,6 +589,12 @@ void Fighter::update(const PlayerIntent& motion_intent,
             && motion_intent.fast_fall_held && motion_intent.jump_pressed
             && arena.supported_by_one_way(body_);
         const bool was_grounded = grounded_;
+        const bool torga_boulder_charge =
+            fighter_id_ == FighterId::TorgaStonehide
+            && state_ == State::Attacking
+            && current_attack_id_ == AttackId::SideSpecial;
+        const float boulder_start_x = body_.x;
+        const double boulder_expected_dx = velocity_.x;
         if (state_ == State::Tech) {
             // Tech movement is a grounded horizontal roll. Probe one pixel
             // below the feet afterwards so walking off the platform ends the
@@ -591,6 +607,26 @@ void Fighter::update(const PlayerIntent& motion_intent,
             if (!grounded_) state_ = State::Idle;
         } else {
             grounded_ = arena.move_and_resolve(body_, velocity_, drop_through);
+        }
+
+        // Boulder Charge stops at a wall or when it leaves the platform.
+        // The ordinary ledge-grab logic below still gets a chance to catch
+        // Torga after the move is cancelled at the lip.
+        if (torga_boulder_charge) {
+            const double moved_x = static_cast<double>(body_.x - boulder_start_x);
+            const bool wall_contact = std::abs(moved_x) + 0.5
+                                    < std::abs(boulder_expected_dx);
+            if (wall_contact || !grounded_) {
+                state_ = State::Idle;
+                current_attack_id_ = AttackId::None;
+                attack_frame_ = 0;
+                attack_has_hit_ = false;
+                hit_groups_.fill(0);
+                velocity_.x = 0.0;
+                hooks_.armor_frames = 0;
+                staleness_recorded_this_swing_ = false;
+                staleness_multiplier_for_current_swing_ = 1.0;
+            }
         }
 
         // A fresh shield press buffered during airborne hitstun becomes a
