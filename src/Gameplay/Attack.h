@@ -27,6 +27,7 @@ enum class AttackId : int {
     SideSpecial,      // Flare Dash    - dashing strike
     UpSpecial,        // Rising Phoenix- recovery, once per airtime
     DownSpecial,      // Ground Slam   - dive / shockwave
+    Grab,             // grab startup/active/recovery; throw is selected by held player
     Count,
 };
 
@@ -39,6 +40,7 @@ struct CombatIntent {
     bool jab_pressed   = false;
     bool ftilt_pressed = false;
     bool nair_pressed  = false;
+    bool grab_pressed  = false; // jab + shield chord
     // Rebirth Phase 2 additions (all default false so older call sites that
     // brace-initialise only the first three fields keep compiling).
     bool special_pressed = false;  // special button (direction picks which)
