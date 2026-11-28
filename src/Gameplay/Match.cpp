@@ -34,7 +34,8 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
                                  const data::ActiveHitbox& hitbox,
                                  AttackId attack_id, int group,
                                  int attacker_facing, bool surge_active,
-                                 int heat_percent, int target_damage_at_tick_start) {
+                                 int heat_percent, double staleness_multiplier,
+                                  int target_damage_at_tick_start) {
     if (attacker.has_hit_group(group)) return Fighter::HitOutcome::Ignored;
 
     const double damage_scale = surge_active ? combat::kSurgeDamageMul : 1.0;
@@ -48,7 +49,8 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
     const int effective_heat_percent = is_kaelen_special ? heat_percent : 100;
     const int scaled_damage = static_cast<int>(std::lround(
         hitbox.damage * damage_scale
-        * static_cast<double>(effective_heat_percent) / 100.0));
+        * static_cast<double>(effective_heat_percent) / 100.0
+        * staleness_multiplier));
 
     // All attacks scheduled on this tick use the same pre-resolution damage
     // snapshot. This makes simultaneous trades independent of fighter index.
@@ -88,7 +90,7 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         // Armor prevents flinch, not contact: it still takes damage and a
         // clean connection can build Forge Heat / Surge.
         attacker.add_surge(scaled_damage * combat::kSurgeGainPerDamageDealt);
-        attacker.record_successful_hit();
+        attacker.record_successful_hit(attack_id);
     }
     return outcome;
 }
@@ -381,6 +383,7 @@ void Match::update(const InputManager& input) {
         bool surge_active{false};
         int heat_percent{100};
         int heat_stacks{0};
+        double staleness_multiplier{1.0};
         std::vector<data::ActiveHitbox> hitboxes;
     };
     std::array<PendingAttack, kFighterCount> pending_attacks{};
@@ -399,6 +402,7 @@ void Match::update(const InputManager& input) {
         pending.facing = attacker.facing();
         pending.surge_active = attacker.surge_active();
         pending.heat_percent = attacker.special_heat_percent();
+        pending.staleness_multiplier = attacker.current_swing_staleness_multiplier();
         pending.heat_stacks = attacker.fighter_id() == FighterId::KaelenAshforge
             && (pending.move == AttackId::NeutralSpecial
                 || pending.move == AttackId::SideSpecial
@@ -542,6 +546,7 @@ void Match::update(const InputManager& input) {
             const Fighter::HitOutcome outcome = apply_attack(
                 attacker, target, active, pending.move, active.group,
                 pending.facing, pending.surge_active, pending.heat_percent,
+                pending.staleness_multiplier,
                 damage_at_tick_start[static_cast<std::size_t>(d)]);
             if (outcome != Fighter::HitOutcome::Ignored) {
                 const Vec2 center = aabb_center(active.bounds);
@@ -823,6 +828,11 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.ember_burst_charging ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_released ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_charge_ticks);
+        mix32(static_cast<std::uint32_t>(fighter_state.stale_history_count));
+        for (const AttackId stale_move : fighter_state.stale_move_history)
+            mix32(static_cast<std::uint32_t>(stale_move));
+        mix32(fighter_state.staleness_recorded_this_swing ? 1u : 0u);
+        mix_f64(fighter_state.staleness_multiplier_for_current_swing);
         for (const std::uint64_t group_mask : fighter_state.hit_groups)
             mix64(group_mask);
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
