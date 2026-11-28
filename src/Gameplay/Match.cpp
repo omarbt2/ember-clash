@@ -463,7 +463,88 @@ void Match::update(const InputManager& input) {
                 || pending.move == AttackId::DownSpecial)
             ? attacker.special_heat_snapshot() : attacker.forge_heat();
         if (attacker.fighter_id() == FighterId::TorgaStonehide
-            && pending.move == AttackId::NeutralSpecial) {
+            && pending.move == AttackId::SideSpecial) {
+            // Boulder Charge is a heavy armored shoulder rush. Its own
+            // hurtbox collision logic in Fighter stops it at walls/ledges.
+            if (attacker.attack_frame() >= 6 && attacker.attack_frame() <= 13) {
+                const Aabb& body = attacker.body();
+                data::ActiveHitbox boulder{};
+                boulder.shape = data::HitboxShape::Aabb;
+                boulder.bounds = Aabb{
+                    attacker.facing() > 0 ? body.x + body.w - 4.0f : body.x - 60.0f,
+                    body.y + 8.0f, 64.0f, 48.0f
+                };
+                boulder.damage = 12;
+                boulder.angle = 25;
+                boulder.base_knockback = 9;
+                boulder.knockback_scale = 8;
+                boulder.hitstun = 20;
+                boulder.group = 0;
+                pending.hitboxes.push_back(boulder);
+            }
+        } else if (attacker.fighter_id() == FighterId::TorgaStonehide
+                   && pending.move == AttackId::UpSpecial) {
+            // Rockfall Leap is a short vertical recovery. The impact becomes
+            // active only on descent; landing creates a broad ground slam.
+            if (attacker.attack_frame() >= 12 && attacker.attack_frame() <= 20
+                && attacker.velocity().y >= 0.0) {
+                const Aabb& body = attacker.body();
+                data::ActiveHitbox rockfall{};
+                rockfall.shape = data::HitboxShape::Aabb;
+                if (attacker.is_grounded()) {
+                    rockfall.bounds = Aabb{
+                        body.x - 16.0f, body.y + body.h - 20.0f, 80.0f, 20.0f
+                    };
+                    rockfall.damage = 10;
+                    rockfall.angle = 78;
+                    rockfall.base_knockback = 8;
+                    rockfall.knockback_scale = 7;
+                    rockfall.hitstun = 18;
+                } else {
+                    rockfall.bounds = Aabb{
+                        body.x + 6.0f, body.y + body.h - 4.0f, 36.0f, 22.0f
+                    };
+                    rockfall.damage = 5;
+                    rockfall.angle = 285;
+                    rockfall.base_knockback = 4;
+                    rockfall.knockback_scale = 4;
+                    rockfall.hitstun = 12;
+                }
+                rockfall.group = 0;
+                pending.hitboxes.push_back(rockfall);
+            }
+        } else if (attacker.fighter_id() == FighterId::TorgaStonehide
+                   && pending.move == AttackId::DownSpecial) {
+            // Quake Stomp is strongest when Torga is grounded; the airborne
+            // dive is a smaller anti-air/landing option rather than a full ring.
+            if (attacker.attack_frame() >= 14 && attacker.attack_frame() <= 18) {
+                const Aabb& body = attacker.body();
+                data::ActiveHitbox quake{};
+                quake.shape = data::HitboxShape::Aabb;
+                if (attacker.is_grounded()) {
+                    quake.bounds = Aabb{
+                        body.x - 24.0f, body.y + body.h - 22.0f, 96.0f, 22.0f
+                    };
+                    quake.damage = 11;
+                    quake.angle = 82;
+                    quake.base_knockback = 9;
+                    quake.knockback_scale = 7;
+                    quake.hitstun = 20;
+                } else {
+                    quake.bounds = Aabb{
+                        body.x + 4.0f, body.y + body.h - 8.0f, 40.0f, 24.0f
+                    };
+                    quake.damage = 4;
+                    quake.angle = 285;
+                    quake.base_knockback = 3;
+                    quake.knockback_scale = 3;
+                    quake.hitstun = 10;
+                }
+                quake.group = 0;
+                pending.hitboxes.push_back(quake);
+            }
+        } else if (attacker.fighter_id() == FighterId::TorgaStonehide
+                   && pending.move == AttackId::NeutralSpecial) {
             // Stone Guard has no hitbox while it is charging. On release it
             // emits a three-tick forward shove whose power scales with charge.
             if (attacker.stone_guard_released()
