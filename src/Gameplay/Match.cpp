@@ -907,7 +907,7 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 8;
+    snapshot.version = 9;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
     snapshot.traps = traps_;
@@ -938,7 +938,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 8
+    if (snapshot.version != 9
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -1122,6 +1122,9 @@ std::uint64_t Match::state_hash() const {
         mix32(fighter_state.hooks.ember_burst_released ? 1u : 0u);
         mix32(fighter_state.hooks.ember_burst_charge_ticks);
         mix32(fighter_state.hooks.ember_ring_spawned ? 1u : 0u);
+        mix32(static_cast<std::uint32_t>(fighter_state.grabbed_by_player + 1));
+        mix32(static_cast<std::uint32_t>(fighter_state.grab_hold_ticks));
+        mix32(static_cast<std::uint32_t>(fighter_state.grab_pummel_cooldown_ticks));
         mix32(static_cast<std::uint32_t>(fighter_state.stale_history_count));
         for (const AttackId stale_move : fighter_state.stale_move_history)
             mix32(static_cast<std::uint32_t>(stale_move));
