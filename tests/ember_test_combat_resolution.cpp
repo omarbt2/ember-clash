@@ -318,6 +318,58 @@ int main() {
     }
 
     {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Jab + Shield starts Grab and bypasses P2's active guard. The target
+        // is frozen in Grabbed state and the attacker can pummel or throw.
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_O, true);
+        input.set_held_for_test(SDLK_KP_5, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).current_attack_id() == AttackId::Grab);
+        assert(match.fighter(0).attack_has_hit());
+        assert(match.fighter(1).is_grabbed());
+        assert(match.fighter(1).grabbed_by_player() == 0);
+        assert(match.fighter(1).damage_percent() == 0);
+
+        // The entire hold/owner/timer state is deterministic across a Match
+        // Snapshot restore, including the paused Grab attack on the attacker.
+        const Match::Snapshot grabbed_snapshot = match.capture_state();
+        const std::uint64_t grabbed_hash = match.state_hash();
+        assert(grabbed_snapshot.version == 9);
+        assert(match.restore_state(grabbed_snapshot));
+        assert(match.state_hash() == grabbed_hash);
+        assert(match.fighter(1).is_grabbed());
+        assert(match.fighter(1).grabbed_by_player() == 0);
+
+        // Release the grab chord, then press Jab for a pummel.
+        input.poll_key_for_test(SDLK_J, false);
+        input.poll_key_for_test(SDLK_O, false);
+        input.poll_key_for_test(SDLK_KP_5, false);
+        tick(match, input);
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        assert(match.fighter(1).is_grabbed());
+        assert(match.fighter(1).damage_percent() == combat::kGrabPummelDamage);
+
+        // Strong + forward direction performs a throw and releases the
+        // target into hitstun. The attacker exits the paused Grab state.
+        input.poll_key_for_test(SDLK_J, false);
+        tick(match, input);
+        input.set_held_for_test(SDLK_K, true);
+        input.set_held_for_test(SDLK_D, true);
+        tick(match, input);
+        assert(!match.fighter(1).is_grabbed());
+        assert(match.fighter(1).damage_percent() > combat::kGrabPummelDamage);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(match.fighter(0).current_attack_id() == AttackId::None);
+    }
+
+    {
         Arena arena;
         Fighter fighter(0, arena);
         fighter.set_invuln_frames_for_test(2);
