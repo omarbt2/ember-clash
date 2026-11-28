@@ -673,6 +673,29 @@ void Match::update(const InputManager& input) {
                     followup.hitstun = 14;
                     followup.group = 1;
                     pending.hitboxes.push_back(followup);
+
+                    // The follow-up leaves a short-lived ember patch behind
+                    // the dash. It is a real Match trap, so lifetime, re-hit
+                    // cooldown, replay and Snapshot all use the P3 trap pool.
+                    if (attacker.flare_followup_active_ticks() == 3) {
+                        for (TrapState& trap : traps_) {
+                            if (trap.active) continue;
+                            trap.active = true;
+                            trap.owner_index = a;
+                            trap.bounds = Aabb{
+                                pending.facing > 0 ? body.x - 16.0f
+                                                   : body.x + body.w - 32.0f,
+                                body.y + body.h - 12.0f, 48.0f, 12.0f
+                            };
+                            trap.damage = 2;
+                            trap.base_knockback = 2;
+                            trap.knockback_scale = 2;
+                            trap.hitstun = 8;
+                            trap.ticks_remaining = 18;
+                            trap.rehit_ticks.fill(0);
+                            break;
+                        }
+                    }
                 }
             } else {
                 const Aabb legacy = attacker.active_hitbox();
