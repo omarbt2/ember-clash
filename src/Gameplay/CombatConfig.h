@@ -135,6 +135,10 @@ inline constexpr int kDodgeInvulnStart    = 2;
 inline constexpr int kDodgeInvulnEnd      = 15;   // exclusive
 inline constexpr int kDodgeCooldownFrames = 40;
 inline constexpr double kDodgeSpeed       = 7.0;
+// P3: direct active-hitbox collisions.
+inline constexpr int kClankPriorityThreshold = 9;
+inline constexpr int kClankRecoveryTicks = 10;
+
 // --- Ember Surge ------------------------------------------------------------
 // Meter 0..kSurgeMeterMax. Filled by dealing damage, taking damage (smaller),
 // blocking, parrying and landing a dodge-punish. At full, the player may
