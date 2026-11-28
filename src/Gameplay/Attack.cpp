@@ -97,7 +97,7 @@ static const Attack kAttacks[] = {
             {-24.0f, 36.0f, 96.0f, 30.0f}, 0.0f, 12.0f, false },
     // [17] Grab: shield + Jab chord; the target is held briefly and thrown
     // directionally with a follow-up Strong or Special press.
-    Attack{ "Grab", 6, 3, 24, false, false, 0, 0, 0, 0.0f, -1.0f,
+    Attack{ "Grab", 6, 3, 24, true, false, 0, 0, 0, 0.0f, -1.0f,
             {20.0f, 10.0f, 36.0f, 44.0f} },
 };
 
