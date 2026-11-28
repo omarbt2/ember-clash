@@ -40,7 +40,6 @@ struct CombatIntent {
     bool jab_pressed   = false;
     bool ftilt_pressed = false;
     bool nair_pressed  = false;
-    bool grab_pressed  = false; // jab + shield chord
     // Rebirth Phase 2 additions (all default false so older call sites that
     // brace-initialise only the first three fields keep compiling).
     bool special_pressed = false;  // special button (direction picks which)
@@ -51,6 +50,7 @@ struct CombatIntent {
     bool shield_pressed  = false;  // edge: also used for the buffered landing tech
     bool dodge_pressed   = false;  // spot / directional dodge
     bool surge_pressed   = false;  // activate Ember Surge when the meter is full
+    bool grab_pressed     = false;  // jab + shield chord; appended to preserve legacy aggregate order
 };
 
 // Pure data describing one attack. All values are starting points per the
