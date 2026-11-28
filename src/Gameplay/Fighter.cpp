@@ -302,6 +302,9 @@ void Fighter::stun_for(int frames) {
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
     hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
@@ -368,6 +371,9 @@ Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
     hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
     grabbed_by_player_ = attacker_player;
     grab_hold_ticks_ = std::clamp(hold_ticks, 1, combat::kGrabHoldMaxTicks);
     grab_pummel_cooldown_ticks_ = 0;
@@ -430,6 +436,9 @@ void Fighter::advance_attack() {
         hooks_.ember_burst_released = false;
         hooks_.ember_burst_charge_ticks = 0;
     hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
         staleness_recorded_this_swing_ = false;
         staleness_multiplier_for_current_swing_ = 1.0;
     }
@@ -508,6 +517,23 @@ void Fighter::update(const PlayerIntent& motion_intent,
             hit_groups_.fill(0);
         } else if (hooks_.ember_burst_charge_ticks < 40) {
             ++hooks_.ember_burst_charge_ticks;
+        }
+    }
+
+    // Flare Dash grants a single 10-tick cancel window. Re-pressing
+    // Special converts it into a short three-tick follow-up slash.
+    if (fighter_id_ == FighterId::KaelenAshforge
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::SideSpecial
+        && hooks_.flare_followup_available) {
+        if (combat_intent.special_pressed) {
+            hooks_.flare_followup_available = false;
+            hooks_.flare_followup_window_ticks = 0;
+            hooks_.flare_followup_active_ticks = 3;
+        } else if (hooks_.flare_followup_window_ticks > 0) {
+            --hooks_.flare_followup_window_ticks;
+            if (hooks_.flare_followup_window_ticks == 0)
+                hooks_.flare_followup_available = false;
         }
     }
 
@@ -1044,6 +1070,9 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hooks_.ember_burst_released = false;
     hooks_.ember_burst_charge_ticks = 0;
     hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
