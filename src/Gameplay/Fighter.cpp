@@ -223,6 +223,7 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
         else if (fwd || back)  requested = AttackId::SideSpecial;
         else                   requested = AttackId::NeutralSpecial;
     }
+    if (ci.grab_pressed) requested = AttackId::Grab;
     if (requested == AttackId::None) return false;
 
     const Attack& atk = get_attack(requested);
@@ -275,6 +276,9 @@ void Fighter::stun_for(int frames) {
     }
     tech_buffer_ticks_ = 0;
     tech_frames_ = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     di_reference_velocity_ = velocity_;
     hitstun_frames_ = frames < combat::kMinHitstunFrames ? combat::kMinHitstunFrames : frames;
     state_ = State::Hitstun;
@@ -327,6 +331,73 @@ Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int a
     return HitOutcome::Hit;
 }
 
+Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
+    if (dead_ || invuln_frames_ > 0 || attacker_player < 0
+        || attacker_player >= 2 || attacker_player == player_index_
+        || state_ == State::Grabbed) {
+        return HitOutcome::Ignored;
+    }
+    if (dodge_invulnerable()) {
+        add_surge(combat::kSurgeGainDodge);
+        return HitOutcome::Dodged;
+    }
+
+    // A grab bypasses guard and armor. It interrupts a move and holds the
+    // target in place; the attacker owns the pummel/throw decision.
+    tech_buffer_ticks_ = 0;
+    tech_frames_ = 0;
+    state_ = State::Grabbed;
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    velocity_ = Vec2{0.0, 0.0};
+    di_reference_velocity_ = Vec2{0.0, 0.0};
+    guard_frames_ = 0;
+    hooks_.armor_frames = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
+    grabbed_by_player_ = attacker_player;
+    grab_hold_ticks_ = std::clamp(hold_ticks, 1, combat::kGrabHoldMaxTicks);
+    grab_pummel_cooldown_ticks_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
+    return HitOutcome::Grabbed;
+}
+
+bool Fighter::apply_grab_pummel(int damage) {
+    if (state_ != State::Grabbed || grab_hold_ticks_ <= 0
+        || grab_pummel_cooldown_ticks_ > 0 || damage <= 0) return false;
+    damage_percent_ = std::min(combat::kMaxDamagePercent, damage_percent_ + damage);
+    grab_pummel_cooldown_ticks_ = combat::kGrabPummelCooldownTicks;
+    return true;
+}
+
+bool Fighter::apply_grab_throw(int damage, Vec2 knockback_velocity, int hitstun_frames) {
+    if (state_ != State::Grabbed || grab_hold_ticks_ <= 0) return false;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    apply_hit(damage, knockback_velocity, hitstun_frames);
+    return state_ == State::Hitstun;
+}
+
+void Fighter::finish_grab_attack() {
+    if (state_ != State::Attacking || current_attack_id_ != AttackId::Grab) return;
+    state_ = State::Idle;
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
+}
+
 void Fighter::advance_attack() {
     ++attack_frame_;
     const Attack& atk = get_attack(current_attack_id_);
@@ -361,6 +432,30 @@ void Fighter::update(const PlayerIntent& motion_intent,
     if (surge_frames_ > 0) --surge_frames_;
     tick_fighter_hooks(fighter_id_, hooks_);
     if (ledge_lockout_ticks_ > 0) --ledge_lockout_ticks_;
+
+    // A grabbed fighter is held still while the attacker chooses to pummel
+    // or throw. The hold timeout provides a deterministic escape if no
+    // follow-up arrives; no movement/gravity input is applied during it.
+    if (state_ == State::Grabbed) {
+        if (grab_pummel_cooldown_ticks_ > 0) --grab_pummel_cooldown_ticks_;
+        if (grab_hold_ticks_ > 0) --grab_hold_ticks_;
+        if (grab_hold_ticks_ <= 0) {
+            state_ = State::Idle;
+            grabbed_by_player_ = -1;
+            grab_hold_ticks_ = 0;
+            grab_pummel_cooldown_ticks_ = 0;
+        }
+        const anim::Context grabbed_context{
+            /*.grounded=*/ grounded_,
+            /*.dead=*/ dead_,
+            /*.attacking=*/ false,
+            /*.in_hitstun=*/ false,
+            /*.horizontal_speed=*/ 0.0f,
+        };
+        anim_driver_.tick(grabbed_context);
+        if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
+        return;
+    }
 
     // Torga's Stone Guard freezes its attack clock while the special button
     // is held. Armor is refreshed during the hold unless stamina is broken.
@@ -705,7 +800,8 @@ Fighter::Snapshot Fighter::capture_state() const {
         parry_flash_, up_special_used_, air_dodge_used_,
         ledge_invulnerability_used_, tech_buffer_ticks_,
         tech_frames_, ledge_lockout_ticks_, ledge_hang_ticks_,
-        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture(), hooks_
+        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture(), hooks_,
+        grabbed_by_player_, grab_hold_ticks_, grab_pummel_cooldown_ticks_
     };
 }
 
@@ -735,7 +831,17 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
             && (!snapshot.hooks.ember_burst_released
                 || snapshot.hooks.special_heat_snapshot < kForgeHeatMax))
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
-        || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
+        || static_cast<int>(snapshot.state) > static_cast<int>(State::Grabbed)
+        || snapshot.grabbed_by_player < -1 || snapshot.grabbed_by_player >= 2
+        || snapshot.grab_hold_ticks < 0
+        || snapshot.grab_hold_ticks > combat::kGrabHoldMaxTicks
+        || snapshot.grab_pummel_cooldown_ticks < 0
+        || snapshot.grab_pummel_cooldown_ticks > combat::kGrabPummelCooldownTicks
+        || (snapshot.state == State::Grabbed
+            && (snapshot.grabbed_by_player < 0 || snapshot.grab_hold_ticks <= 0))
+        || (snapshot.state != State::Grabbed
+            && (snapshot.grabbed_by_player != -1 || snapshot.grab_hold_ticks != 0
+                || snapshot.grab_pummel_cooldown_ticks != 0))
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
         || static_cast<int>(snapshot.current_attack_id) >= static_cast<int>(AttackId::Count)
         || !std::isfinite(snapshot.body.x) || !std::isfinite(snapshot.body.y)
@@ -829,6 +935,9 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     ledge_platform_top_ = snapshot.ledge_platform_top;
     anim_driver_ = candidate;
     hooks_ = snapshot.hooks;
+    grabbed_by_player_ = snapshot.grabbed_by_player;
+    grab_hold_ticks_ = snapshot.grab_hold_ticks;
+    grab_pummel_cooldown_ticks_ = snapshot.grab_pummel_cooldown_ticks;
     if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
     return true;
 }
@@ -842,6 +951,9 @@ void Fighter::on_ko() {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
 }
 
 double Fighter::staleness_multiplier_for(AttackId move) const {
@@ -887,6 +999,9 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     }
     tech_buffer_ticks_ = 0;
     tech_frames_ = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     velocity_        = knockback_velocity;
     di_reference_velocity_ = knockback_velocity;
     hitstun_frames_  = hitstun < combat::kMinHitstunFrames
