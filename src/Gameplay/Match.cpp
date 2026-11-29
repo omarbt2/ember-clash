@@ -131,6 +131,8 @@ const char* move_id_for_attack(AttackId id) {
     case AttackId::UpSpecial: return "special_u";
     case AttackId::DownSpecial: return "special_d";
     case AttackId::Grab: return "grab";
+    case AttackId::Jab2: return "jab2";
+    case AttackId::Jab3: return "jab3";
     case AttackId::None: case AttackId::Count: break;
     }
     return nullptr;
@@ -143,6 +145,16 @@ const data::MoveDefinition* find_move(const data::MoveCatalog& catalog, AttackId
         if (move.id == key) return &move;
     }
     return nullptr;
+}
+
+AttackId attack_id_for_move_id(const std::string& move_id) {
+    for (int raw = static_cast<int>(AttackId::Jab);
+         raw < static_cast<int>(AttackId::Count); ++raw) {
+        const AttackId candidate = static_cast<AttackId>(raw);
+        const char* key = move_id_for_attack(candidate);
+        if (key != nullptr && move_id == key) return candidate;
+    }
+    return AttackId::None;
 }
 
 // Midpoint of the AABB. Used for hit-spark placement.
@@ -390,6 +402,26 @@ void Match::update(const InputManager& input) {
                 }
             }
         }
+        // Cancel windows are authored in move content. A fresh Jab edge
+        // selects an allowed target; Fighter performs the validated change
+        // before advancing the old move clock.
+        if (combat.jab_pressed && self.state() == Fighter::State::Attacking
+            && move_catalog_loaded_) {
+            const data::MoveDefinition* current_move =
+                find_move(move_catalog_, self.current_attack_id());
+            if (current_move != nullptr && current_move->has_cancel
+                && self.attack_frame() >= current_move->cancel.from_tick
+                && self.attack_frame() <= current_move->cancel.to_tick) {
+                for (const std::string& target : current_move->cancel.targets) {
+                    const AttackId target_id = attack_id_for_move_id(target);
+                    if (target_id != AttackId::None) {
+                        combat.cancel_attack_id = static_cast<int>(target_id);
+                        break;
+                    }
+                }
+            }
+        }
+
         tick_motion_intents[static_cast<std::size_t>(i)] = motion;
         tick_combat_intents[static_cast<std::size_t>(i)] = combat;
         self.update(motion, combat, arena_);

@@ -33,7 +33,7 @@ static const Attack kAttacks[] = {
     Attack{
         "Jab", 3, 2, 6,
         true, false,
-        4, 4, 12,
+        3, 4, 12,
         0.95f, -0.30f,
         {30.0f, 24.0f, 34.0f, 16.0f},
     },
@@ -99,6 +99,11 @@ static const Attack kAttacks[] = {
     // directionally with a follow-up Strong or Special press.
     Attack{ "Grab", 6, 3, 24, true, false, 0, 0, 0, 0.0f, -1.0f,
             {20.0f, 10.0f, 36.0f, 44.0f} },
+    // Jab string follow-ups mirror the frame-authored JSON moves.
+    Attack{ "Jab2", 4, 2, 8, true, false, 3, 5, 12, 0.94f, -0.34f,
+            {30.0f, 22.0f, 36.0f, 18.0f} },
+    Attack{ "Jab3", 6, 3, 14, true, false, 6, 8, 18, 0.90f, -0.44f,
+            {24.0f, 18.0f, 48.0f, 26.0f} },
 };
 
 static_assert(sizeof(kAttacks) / sizeof(kAttacks[0])

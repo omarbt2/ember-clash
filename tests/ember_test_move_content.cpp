@@ -119,6 +119,19 @@ int main() {
     assert(starter.moves.front().id == "jab");
     assert(starter.moves.front().hitboxes.front().knockback_scale == 4);
     assert(starter.moves.back().id == "special_d");
+    const auto jab1 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab"; });
+    const auto jab2 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab2"; });
+    const auto jab3 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab3"; });
+    assert(jab1 != starter.moves.end() && jab2 != starter.moves.end()
+           && jab3 != starter.moves.end());
+    assert(jab1->has_cancel && jab1->cancel.from_tick == 5
+           && jab1->cancel.to_tick == 8 && jab1->cancel.targets[0] == "jab2");
+    assert(jab2->has_cancel && jab2->cancel.from_tick == 6
+           && jab2->cancel.to_tick == 10 && jab2->cancel.targets[0] == "jab3");
+    assert(!jab3->has_cancel);
     const auto grab_move = std::find_if(starter.moves.begin(), starter.moves.end(),
         [](const data::MoveDefinition& move) { return move.id == "grab"; });
     assert(grab_move != starter.moves.end());

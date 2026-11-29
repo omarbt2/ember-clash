@@ -31,6 +31,39 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+        match.fighter(1).body().x = 600.0f;
+
+        // Jab 1 -> Jab 2 -> Jab 3 is driven by JSON cancel windows. A
+        // follow-up starts at frame zero; it does not inherit the previous
+        // move's frame or consume one tick during the transition.
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        input.poll_key_for_test(SDLK_J, false);
+        for (int i = 0; i < 5; ++i) tick(match, input);
+        assert(match.fighter(0).current_attack_id() == AttackId::Jab);
+        assert(match.fighter(0).attack_frame() == 5);
+
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        assert(match.fighter(0).current_attack_id() == AttackId::Jab2);
+        assert(match.fighter(0).attack_frame() == 0);
+
+        input.poll_key_for_test(SDLK_J, false);
+        tick(match, input);
+        for (int i = 0; i < 5; ++i) tick(match, input);
+        assert(match.fighter(0).current_attack_id() == AttackId::Jab2);
+        assert(match.fighter(0).attack_frame() == 6);
+
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        assert(match.fighter(0).current_attack_id() == AttackId::Jab3);
+        assert(match.fighter(0).attack_frame() == 0);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
 
         // Jab must reach beyond the attacker's body. A ten-pixel body-edge
         // gap is deliberate: the fighters do not overlap, but the extended
@@ -40,7 +73,7 @@ int main() {
         input.set_held_for_test(SDLK_J, true);
         tick(match, input);
         for (int i = 0; i < 12; ++i) tick(match, input);
-        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(1).damage_percent() == 3);
     }
 
     {
@@ -54,7 +87,7 @@ int main() {
 
         // Jab has a two-frame active window. A single swing must not deal
         // damage once per active frame (or again during hit-stop recovery).
-        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(1).damage_percent() == 3);
     }
 
     {
@@ -91,8 +124,8 @@ int main() {
         tick(match, input);
         for (int i = 0; i < 12; ++i) tick(match, input);
 
-        assert(match.fighter(0).damage_percent() == 4);
-        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(0).damage_percent() == 3);
+        assert(match.fighter(1).damage_percent() == 3);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Hitstun);
     }
@@ -312,7 +345,7 @@ int main() {
         tick(match, input);
         assert(match.fighter(0).surge_active());
         for (int i = 0; i < 18; ++i) tick(match, input);
-        assert(match.fighter(1).damage_percent() == 5); // round(4 * 1.25)
+        assert(match.fighter(1).damage_percent() == 4); // round(3 * 1.25)
     }
 
     {

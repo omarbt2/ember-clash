@@ -28,6 +28,8 @@ enum class AttackId : int {
     UpSpecial,        // Rising Phoenix- recovery, once per airtime
     DownSpecial,      // Ground Slam   - dive / shockwave
     Grab,             // grab startup/active/recovery; throw is selected by held player
+    Jab2,              // second hit in the jab string
+    Jab3,              // finisher in the jab string
     Count,
 };
 
@@ -51,6 +53,7 @@ struct CombatIntent {
     bool dodge_pressed   = false;  // spot / directional dodge
     bool surge_pressed   = false;  // activate Ember Surge when the meter is full
     bool grab_pressed     = false;  // jab + shield chord; appended to preserve legacy aggregate order
+    int cancel_attack_id  = 0;       // Match-derived cancel target; 0 means none
 };
 
 // Pure data describing one attack. All values are starting points per the

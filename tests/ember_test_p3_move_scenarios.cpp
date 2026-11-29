@@ -42,7 +42,9 @@ int main() {
     // combat payload fields being lost between JSON and the evaluator.
     constexpr Aabb body{100.0f, 100.0f, 48.0f, 64.0f};
     const MoveScenario scenarios[] = {
-        {"jab",       3, 130, 124, 34, 16,  4,  18,  4,  4, 12, {160, 128, 4, 8}},
+        {"jab",       3, 130, 124, 34, 16,  3,  18,  4,  4, 12, {160, 128, 4, 8}},
+        {"jab2",      4, 130, 122, 36, 18,  3,  18,  5,  5, 12, {162, 126, 4, 8}},
+        {"jab3",      6, 124, 118, 48, 26,  6,  28,  8,  8, 18, {168, 126, 4, 8}},
         {"grab",      6, 120, 110, 36, 44,  0,   0,  0,  0,  0, {140, 120, 4, 8}},
         {"ftilt",     8, 124, 108, 40, 24,  9,  14,  7,  7, 18, {160, 110, 4, 8}},
         {"nair",      5,  92,  92, 64, 80,  7,  90,  5,  5, 16, {154, 100, 4, 8}},
@@ -100,7 +102,7 @@ int main() {
     assert(left_jab.size() == 1U);
     assert(left_jab[0].bounds.x == 84.0f);
     assert(left_jab[0].bounds.y == 124.0f);
-    assert(left_jab[0].damage == 4);
+    assert(left_jab[0].damage == 3);
 
     const data::MoveDefinition* nair = find_move(catalog, "nair");
     assert(nair != nullptr && nair->hitboxes.size() == 2U);

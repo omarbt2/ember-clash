@@ -161,6 +161,7 @@ public:
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
     bool is_grabbed() const { return state_ == State::Grabbed; }
+    bool cancel_attack_into(AttackId requested);
     int grabbed_by_player() const { return grabbed_by_player_; }
     int grab_hold_ticks() const { return grab_hold_ticks_; }
     bool has_hit_group(int group) const {

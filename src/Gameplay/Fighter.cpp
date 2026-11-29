@@ -268,6 +268,35 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
     return true;
 }
 
+bool Fighter::cancel_attack_into(AttackId requested) {
+    if (state_ != State::Attacking || requested == AttackId::None
+        || requested == AttackId::Count) return false;
+
+    const Attack& attack = get_attack(requested);
+    if (!attack_is_well_formed(attack)
+        || (attack.requires_ground && !grounded_)
+        || (attack.requires_air && grounded_)
+        || (attack.once_per_airtime && up_special_used_)) {
+        return false;
+    }
+
+    current_attack_id_ = requested;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = staleness_multiplier_for(requested);
+    fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
+    if (attack.self_vx != 0.0f)
+        velocity_.x = static_cast<double>(attack.self_vx) * facing_;
+    if (attack.self_vy != 0.0f) {
+        velocity_.y = static_cast<double>(attack.self_vy);
+        if (attack.self_vy < 0.0f) grounded_ = false;
+    }
+    if (attack.once_per_airtime) up_special_used_ = true;
+    return true;
+}
+
 void Fighter::add_surge(int amount) {
     if (surge_frames_ > 0 || amount <= 0) return;   // no gain during Surge
     surge_meter_ += amount;
@@ -552,7 +581,14 @@ void Fighter::update(const PlayerIntent& motion_intent,
             di_reference_velocity_ = Vec2{0.0, 0.0};
         }
     }
+    bool cancelled_into_followup = false;
     if (state_ == State::Attacking
+        && combat_intent.cancel_attack_id > static_cast<int>(AttackId::None)
+        && combat_intent.cancel_attack_id < static_cast<int>(AttackId::Count)) {
+        cancelled_into_followup = cancel_attack_into(
+            static_cast<AttackId>(combat_intent.cancel_attack_id));
+    }
+    if (state_ == State::Attacking && !cancelled_into_followup
         && !hooks_.stone_guard_charging && !hooks_.ember_burst_charging
         && !(current_attack_id_ == AttackId::Grab && attack_has_hit_))
         advance_attack();
