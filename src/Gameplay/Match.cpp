@@ -222,6 +222,7 @@ Match::~Match() = default;
 void Match::reset() {
     arena_.reset(arena_id_);
     traps_.fill(TrapState{});
+    projectiles_.fill(ProjectileState{});
     for (int i = 0; i < kFighterCount; ++i) {
         fighters_[i] = std::make_unique<Fighter>(i, arena_, fighter_ids_[static_cast<std::size_t>(i)]);
         respawn_timer_[i] = -1;
@@ -268,6 +269,47 @@ FighterId Match::fighter_id(int fighter_index) const {
     if (fighter_index < 0 || fighter_index >= kFighterCount)
         return FighterId::KaelenAshforge;
     return fighter_ids_[static_cast<std::size_t>(fighter_index)];
+}
+
+int Match::spawn_projectile(int owner_index, Aabb bounds, Vec2 velocity,
+                            int damage, int angle, int base_knockback,
+                            int knockback_scale, int hitstun, int lifetime_ticks,
+                            int priority, int hp, bool die_with_owner,
+                            bool piercing) {
+    if (owner_index < 0 || owner_index >= kFighterCount
+        || !std::isfinite(bounds.x) || !std::isfinite(bounds.y)
+        || !std::isfinite(bounds.w) || !std::isfinite(bounds.h)
+        || bounds.w <= 0.0f || bounds.h <= 0.0f
+        || !std::isfinite(velocity.x) || !std::isfinite(velocity.y)
+        || (velocity.x == 0.0 && velocity.y == 0.0)
+        || damage <= 0 || damage > 100 || angle < 0 || angle >= 360
+        || base_knockback < 0 || knockback_scale < 0 || hitstun < 0
+        || lifetime_ticks <= 0 || lifetime_ticks > combat::kProjectileMaxLifetimeTicks
+        || priority < 0 || priority > 1000 || hp <= 0 || hp > 100) {
+        return -1;
+    }
+
+    for (std::size_t i = 0; i < projectiles_.size(); ++i) {
+        ProjectileState& projectile = projectiles_[i];
+        if (projectile.active) continue;
+        projectile = ProjectileState{};
+        projectile.active = true;
+        projectile.owner_index = owner_index;
+        projectile.bounds = bounds;
+        projectile.velocity = velocity;
+        projectile.damage = damage;
+        projectile.angle = angle;
+        projectile.base_knockback = base_knockback;
+        projectile.knockback_scale = knockback_scale;
+        projectile.hitstun = hitstun;
+        projectile.priority = priority;
+        projectile.hp = hp;
+        projectile.ticks_remaining = lifetime_ticks;
+        projectile.die_with_owner = die_with_owner;
+        projectile.piercing = piercing;
+        return static_cast<int>(i);
+    }
+    return -1;
 }
 
 void Match::set_ai(int fighter_index, std::unique_ptr<AiController> controller) {
@@ -521,6 +563,142 @@ void Match::update(const InputManager& input) {
             }
         }
         if (--trap.ticks_remaining <= 0) trap = TrapState{};
+    }
+
+    // P3 projectiles are authoritative match entities. They advance in fixed
+    // ticks and resolve against the defender's Counter/Reflector/Guard/Armor.
+    for (ProjectileState& projectile : projectiles_) {
+        if (!projectile.active) continue;
+        if (projectile.die_with_owner
+            && fighters_[projectile.owner_index]->is_dead()) {
+            projectile = ProjectileState{};
+            continue;
+        }
+
+        for (int& rehit : projectile.rehit_ticks)
+            if (rehit > 0) --rehit;
+
+        projectile.bounds.x += static_cast<float>(projectile.velocity.x);
+        projectile.bounds.y += static_cast<float>(projectile.velocity.y);
+        if (arena_.is_out_of_bounds(projectile.bounds)) {
+            projectile = ProjectileState{};
+            continue;
+        }
+
+        data::ActiveHitbox active_projectile{};
+        active_projectile.shape = data::HitboxShape::Aabb;
+        active_projectile.bounds = projectile.bounds;
+        active_projectile.damage = projectile.damage;
+        active_projectile.angle = projectile.angle;
+        active_projectile.base_knockback = projectile.base_knockback;
+        active_projectile.knockback_scale = projectile.knockback_scale;
+        active_projectile.hitstun = projectile.hitstun;
+
+        bool handled = false;
+        for (int target_index = 0; target_index < kFighterCount; ++target_index) {
+            if (target_index == projectile.owner_index) continue;
+            Fighter& target = *fighters_[target_index];
+            int& rehit = projectile.rehit_ticks[static_cast<std::size_t>(target_index)];
+            if (rehit > 0 || target.is_dead()
+                || !data::hitbox_overlaps(active_projectile, target.body())) {
+                continue;
+            }
+
+            if (target.counter_active() && target.consume_counter()) {
+                const int owner = projectile.owner_index;
+                if (owner >= 0 && owner < kFighterCount
+                    && !fighters_[owner]->is_dead()) {
+                    fighters_[owner]->stun_for(combat::kCounterAttackerStunTicks);
+                }
+                target.add_surge(combat::kCounterSurgeGain);
+                projectile = ProjectileState{};
+                handled = true;
+                break;
+            }
+
+            if (target.reflector_active()) {
+                if (projectile.reflect_count >= combat::kMaxProjectileReflects) {
+                    projectile = ProjectileState{};
+                } else {
+                    projectile.owner_index = target_index;
+                    projectile.velocity.x = -projectile.velocity.x;
+                    projectile.velocity.y = -projectile.velocity.y;
+                    projectile.angle = (projectile.angle + 180) % 360;
+                    ++projectile.reflect_count;
+                    projectile.rehit_ticks[static_cast<std::size_t>(target_index)] = 3;
+                    target.add_surge(combat::kCounterSurgeGain / 2);
+                }
+                handled = true;
+                break;
+            }
+
+            const double radians = static_cast<double>(projectile.angle)
+                                 * 3.14159265358979323846 / 180.0;
+            const double damage_after_hit = static_cast<double>(
+                target.damage_percent() + projectile.damage);
+            const double damage_growth = static_cast<double>(projectile.knockback_scale)
+                * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
+            const double knockback = (static_cast<double>(projectile.base_knockback)
+                                      + damage_growth)
+                * (100.0 / static_cast<double>(target.profile().weight));
+            const Vec2 launch{
+                std::cos(radians) * knockback,
+                -std::sin(radians) * knockback
+            };
+            const Fighter::HitOutcome outcome = target.receive_hit(
+                projectile.damage, launch, projectile.hitstun,
+                projectile.velocity.x >= 0.0 ? 1 : -1);
+
+            if (outcome == Fighter::HitOutcome::Ignored
+                || outcome == Fighter::HitOutcome::Dodged) {
+                continue;
+            }
+
+            rehit = 15;
+            const Vec2 center = aabb_center(projectile.bounds);
+            last_hit_ = HitEvent{static_cast<float>(center.x),
+                                 static_cast<float>(center.y), true};
+            hit_spark_age_ = combat::kHitSparkFrames;
+            if (outcome == Fighter::HitOutcome::Hit)
+                hit_stop_frames_ = combat::kHitStopFrames;
+
+            const int owner = projectile.owner_index;
+            if (owner >= 0 && owner < kFighterCount
+                && outcome == Fighter::HitOutcome::Hit) {
+                fighters_[owner]->add_surge(
+                    projectile.damage * combat::kSurgeGainPerDamageDealt);
+            }
+            if (!projectile.piercing || --projectile.hp <= 0)
+                projectile = ProjectileState{};
+            handled = true;
+            break;
+        }
+        if (handled || !projectile.active) continue;
+        if (--projectile.ticks_remaining <= 0)
+            projectile = ProjectileState{};
+    }
+
+    // Projectile-vs-projectile clashes at their post-movement bounds.
+    const auto projectile_overlap = [](const Aabb& a, const Aabb& b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x
+            && a.y < b.y + b.h && a.y + a.h > b.y;
+    };
+    for (std::size_t i = 0; i < projectiles_.size(); ++i) {
+        ProjectileState& a = projectiles_[i];
+        if (!a.active) continue;
+        for (std::size_t j = i + 1; j < projectiles_.size(); ++j) {
+            ProjectileState& b = projectiles_[j];
+            if (!b.active || a.owner_index == b.owner_index
+                || !projectile_overlap(a.bounds, b.bounds)) continue;
+            if (a.priority > b.priority) {
+                if (--b.hp <= 0) b = ProjectileState{};
+            } else if (b.priority > a.priority) {
+                if (--a.hp <= 0) a = ProjectileState{};
+            } else {
+                if (--a.hp <= 0) a = ProjectileState{};
+                if (--b.hp <= 0) b = ProjectileState{};
+            }
+        }
     }
 
     // 3) Gather every attack that was active at the start of hit resolution
@@ -1065,10 +1243,11 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 11;
+    snapshot.version = 12;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
     snapshot.traps = traps_;
+    snapshot.projectiles = projectiles_;
     for (int i = 0; i < kFighterCount; ++i) {
         snapshot.fighters[static_cast<std::size_t>(i)] = fighters_[i]->capture_state();
         snapshot.has_ai[static_cast<std::size_t>(i)] = ai_[i] != nullptr;
@@ -1096,7 +1275,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 11
+    if (snapshot.version != 12
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -1131,6 +1310,34 @@ bool Match::restore_state(const Snapshot& snapshot) {
         }
         for (int rehit : trap.rehit_ticks) {
             if (rehit < 0 || rehit > 300) return false;
+        }
+    }
+
+    for (const ProjectileState& projectile : snapshot.projectiles) {
+        if (!projectile.active) {
+            if (projectile.owner_index != -1) return false;
+            continue;
+        }
+        if (projectile.owner_index < 0 || projectile.owner_index >= kFighterCount
+            || !std::isfinite(projectile.bounds.x) || !std::isfinite(projectile.bounds.y)
+            || !std::isfinite(projectile.bounds.w) || !std::isfinite(projectile.bounds.h)
+            || projectile.bounds.w <= 0.0f || projectile.bounds.h <= 0.0f
+            || !std::isfinite(projectile.velocity.x)
+            || !std::isfinite(projectile.velocity.y)
+            || (projectile.velocity.x == 0.0 && projectile.velocity.y == 0.0)
+            || projectile.damage <= 0 || projectile.damage > 100
+            || projectile.angle < 0 || projectile.angle >= 360
+            || projectile.base_knockback < 0 || projectile.knockback_scale < 0
+            || projectile.hitstun < 0 || projectile.priority < 0
+            || projectile.priority > 1000 || projectile.hp <= 0 || projectile.hp > 100
+            || projectile.ticks_remaining <= 0
+            || projectile.ticks_remaining > combat::kProjectileMaxLifetimeTicks
+            || projectile.reflect_count < 0
+            || projectile.reflect_count > combat::kMaxProjectileReflects) {
+            return false;
+        }
+        for (int rehit : projectile.rehit_ticks) {
+            if (rehit < 0 || rehit > combat::kProjectileMaxLifetimeTicks) return false;
         }
     }
 
@@ -1174,6 +1381,7 @@ bool Match::restore_state(const Snapshot& snapshot) {
             snapshot.fighters[static_cast<std::size_t>(i)].fighter_id;
     ai_ = std::move(candidate_ai);
     traps_ = snapshot.traps;
+    projectiles_ = snapshot.projectiles;
     training_recorder_ = candidate_training;
     respawn_timer_ = snapshot.respawn_timer;
     ko_banner_ticks_ = snapshot.ko_banner_ticks;
@@ -1259,6 +1467,31 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(trap.hitstun));
         mix32(static_cast<std::uint32_t>(trap.ticks_remaining));
         for (int rehit : trap.rehit_ticks)
+            mix32(static_cast<std::uint32_t>(rehit));
+    }
+
+    // --- Projectile pool ---
+    for (const ProjectileState& projectile : projectiles_) {
+        mix_bool(projectile.active);
+        mix32(static_cast<std::uint32_t>(projectile.owner_index + 1));
+        mix_f32(projectile.bounds.x);
+        mix_f32(projectile.bounds.y);
+        mix_f32(projectile.bounds.w);
+        mix_f32(projectile.bounds.h);
+        mix_f64(projectile.velocity.x);
+        mix_f64(projectile.velocity.y);
+        mix32(static_cast<std::uint32_t>(projectile.damage));
+        mix32(static_cast<std::uint32_t>(projectile.angle));
+        mix32(static_cast<std::uint32_t>(projectile.base_knockback));
+        mix32(static_cast<std::uint32_t>(projectile.knockback_scale));
+        mix32(static_cast<std::uint32_t>(projectile.hitstun));
+        mix32(static_cast<std::uint32_t>(projectile.priority));
+        mix32(static_cast<std::uint32_t>(projectile.hp));
+        mix32(static_cast<std::uint32_t>(projectile.ticks_remaining));
+        mix32(static_cast<std::uint32_t>(projectile.reflect_count));
+        mix_bool(projectile.die_with_owner);
+        mix_bool(projectile.piercing);
+        for (int rehit : projectile.rehit_ticks)
             mix32(static_cast<std::uint32_t>(rehit));
     }
 

@@ -152,6 +152,7 @@ inline constexpr int kCounterSurgeGain = 20;
 inline constexpr int kReflectorActiveTicks = 10;
 inline constexpr int kReflectorCooldownTicks = 90;
 inline constexpr int kProjectileMaxLifetimeTicks = 600;
+inline constexpr int kMaxProjectileReflects = 2;
 
 // P3: direct active-hitbox collisions.
 inline constexpr int kClankPriorityThreshold = 9;

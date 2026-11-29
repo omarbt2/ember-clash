@@ -532,7 +532,7 @@ int main() {
         // Snapshot restore, including the paused Grab attack on the attacker.
         const Match::Snapshot grabbed_snapshot = match.capture_state();
         const std::uint64_t grabbed_hash = match.state_hash();
-        assert(grabbed_snapshot.version == 10);
+        assert(grabbed_snapshot.version == 12);
         assert(match.restore_state(grabbed_snapshot));
         assert(match.state_hash() == grabbed_hash);
         assert(match.fighter(1).is_grabbed());
@@ -616,6 +616,92 @@ int main() {
         assert(match.fighter(0).reflector_active());
         assert(match.fighter(0).current_attack_id() == AttackId::None);
         assert(match.fighter(0).state() == Fighter::State::Idle);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        const Aabb& target = match.fighter(0).body();
+        const int slot = match.spawn_projectile(
+            1, Aabb{272.0f, target.y + 20.0f, 12.0f, 12.0f},
+            Vec2{-8.0, 0.0}, 7, 180, 6, 5, 14, 120);
+        assert(slot >= 0);
+        tick(match, input);
+        assert(match.fighter(0).damage_percent() == 7);
+        const Match::Snapshot hit_snapshot = match.capture_state();
+        assert(!hit_snapshot.projectiles[static_cast<std::size_t>(slot)].active);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        const Aabb& target = match.fighter(0).body();
+        const int slot = match.spawn_projectile(
+            1, Aabb{272.0f, target.y + 20.0f, 12.0f, 12.0f},
+            Vec2{-8.0, 0.0}, 7, 180, 6, 5, 14, 120);
+        assert(slot >= 0);
+
+        // Counter catches an incoming projectile and punishes its owner.
+        input.set_held_for_test(SDLK_U, true);
+        input.set_held_for_test(SDLK_O, true);
+        tick(match, input);
+        assert(match.fighter(0).damage_percent() == 0);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(!match.capture_state().projectiles[static_cast<std::size_t>(slot)].active);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Activate Reflector first, then the projectile enters the window.
+        input.set_held_for_test(SDLK_D, true);
+        input.set_held_for_test(SDLK_O, true);
+        tick(match, input);
+        input.poll_key_for_test(SDLK_D, false);
+        input.poll_key_for_test(SDLK_O, false);
+        const Aabb& target = match.fighter(0).body();
+        const int slot = match.spawn_projectile(
+            1, Aabb{272.0f, target.y + 20.0f, 12.0f, 12.0f},
+            Vec2{-8.0, 0.0}, 7, 180, 6, 5, 14, 120);
+        assert(slot >= 0);
+        tick(match, input);
+
+        const Match::Snapshot reflected = match.capture_state();
+        assert(reflected.version == 12);
+        assert(reflected.projectiles[static_cast<std::size_t>(slot)].active);
+        assert(reflected.projectiles[static_cast<std::size_t>(slot)].owner_index == 0);
+        assert(reflected.projectiles[static_cast<std::size_t>(slot)].reflect_count == 1);
+        assert(reflected.projectiles[static_cast<std::size_t>(slot)].velocity.x > 0.0);
+        const std::uint64_t reflected_hash = match.state_hash();
+
+        tick(match, input);
+        assert(match.fighter(1).damage_percent() == 7);
+        assert(!match.capture_state().projectiles[static_cast<std::size_t>(slot)].active);
+
+        assert(match.restore_state(reflected));
+        assert(match.state_hash() == reflected_hash);
+        assert(match.capture_state().projectiles[static_cast<std::size_t>(slot)].owner_index == 0);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        const int p1 = match.spawn_projectile(
+            0, Aabb{254.0f, 100.0f, 12.0f, 12.0f},
+            Vec2{2.0, 0.0}, 4, 0, 4, 2, 8, 120, 1);
+        const int p2 = match.spawn_projectile(
+            1, Aabb{266.0f, 100.0f, 12.0f, 12.0f},
+            Vec2{-2.0, 0.0}, 4, 180, 4, 2, 8, 120, 1);
+        assert(p1 >= 0 && p2 >= 0);
+        tick(match, input);
+        const Match::Snapshot clashes = match.capture_state();
+        assert(!clashes.projectiles[static_cast<std::size_t>(p1)].active);
+        assert(!clashes.projectiles[static_cast<std::size_t>(p2)].active);
     }
 
     {
