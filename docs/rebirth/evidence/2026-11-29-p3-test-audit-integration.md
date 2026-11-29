@@ -27,3 +27,12 @@
 The P4 work package remains a draft with an open acceptance gate. The checked-in fighter briefs still describe untested target values and required unique hooks. The current branch does not yet expose the complete Kaelen Forge Heat/charged-special lifecycle or Torga armor/stamina/special lifecycle, nor a verified matchup simulator and playtest record. No `rebirth-phase-P4-done` tag should be created.
 
 Next implementation gate: add fighter identity and value-only hook state to the fighter/match snapshots, implement each fighter's four specials and lifecycle, author per-fighter move content, then add deterministic hook/move tests and a matchup simulation harness. Run the complete build/test gate before recording completion.
+
+## Follow-up implementation — 2026-11-29 (continuation)
+
+Two additional commits extend the code beyond the earlier test-runner wiring:
+
+- `8751ea7`: combat contacts are captured for both fighters before either contact is applied. This removes the sequential player-index advantage that could cancel a valid simultaneous trade.
+- `b4a85a1`: added a regression scenario asserting that two same-tick Jab contacts both deal damage and both fighters enter hitstun.
+
+These changes are committed on the same work branch. They have **not** been compiled or executed in this session: the test commit has no reported status checks, and local GitHub access is unavailable through DNS. The test is an assertion in source, not evidence of a passing run.
