@@ -155,6 +155,28 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
+        // Torga starts Boulder Charge with only four pixels of platform
+        // support left. On the next motion tick it leaves the platform,
+        // cancels the charge and hands control to normal ledge recovery.
+        const auto& platform = match.arena().platforms().front().aabb;
+        Fighter& torga = match.fighter(1);
+        torga.body().x = platform.x - torga.body().w + 4.0f;
+        torga.body().y = platform.y - torga.body().h;
+        torga.set_grounded_for_test(true);
+        torga.velocity() = Vec2{0.0, 0.0};
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_LEFT, true);
+        tick(match, input);
+        assert(torga.current_attack_id() == AttackId::SideSpecial);
+        tick(match, input);
+        assert(torga.current_attack_id() != AttackId::SideSpecial);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
         // P2 starts a 16-damage Forward Smash first. P1 times a 4-damage
         // Jab into its active window. The 12-point priority gap cancels the
         // weaker swing while the stronger attack still connects.
@@ -261,6 +283,41 @@ int main() {
         assert(match.fighter(0).ember_burst_charge_ticks() == 16);
         assert(match.fighter(1).damage_percent() == 0);
         assert(!match.capture_state().traps[0].active);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Grounded Ground Slam produces a wide upward shockwave on group 1.
+        input.set_held_for_test(SDLK_S, true);
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        for (int i = 0; i < 20; ++i) tick(match, input);
+        assert(match.fighter(0).current_attack_id() == AttackId::DownSpecial
+               || match.fighter(0).state() == Fighter::State::Idle);
+        assert(match.fighter(0).has_hit_group(1));
+        assert(match.fighter(1).damage_percent() == 11);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Begin the same move airborne. The fighter falls through the dive
+        // phase and creates the group-1 ground shockwave once it lands.
+        match.fighter(0).body().y -= 120.0f;
+        match.fighter(0).set_grounded_for_test(false);
+        match.fighter(0).velocity() = Vec2{0.0, 4.0};
+        input.set_held_for_test(SDLK_S, true);
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        for (int i = 0; i < 30; ++i) tick(match, input);
+        assert(match.fighter(0).is_grounded());
+        assert(match.fighter(0).has_hit_group(1));
+        assert(match.fighter(1).damage_percent() == 11);
     }
 
     {

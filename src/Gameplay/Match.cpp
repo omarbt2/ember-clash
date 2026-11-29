@@ -637,6 +637,39 @@ void Match::update(const InputManager& input) {
                 pending.hitboxes.push_back(shove);
             }
         } else if (attacker.fighter_id() == FighterId::KaelenAshforge
+                   && pending.move == AttackId::DownSpecial) {
+            // Ground Slam is a two-stage move. During descent it has a small
+            // downward blade hit (group 0); the first grounded tick in the
+            // extended active window produces a wider shockwave (group 1).
+            if (attacker.attack_frame() >= 14 && attacker.attack_frame() <= 30
+                && attacker.velocity().y >= 0.0) {
+                const Aabb& body = attacker.body();
+                data::ActiveHitbox slam{};
+                slam.shape = data::HitboxShape::Aabb;
+                if (attacker.is_grounded()) {
+                    slam.bounds = Aabb{
+                        body.x - 24.0f, body.y + body.h - 22.0f, 96.0f, 22.0f
+                    };
+                    slam.damage = 11;
+                    slam.angle = 82;
+                    slam.base_knockback = 9;
+                    slam.knockback_scale = 9;
+                    slam.hitstun = 22;
+                    slam.group = 1;
+                } else {
+                    slam.bounds = Aabb{
+                        body.x + 6.0f, body.y + body.h - 5.0f, 36.0f, 24.0f
+                    };
+                    slam.damage = 5;
+                    slam.angle = 285;
+                    slam.base_knockback = 4;
+                    slam.knockback_scale = 4;
+                    slam.hitstun = 12;
+                    slam.group = 0;
+                }
+                pending.hitboxes.push_back(slam);
+            }
+        } else if (attacker.fighter_id() == FighterId::KaelenAshforge
                    && pending.move == AttackId::NeutralSpecial) {
             // Ember Burst is charged while held. The released radial blast
             // grows with charge time; the Forge Heat snapshot scales its

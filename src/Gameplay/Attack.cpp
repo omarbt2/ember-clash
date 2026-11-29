@@ -93,7 +93,7 @@ static const Attack kAttacks[] = {
     Attack{ "RisingPhoenix", 5, 8, 24, false, false, 7, 6, 14, 0.10f, -1.00f,
             {4.0f, -20.0f, 40.0f, 60.0f}, 0.0f, -13.5f, true },
     // [16] Down Special - Ground Slam: dive + shockwave.
-    Attack{ "GroundSlam", 14, 5, 26, false, false, 11, 9, 22, 0.60f, -0.80f,
+    Attack{ "GroundSlam", 14, 17, 14, false, false, 11, 9, 22, 0.60f, -0.80f,
             {-24.0f, 36.0f, 96.0f, 30.0f}, 0.0f, 12.0f, false },
     // [17] Grab: shield + Jab chord; the target is held briefly and thrown
     // directionally with a follow-up Strong or Special press.
