@@ -73,6 +73,26 @@ int main() {
     }
 
     {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        // Keep both jabs' hurtbox contacts valid while the active hitboxes
+        // pass just beside each other. Both attacks start on the same tick.
+        match.fighter(1).body().x = 252.0f;
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        // Simultaneous resolution must not let player-index order cancel
+        // the second attack before its already-captured contact is applied.
+        assert(match.fighter(0).damage_percent() == 4);
+        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+    }
+
+    {
         Arena arena;
         Fighter fighter(0, arena);
         fighter.set_invuln_frames_for_test(2);
