@@ -16,6 +16,11 @@ if errorlevel 1 (
   popd
   exit /b 1
 )
+REM P3 combat-resolution and move-geometry suites were added to CTest.
+REM Run them explicitly here as well so this canonical Windows audit cannot
+REM silently omit the newest P3 acceptance tests.
+ctest --test-dir build -C Debug --output-on-failure -R "ember_test_p3_move_scenarios|ember_test_combat_resolution"
+set _p3=%errorlevel%
 call "%~dp0run_ai_test.bat"
 set _ai=%errorlevel%
 call "%~dp0run_m5_test.bat"
@@ -57,6 +62,7 @@ echo M12.5-AUDIO: %_m125%
 echo M14-AUDIT: %_m14%
 echo P15-PLAYABILITY: %_p15%
 echo P17-PLAYABILITY: %_p17%
+echo P3-COMBAT: %_p3%
 if %_ai% neq 0 exit /b %_ai%
 if %_m5% neq 0 exit /b %_m5%
 if %_m6% neq 0 exit /b %_m6%
@@ -70,4 +76,5 @@ if %_m125% neq 0 exit /b %_m125%
 if %_m14% neq 0 exit /b %_m14%
 if %_p15% neq 0 exit /b %_p15%
 if %_p17% neq 0 exit /b %_p17%
+if %_p3% neq 0 exit /b %_p3%
 exit /b 0
