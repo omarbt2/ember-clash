@@ -657,11 +657,12 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
-        // Activate Reflector first, then the projectile enters the window.
-        input.set_held_for_test(SDLK_D, true);
+        // Activate Reflector with P1's actual ForwardTilt+Shield chord
+        // (K + O), then let the projectile enter the active window.
+        input.set_held_for_test(SDLK_K, true);
         input.set_held_for_test(SDLK_O, true);
         tick(match, input);
-        input.poll_key_for_test(SDLK_D, false);
+        input.poll_key_for_test(SDLK_K, false);
         input.poll_key_for_test(SDLK_O, false);
         const Aabb& target = match.fighter(0).body();
         const int slot = match.spawn_projectile(
