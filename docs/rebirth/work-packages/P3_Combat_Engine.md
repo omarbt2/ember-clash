@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (combat resolution, regression coverage, and schema-1 move catalog loader started; phase gate not met) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (starter move catalog + hitbox runtime; remaining G3 systems and verification are open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
@@ -29,10 +29,10 @@ Anything owned by a later phase; changes to approved shared constants without a 
 ## Ordered task breakdown
 1. JSON loader + validators — PARTIALLY VERIFIED: schema-1 parser/validator and 16-move starter catalog exist; Match now loads the catalog and maps the currently implemented `AttackId` roster. The stated 19-move target does not match the current 16-entry `AttackId` table.
 2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Starter-move frame scenarios and content payload/geometry tests pass on GCC and Clang; full SDL-linked combat integration CTest remains unverified due to incomplete runner SDL headers.
-3. Grab/throw states
-4. Projectile and trap entities in snapshot
-5. Armor + priority + clank
-6. Scenario DSL and per-move tests
+3. Grab/throw state machine and capture/throw resolution — MISSING on this branch
+4. Projectile/trap entity lifecycle, collision, ownership, and snapshot/restore — PARTIALLY IMPLEMENTED; audit all paths
+5. Armor, priority/clank, and staleness rules — NOT VERIFIED as a complete matrix
+6. Scenario DSL and complete per-move/frame-boundary tests — PARTIALLY IMPLEMENTED
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Latest implementation evidence
@@ -52,7 +52,9 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 Automated: strict schema/parser and hitbox-evaluator tests on GCC and Clang, starter-catalog validation, frame-exact scenarios, priority matrix, projectile lifetime. Manual: hitbox overlay review. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
 
 ## Acceptance checklist
-- [ ] 03 s16 satisfied
+- [ ] 03 s16 satisfied — OPEN
+- [ ] Grab/throw, projectile/trap, armor/clank/staleness, and snapshot determinism are implemented and tested
+- [ ] Linux, Windows, and Release acceptance runs are recorded with logs
 - [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
 - [ ] Docs updated if decisions changed
 
