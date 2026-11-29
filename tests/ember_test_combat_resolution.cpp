@@ -657,13 +657,18 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
-        // Activate Reflector with P1's actual ForwardTilt+Shield chord
-        // (K + O), then let the projectile enter the active window.
-        input.set_held_for_test(SDLK_K, true);
-        input.set_held_for_test(SDLK_O, true);
+        // Use the live P1 bindings rather than hard-coded keycodes, and
+        // assert the production InputMap actually emits the reflector chord.
+        const KeyBindings& p1_keys = InputMap::bindings(0);
+        input.set_held_for_test(p1_keys.ftilt, true);
+        input.set_held_for_test(p1_keys.shield, true);
+        const InputMap::Sample reflector_input = InputMap::sample(input, 0);
+        assert(reflector_input.combat.reflector_pressed);
+        assert(!reflector_input.combat.ftilt_pressed);
         tick(match, input);
-        input.poll_key_for_test(SDLK_K, false);
-        input.poll_key_for_test(SDLK_O, false);
+        assert(match.fighter(0).reflector_active());
+        input.poll_key_for_test(p1_keys.ftilt, false);
+        input.poll_key_for_test(p1_keys.shield, false);
         const Aabb& target = match.fighter(0).body();
         const int slot = match.spawn_projectile(
             1, Aabb{272.0f, target.y + 20.0f, 12.0f, 12.0f},
