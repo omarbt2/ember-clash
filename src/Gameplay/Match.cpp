@@ -359,17 +359,30 @@ void Match::update(const InputManager& input) {
         self.update(motion, combat, arena_);
     }
 
-    // 3) Resolve data-authored active hitboxes. The immutable catalog is loaded
-    // once at match construction; frame-local active shapes are derived from the
-    // current fighter pose and tick, so rollback/replay needs no cached geometry.
+    // 3) Resolve active attacks as a simultaneous combat batch.
+    // Capture both attackers' contacts BEFORE applying any hit. Applying
+    // player 0 first can put player 1 into Hitstun and erase their active
+    // attack before it is resolved; that incorrectly turns valid trades into
+    // a player-index priority rule. The captured hitboxes are tick-local
+    // values, so no cached geometry enters snapshots or rollback state.
+    struct PendingContact {
+        int attacker_index{-1};
+        int target_index{-1};
+        data::ActiveHitbox hitbox{};
+        bool valid{false};
+    };
+    std::array<PendingContact, kFighterCount> pending_contacts{};
+
     for (int a = 0; a < kFighterCount; ++a) {
-        Fighter& attacker = *fighters_[a];
-        if (attacker.state() != Fighter::State::Attacking || attacker.attack_has_hit()) continue;
+        const Fighter& attacker = *fighters_[a];
+        if (attacker.state() != Fighter::State::Attacking
+            || attacker.attack_has_hit()) continue;
+
         const data::MoveDefinition* move = move_catalog_loaded_
             ? find_move(move_catalog_, attacker.current_attack_id()) : nullptr;
-        std::vector<data::ActiveHitbox> content_hitboxes;
+        std::vector<data::ActiveHitbox> active_hitboxes;
         if (move != nullptr) {
-            content_hitboxes = data::hitboxes_at_tick(
+            active_hitboxes = data::hitboxes_at_tick(
                 *move, attacker.attack_frame(), attacker.body(), attacker.facing());
         } else {
             const Aabb legacy = attacker.active_hitbox();
@@ -384,34 +397,35 @@ void Match::update(const InputManager& input) {
                     * 180.0 / 3.14159265358979323846));
                 fallback.base_knockback = attack.base_knockback;
                 fallback.hitstun = attack.hitstun_frames;
-                content_hitboxes.push_back(fallback);
+                active_hitboxes.push_back(fallback);
             }
         }
-        if (content_hitboxes.empty()) continue;
+        if (active_hitboxes.empty()) continue;
 
-        for (int d = 0; d < kFighterCount; ++d) {
-            if (d == a) continue;
-            Fighter& target = *fighters_[d];
-            if (target.is_dead()) continue;
-            bool contact = false;
-            data::ActiveHitbox contacted{};
-            for (const data::ActiveHitbox& active : content_hitboxes) {
-                if (data::hitbox_overlaps(active, target.body())) {
-                    contact = true;
-                    contacted = active;
-                    break;
-                }
-            }
-            if (!contact) continue;
-            const Fighter::HitOutcome outcome = apply_attack(attacker, target, contacted);
-            if (outcome != Fighter::HitOutcome::Ignored) {
-                const Vec2 c = aabb_center(contacted.bounds);
-                last_hit_ = HitEvent{static_cast<float>(c.x), static_cast<float>(c.y), true};
-                hit_spark_age_ = combat::kHitSparkFrames;
-                if (outcome == Fighter::HitOutcome::Hit)
-                    hit_stop_frames_ = combat::kHitStopFrames;
-            }
+        const int d = (a == 0) ? 1 : 0;
+        const Fighter& target = *fighters_[d];
+        if (target.is_dead()) continue;
+        for (const data::ActiveHitbox& active : active_hitboxes) {
+            if (!data::hitbox_overlaps(active, target.body())) continue;
+            pending_contacts[static_cast<std::size_t>(a)] =
+                PendingContact{a, d, active, true};
+            break; // A swing resolves one contact per target per tick.
         }
+    }
+
+    for (const PendingContact& contact : pending_contacts) {
+        if (!contact.valid) continue;
+        Fighter& attacker = *fighters_[contact.attacker_index];
+        Fighter& target = *fighters_[contact.target_index];
+        const Fighter::HitOutcome outcome = apply_attack(attacker, target, contact.hitbox);
+        if (outcome == Fighter::HitOutcome::Ignored) continue;
+
+        const Vec2 center = aabb_center(contact.hitbox.bounds);
+        last_hit_ = HitEvent{static_cast<float>(center.x),
+                              static_cast<float>(center.y), true};
+        hit_spark_age_ = combat::kHitSparkFrames;
+        if (outcome == Fighter::HitOutcome::Hit)
+            hit_stop_frames_ = combat::kHitStopFrames;
     }
 
     // 4) Respawn tick: when a fighter's timer reaches 0, respawn them and
