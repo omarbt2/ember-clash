@@ -12,7 +12,7 @@ namespace ember {
 //
 // Local space AABBs:
 //   Fighter body: 0..48 wide, 0..64 tall
-//   Jab:   {12, 24, 28, 16}  -> a 28x16 box from (12, 24) to (40, 40)
+//   Jab:   {30, 24, 34, 16}  -> a 34x16 box reaching 16px beyond body
 //   FTilt: {24,  8, 40, 24}  -> a 40x24 box from (24,  8) to (64, 32), extends past body
 //   NAir:  {-8, -8, 64, 80}  -> a 64x80 box from (-8, -8) to (56, 72), surrounds body
 //
@@ -35,7 +35,7 @@ static const Attack kAttacks[] = {
         true, false,
         4, 4, 12,
         0.95f, -0.30f,
-        {12.0f, 24.0f, 28.0f, 16.0f},
+        {30.0f, 24.0f, 34.0f, 16.0f},
     },
     // [2] Forward Tilt: longer-ranged, slower, stronger. Pushed at a shallow
     // upward angle so high-% targets fly off the side of the stage.

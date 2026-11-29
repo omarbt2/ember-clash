@@ -42,7 +42,7 @@ int main() {
     // combat payload fields being lost between JSON and the evaluator.
     constexpr Aabb body{100.0f, 100.0f, 48.0f, 64.0f};
     const MoveScenario scenarios[] = {
-        {"jab",       3, 112, 124, 28, 16,  4,  18,  4,  4, 12, {138, 128, 4, 8}},
+        {"jab",       3, 130, 124, 34, 16,  4,  18,  4,  4, 12, {160, 128, 4, 8}},
         {"grab",      6, 120, 110, 36, 44,  0,   0,  0,  0,  0, {140, 120, 4, 8}},
         {"ftilt",     8, 124, 108, 40, 24,  9,  14,  7,  7, 18, {160, 110, 4, 8}},
         {"nair",      5,  92,  92, 64, 80,  7,  90,  5,  5, 16, {154, 100, 4, 8}},
@@ -98,7 +98,7 @@ int main() {
     assert(jab != nullptr);
     const auto left_jab = data::hitboxes_at_tick(*jab, 3, body, -1);
     assert(left_jab.size() == 1U);
-    assert(left_jab[0].bounds.x == 108.0f);
+    assert(left_jab[0].bounds.x == 84.0f);
     assert(left_jab[0].bounds.y == 124.0f);
     assert(left_jab[0].damage == 4);
 

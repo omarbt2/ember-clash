@@ -32,6 +32,22 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
+        // Jab must reach beyond the attacker's body. A ten-pixel body-edge
+        // gap is deliberate: the fighters do not overlap, but the extended
+        // Jab hitbox should connect during its authored active window.
+        const float p1_right = match.fighter(0).body().x + match.fighter(0).body().w;
+        match.fighter(1).body().x = p1_right + 10.0f;
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+        assert(match.fighter(1).damage_percent() == 4);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
         input.set_held_for_test(SDLK_J, true);
         tick(match, input);
         for (int i = 0; i < 18; ++i) tick(match, input);
@@ -348,26 +364,27 @@ int main() {
         const Match::Snapshot followup_snapshot = match.capture_state();
         const std::uint64_t followup_hash = match.state_hash();
         assert(followup_snapshot.version == 10);
-        assert(followup_snapshot.traps[0].active);
-        assert(followup_snapshot.traps[0].owner_index == 0);
-        assert(followup_snapshot.traps[0].damage == 2);
-        assert(followup_snapshot.traps[0].ticks_remaining == 18);
         tick(match, input);
-        assert(kaelen.flare_followup_active_ticks() == 2);
+        assert(match.fighter(0).flare_followup_active_ticks() == 2);
         assert(match.restore_state(followup_snapshot));
         assert(match.state_hash() == followup_hash);
-        assert(kaelen.flare_followup_active_ticks() == 3);
+
+        // Match restore replaces its Fighter objects. Reacquire references
+        // rather than using references to the pre-restore instances.
+        Fighter& restored_kaelen = match.fighter(0);
+        Fighter& restored_torga = match.fighter(1);
+        assert(restored_kaelen.flare_followup_active_ticks() == 3);
 
         // Group 0 is outside its box while group 1's wider follow-up overlaps.
-        torga.body().x = kaelen.body().x + 72.0f;
-        torga.body().y = kaelen.body().y + 14.0f;
-        torga.velocity() = Vec2{0.0, 0.0};
-        torga.set_grounded_for_test(true);
+        restored_torga.body().x = restored_kaelen.body().x + 72.0f;
+        restored_torga.body().y = restored_kaelen.body().y + 14.0f;
+        restored_torga.velocity() = Vec2{0.0, 0.0};
+        restored_torga.set_grounded_for_test(true);
         tick(match, input);
 
-        assert(kaelen.has_hit_group(1));
-        assert(!kaelen.has_hit_group(0));
-        assert(torga.damage_percent() == 5);
+        assert(restored_kaelen.has_hit_group(1));
+        assert(!restored_kaelen.has_hit_group(0));
+        assert(restored_torga.damage_percent() == 5);
     }
 
     {

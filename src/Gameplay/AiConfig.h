@@ -108,15 +108,12 @@ inline const Difficulty& from_name(std::string_view name) {
     return kStandard;
 }
 
-// The bot's three "in range" distance thresholds, in world pixels. These
-// are read from the active hitbox reach (see src/Gameplay/Attack.cpp):
-//   Jab    - body + 50..78 (reach ~ 50 px past own body)
-//   FTilt  - body + 50..94 (reach ~ 70 px past own body)
-//   NAir   - centered, +/- 55 around body (close, requires being airborne)
-// We use a slightly smaller number than the raw reach so the bot tends to
-// commit only when it is clearly in range, not on the edge.
-inline constexpr float kJabRangePx   = 60.0f;
-inline constexpr float kFtiltRangePx = 90.0f;
+// Distances are measured between body edges and stay inside actual hitbox
+// reach. Jab and Forward Tilt each extend 16px beyond the 48px body. The
+// thresholds sit slightly inside that reach so startup does not turn an
+// apparently valid AI commitment into a guaranteed whiff.
+inline constexpr float kJabRangePx   = 14.0f;
+inline constexpr float kFtiltRangePx = 15.0f;
 inline constexpr float kNairRangePx  = 70.0f;
 
 // How long the bot stays in Retreat or Defend before re-evaluating. At

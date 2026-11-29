@@ -16,7 +16,7 @@ constexpr const char* kValid = R"json({
   "schema": 1,
   "moves": [
     {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
-     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[12,24],"size":[28,16],
+     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[30,24],"size":[34,16],
        "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"fx":"spark"}],
      "cancel":{"from":7,"to_tick":8,"to":["jab2"]},"future_field":{"ignored":true}},
     {"id":"jab2","category":"ground","startup":2,"active":1,"recovery":5,
@@ -53,13 +53,13 @@ int main() {
     const auto jab_right = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 1);
     const auto jab_left = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, -1);
     assert(jab_right.size() == 1U && jab_left.size() == 1U);
-    assert(jab_right[0].bounds.x == 112.0f);
-    assert(jab_left[0].bounds.x == 108.0f);
+    assert(jab_right[0].bounds.x == 130.0f);
+    assert(jab_left[0].bounds.x == 84.0f);
     assert(data::hitboxes_at_tick(catalog.moves[0], 4, fighter_body, 1).size() == 1U);
     assert(data::hitboxes_at_tick(catalog.moves[0], 5, fighter_body, 1).empty());
     assert(data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 0).empty());
-    assert(data::hitbox_overlaps(jab_right[0], Aabb{139.0f, 128.0f, 3.0f, 4.0f}));
-    assert(!data::hitbox_overlaps(jab_right[0], Aabb{141.0f, 128.0f, 3.0f, 4.0f}));
+    assert(data::hitbox_overlaps(jab_right[0], Aabb{160.0f, 128.0f, 3.0f, 4.0f}));
+    assert(!data::hitbox_overlaps(jab_right[0], Aabb{165.0f, 128.0f, 3.0f, 4.0f}));
 
     const auto jab2_circle = data::hitboxes_at_tick(catalog.moves[1], 2, fighter_body, 1);
     assert(jab2_circle.size() == 1U);

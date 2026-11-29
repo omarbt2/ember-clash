@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "moves": [
-    {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,"hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[12,24],"size":[28,16],"damage":4,"angle":18,"base_kb":4,"kb_scale":4,"hitstun":12,"group":0,"fx":"spark_light"}]},
+    {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,"hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[30,24],"size":[34,16],"damage":4,"angle":18,"base_kb":4,"kb_scale":4,"hitstun":12,"group":0,"fx":"spark_light"}]},
     {"id":"grab","category":"grab","startup":6,"active":3,"recovery":24,"hitboxes":[{"t0":6,"t1":8,"shape":"aabb","off":[20,10],"size":[36,44],"damage":0,"angle":0,"base_kb":0,"kb_scale":0,"hitstun":0,"group":0,"fx":"grab"}]},
     {"id":"ftilt","category":"ground","startup":8,"active":3,"recovery":14,"hitboxes":[{"t0":8,"t1":10,"shape":"aabb","off":[24,8],"size":[40,24],"damage":9,"angle":14,"base_kb":7,"kb_scale":7,"hitstun":18,"group":0,"fx":"spark_medium"}]},
     {"id":"nair","category":"air","startup":5,"active":4,"recovery":12,"hitboxes":[{"t0":5,"t1":8,"shape":"aabb","off":[-8,-8],"size":[64,80],"damage":7,"angle":90,"base_kb":5,"kb_scale":5,"hitstun":16,"group":0,"fx":"spark_medium"},{"t0":7,"t1":8,"shape":"aabb","off":[0,0],"size":[48,64],"damage":3,"angle":90,"base_kb":2,"kb_scale":2,"hitstun":6,"group":1,"fx":"spark_light"}]},
