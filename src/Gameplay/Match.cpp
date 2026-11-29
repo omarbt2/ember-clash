@@ -1058,13 +1058,12 @@ void Match::update(const InputManager& input) {
                 pending.facing, pending.surge_active, pending.heat_percent,
                 pending.staleness_multiplier,
                 damage_at_tick_start[static_cast<std::size_t>(d)]);
-            if (outcome == Fighter::HitOutcome::Countered
-                || outcome == Fighter::HitOutcome::Parried) {
-                // A successful defensive read interrupts all later hit groups
-                // from this swing.
-                break;
-            }
+            const bool defensive_interrupt =
+                outcome == Fighter::HitOutcome::Countered
+                || outcome == Fighter::HitOutcome::Parried;
             if (outcome != Fighter::HitOutcome::Ignored) {
+                // Parry/Counter are real contact events too: register the
+                // feedback marker before cancelling the remaining groups.
                 const Vec2 center = aabb_center(active.bounds);
                 last_hit_ = HitEvent{static_cast<float>(center.x),
                                      static_cast<float>(center.y), true};
@@ -1072,6 +1071,7 @@ void Match::update(const InputManager& input) {
                 if (outcome == Fighter::HitOutcome::Hit)
                     hit_stop_frames_ = combat::kHitStopFrames;
             }
+            if (defensive_interrupt) break;
         }
     }
 
