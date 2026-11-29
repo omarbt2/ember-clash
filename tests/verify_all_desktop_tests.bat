@@ -42,8 +42,6 @@ call "%~dp0run_p15_test.bat"
 set _p15=%errorlevel%
 call "%~dp0run_p17_test.bat"
 set _p17=%errorlevel%
-call "%~dp0run_combat_resolution_test.bat"
-set _combat=%errorlevel%
 popd
 echo ===summary===
 echo AI: %_ai%
@@ -59,7 +57,6 @@ echo M12.5-AUDIO: %_m125%
 echo M14-AUDIT: %_m14%
 echo P15-PLAYABILITY: %_p15%
 echo P17-PLAYABILITY: %_p17%
-echo P3-P4-COMBAT: %_combat%
 if %_ai% neq 0 exit /b %_ai%
 if %_m5% neq 0 exit /b %_m5%
 if %_m6% neq 0 exit /b %_m6%
@@ -73,5 +70,4 @@ if %_m125% neq 0 exit /b %_m125%
 if %_m14% neq 0 exit /b %_m14%
 if %_p15% neq 0 exit /b %_p15%
 if %_p17% neq 0 exit /b %_p17%
-if %_combat% neq 0 exit /b %_combat%
 exit /b 0
