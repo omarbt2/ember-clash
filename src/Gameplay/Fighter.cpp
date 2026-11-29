@@ -334,6 +334,8 @@ void Fighter::stun_for(int frames) {
     hooks_.flare_followup_available = false;
     hooks_.flare_followup_window_ticks = 0;
     hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
@@ -485,6 +487,28 @@ void Fighter::update(const PlayerIntent& motion_intent,
     if (surge_frames_ > 0) --surge_frames_;
     tick_fighter_hooks(fighter_id_, hooks_);
     if (ledge_lockout_ticks_ > 0) --ledge_lockout_ticks_;
+
+    if (counter_cooldown_ticks_ > 0) --counter_cooldown_ticks_;
+    if (reflector_cooldown_ticks_ > 0) --reflector_cooldown_ticks_;
+    if (counter_frames_ > 0) --counter_frames_;
+    if (reflector_frames_ > 0) --reflector_frames_;
+
+    // Counter and Reflector chord actions replace Guard and are unavailable
+    // while the fighter is attacking, grabbed, or in hitstun.
+    if ((state_ == State::Idle || state_ == State::Guard)
+        && combat_intent.counter_pressed && counter_cooldown_ticks_ == 0) {
+        state_ = State::Idle;
+        guard_frames_ = 0;
+        counter_frames_ = combat::kCounterActiveTicks;
+        counter_cooldown_ticks_ = combat::kCounterCooldownTicks;
+    } else if ((state_ == State::Idle || state_ == State::Guard)
+               && combat_intent.reflector_pressed
+               && reflector_cooldown_ticks_ == 0) {
+        state_ = State::Idle;
+        guard_frames_ = 0;
+        reflector_frames_ = combat::kReflectorActiveTicks;
+        reflector_cooldown_ticks_ = combat::kReflectorCooldownTicks;
+    }
 
     // A grabbed fighter is held still while the attacker chooses to pummel
     // or throw. The hold timeout provides a deterministic escape if no
@@ -697,6 +721,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
     // --- Try to start a new attack / guard from Idle -----------------------
     if (state_ == State::Idle) {
         if (!try_start_attack(motion_intent, combat_intent)
+            && !combat_intent.counter_pressed && !combat_intent.reflector_pressed
             && combat_intent.shield_held && grounded_ && shield_ > 0) {
             state_ = State::Guard;
             guard_frames_ = 1;
@@ -879,7 +904,9 @@ Fighter::Snapshot Fighter::capture_state() const {
         ledge_invulnerability_used_, tech_buffer_ticks_,
         tech_frames_, ledge_lockout_ticks_, ledge_hang_ticks_,
         ledge_climb_x_, ledge_platform_top_, anim_driver_.capture(), hooks_,
-        grabbed_by_player_, grab_hold_ticks_, grab_pummel_cooldown_ticks_
+        grabbed_by_player_, grab_hold_ticks_, grab_pummel_cooldown_ticks_,
+        counter_frames_, counter_cooldown_ticks_, reflector_frames_,
+        reflector_cooldown_ticks_
     };
 }
 
@@ -915,6 +942,14 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
         || snapshot.grab_hold_ticks > combat::kGrabHoldMaxTicks
         || snapshot.grab_pummel_cooldown_ticks < 0
         || snapshot.grab_pummel_cooldown_ticks > combat::kGrabPummelCooldownTicks
+        || snapshot.counter_frames < 0
+        || snapshot.counter_frames > combat::kCounterActiveTicks
+        || snapshot.counter_cooldown_ticks < 0
+        || snapshot.counter_cooldown_ticks > combat::kCounterCooldownTicks
+        || snapshot.reflector_frames < 0
+        || snapshot.reflector_frames > combat::kReflectorActiveTicks
+        || snapshot.reflector_cooldown_ticks < 0
+        || snapshot.reflector_cooldown_ticks > combat::kReflectorCooldownTicks
         || (snapshot.state == State::Grabbed
             && (snapshot.grabbed_by_player < 0
                 || snapshot.grabbed_by_player == player_index_
@@ -1018,8 +1053,22 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     grabbed_by_player_ = snapshot.grabbed_by_player;
     grab_hold_ticks_ = snapshot.grab_hold_ticks;
     grab_pummel_cooldown_ticks_ = snapshot.grab_pummel_cooldown_ticks;
+    counter_frames_ = snapshot.counter_frames;
+    counter_cooldown_ticks_ = snapshot.counter_cooldown_ticks;
+    reflector_frames_ = snapshot.reflector_frames;
+    reflector_cooldown_ticks_ = snapshot.reflector_cooldown_ticks;
     if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
     return true;
+}
+
+bool Fighter::consume_counter() {
+    if (counter_frames_ <= 0) return false;
+    counter_frames_ = 0;
+    return true;
+}
+
+bool Fighter::consume_reflector() const {
+    return reflector_frames_ > 0;
 }
 
 void Fighter::on_ko() {
@@ -1027,6 +1076,8 @@ void Fighter::on_ko() {
     grabbed_by_player_ = -1;
     grab_hold_ticks_ = 0;
     grab_pummel_cooldown_ticks_ = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
     reset_fighter_hooks(hooks_);
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
