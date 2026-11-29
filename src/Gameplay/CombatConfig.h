@@ -144,6 +144,15 @@ inline constexpr int kGrabPummelCooldownTicks = 12;
 inline constexpr int kGrabThrowDamage = 8;
 inline constexpr int kGrabThrowHitstun = 24;
 
+// P3: defensive windows and projectile simulation.
+inline constexpr int kCounterActiveTicks = 8;
+inline constexpr int kCounterCooldownTicks = 90;
+inline constexpr int kCounterAttackerStunTicks = 18;
+inline constexpr int kCounterSurgeGain = 20;
+inline constexpr int kReflectorActiveTicks = 10;
+inline constexpr int kReflectorCooldownTicks = 90;
+inline constexpr int kProjectileMaxLifetimeTicks = 600;
+
 // P3: direct active-hitbox collisions.
 inline constexpr int kClankPriorityThreshold = 9;
 inline constexpr int kClankRecoveryTicks = 10;

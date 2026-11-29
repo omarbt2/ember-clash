@@ -52,7 +52,7 @@ public:
     // Complete, fixed-layout match state for deterministic rollback/replay.
     // Runtime ownership (textures/controllers) is recreated from these values.
     struct Snapshot {
-        std::uint32_t version{10};
+        std::uint32_t version{11};
         std::uint64_t move_content_hash{0};
         Arena::Id arena_id{Arena::Id::TrainingRing};
         std::array<Fighter::Snapshot, kFighterCount> fighters{};

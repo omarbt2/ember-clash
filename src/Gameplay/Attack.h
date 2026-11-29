@@ -54,6 +54,8 @@ struct CombatIntent {
     bool surge_pressed   = false;  // activate Ember Surge when the meter is full
     bool grab_pressed     = false;  // jab + shield chord; appended to preserve legacy aggregate order
     int cancel_attack_id  = 0;       // Match-derived cancel target; 0 means none
+    bool counter_pressed = false;    // Special + Shield chord
+    bool reflector_pressed = false;  // Forward Tilt + Shield chord
 };
 
 // Pure data describing one attack. All values are starting points per the

@@ -581,6 +581,44 @@ int main() {
     }
 
     {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P1 uses Special+Shield just before P2's Jab connects. The counter
+        // negates the Jab and stuns the attacker without damaging P1.
+        input.set_held_for_test(SDLK_U, true);
+        input.set_held_for_test(SDLK_O, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        assert(match.fighter(0).counter_active());
+        const Match::Snapshot counter_snapshot = match.capture_state();
+        const std::uint64_t counter_hash = match.state_hash();
+        assert(match.restore_state(counter_snapshot));
+        assert(match.state_hash() == counter_hash);
+        assert(match.fighter(0).counter_active());
+        for (int i = 0; i < 4; ++i) tick(match, input);
+        assert(match.fighter(0).damage_percent() == 0);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(!match.fighter(0).counter_active());
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P1 uses ForwardTilt+Shield to activate Reflector. It does not fall
+        // through into a normal Forward Tilt or Guard state.
+        input.set_held_for_test(SDLK_D, true);
+        input.set_held_for_test(SDLK_O, true);
+        tick(match, input);
+        assert(match.fighter(0).reflector_active());
+        assert(match.fighter(0).current_attack_id() == AttackId::None);
+        assert(match.fighter(0).state() == Fighter::State::Idle);
+    }
+
+    {
         Arena arena;
         Fighter fighter(0, arena);
         fighter.set_invuln_frames_for_test(2);

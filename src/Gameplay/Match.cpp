@@ -55,6 +55,14 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         return grab_outcome;
     }
 
+    // Grab bypasses Counter. Other melee attacks are stopped during its
+    // active window, and the attacker receives a bounded punish.
+    if (target.counter_active() && target.consume_counter()) {
+        attacker.stun_for(combat::kCounterAttackerStunTicks);
+        target.add_surge(combat::kCounterSurgeGain);
+        return Fighter::HitOutcome::Countered;
+    }
+
     const double damage_scale = surge_active ? combat::kSurgeDamageMul : 1.0;
     const double knockback_scale = surge_active ? combat::kSurgeKnockbackMul : 1.0;
     const bool is_kaelen_special =
@@ -872,6 +880,12 @@ void Match::update(const InputManager& input) {
                 pending.facing, pending.surge_active, pending.heat_percent,
                 pending.staleness_multiplier,
                 damage_at_tick_start[static_cast<std::size_t>(d)]);
+            if (outcome == Fighter::HitOutcome::Countered
+                || outcome == Fighter::HitOutcome::Parried) {
+                // A successful defensive read interrupts all later hit groups
+                // from this swing.
+                break;
+            }
             if (outcome != Fighter::HitOutcome::Ignored) {
                 const Vec2 center = aabb_center(active.bounds);
                 last_hit_ = HitEvent{static_cast<float>(center.x),
@@ -1051,7 +1065,7 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 10;
+    snapshot.version = 11;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
     snapshot.traps = traps_;
@@ -1082,7 +1096,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 10
+    if (snapshot.version != 11
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -1283,6 +1297,10 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(fighter_state.grabbed_by_player + 1));
         mix32(static_cast<std::uint32_t>(fighter_state.grab_hold_ticks));
         mix32(static_cast<std::uint32_t>(fighter_state.grab_pummel_cooldown_ticks));
+        mix32(static_cast<std::uint32_t>(fighter_state.counter_frames));
+        mix32(static_cast<std::uint32_t>(fighter_state.counter_cooldown_ticks));
+        mix32(static_cast<std::uint32_t>(fighter_state.reflector_frames));
+        mix32(static_cast<std::uint32_t>(fighter_state.reflector_cooldown_ticks));
         mix32(static_cast<std::uint32_t>(fighter_state.stale_history_count));
         for (const AttackId stale_move : fighter_state.stale_move_history)
             mix32(static_cast<std::uint32_t>(stale_move));
@@ -1380,6 +1398,8 @@ std::uint64_t Match::state_hash() const {
         mix_bool(motion.run_held);
         mix_bool(combat.jab_pressed);
         mix_bool(combat.grab_pressed);
+        mix_bool(combat.counter_pressed);
+        mix_bool(combat.reflector_pressed);
         mix_bool(combat.ftilt_pressed);
         mix_bool(combat.nair_pressed);
         mix_bool(combat.special_pressed);

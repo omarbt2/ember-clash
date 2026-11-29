@@ -405,6 +405,8 @@ Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
     hooks_.flare_followup_available = false;
     hooks_.flare_followup_window_ticks = 0;
     hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
     grabbed_by_player_ = attacker_player;
     grab_hold_ticks_ = std::clamp(hold_ticks, 1, combat::kGrabHoldMaxTicks);
     grab_pummel_cooldown_ticks_ = 0;
@@ -1160,6 +1162,8 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     hooks_.flare_followup_available = false;
     hooks_.flare_followup_window_ticks = 0;
     hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }

@@ -41,7 +41,7 @@ public:
     };
 
     // Result of an incoming attack, reported to Match.
-    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored, Grabbed };
+    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored, Grabbed, Countered };
 
     // Complete value-only fighter simulation snapshot. Sprite ownership is
     // presentation-only; its animation driver state is included so a restore
@@ -93,6 +93,10 @@ public:
         int grabbed_by_player{-1};
         int grab_hold_ticks{0};
         int grab_pummel_cooldown_ticks{0};
+        int counter_frames{0};
+        int counter_cooldown_ticks{0};
+        int reflector_frames{0};
+        int reflector_cooldown_ticks{0};
     };
     static_assert(std::is_trivially_copyable_v<Snapshot>);
 
@@ -161,6 +165,10 @@ public:
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
     bool is_grabbed() const { return state_ == State::Grabbed; }
+    bool counter_active() const { return counter_frames_ > 0; }
+    bool reflector_active() const { return reflector_frames_ > 0; }
+    bool consume_counter();
+    bool consume_reflector() const;
     bool cancel_attack_into(AttackId requested);
     int grabbed_by_player() const { return grabbed_by_player_; }
     int grab_hold_ticks() const { return grab_hold_ticks_; }
@@ -334,6 +342,10 @@ private:
     int       grabbed_by_player_{-1};
     int       grab_hold_ticks_{0};
     int       grab_pummel_cooldown_ticks_{0};
+    int       counter_frames_{0};
+    int       counter_cooldown_ticks_{0};
+    int       reflector_frames_{0};
+    int       reflector_cooldown_ticks_{0};
     int       hitstun_frames_  {0};
 
     // M5 match-flow state
