@@ -79,9 +79,9 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
-        // Keep the two jab hitboxes just apart: both can hit the opposing
-        // hurtbox, but the active hitboxes do not collide with one another.
-        match.fighter(1).body().x = 252.0f;
+        // Place P2 so both jab hitboxes reach the opposing hurtbox while
+        // their own active boxes stop two pixels apart (no clank).
+        match.fighter(1).body().x = 230.0f;
 
         // Both jabs are active on the same simulation tick and overlap.
         // Resolving one fighter first must not erase the opponent's already
@@ -362,6 +362,10 @@ int main() {
         assert(kaelen.flare_followup_active_ticks() == 3);
 
         const Match::Snapshot followup_snapshot = match.capture_state();
+        assert(followup_snapshot.traps[0].active);
+        assert(followup_snapshot.traps[0].owner_index == 0);
+        assert(followup_snapshot.traps[0].damage == 2);
+        assert(followup_snapshot.traps[0].ticks_remaining == 18);
         const std::uint64_t followup_hash = match.state_hash();
         assert(followup_snapshot.version == 10);
         tick(match, input);
