@@ -63,6 +63,239 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+        // Keep the two jab hitboxes just apart: both can hit the opposing
+        // hurtbox, but the active hitboxes do not collide with one another.
+        match.fighter(1).body().x = 252.0f;
+
+        // Both jabs are active on the same simulation tick and overlap.
+        // Resolving one fighter first must not erase the opponent's already
+        // active swing: this is a simultaneous trade, not a player-0 win.
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 4);
+        assert(match.fighter(1).damage_percent() == 4);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // The jab hitboxes overlap directly. Equal-priority attacks clank:
+        // neither deals damage and both fighters enter the 10-tick recovery.
+        input.set_held_for_test(SDLK_J, true);
+        input.set_held_for_test(SDLK_KP_1, true);
+        tick(match, input);
+        for (int i = 0; i < 3; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 0);
+        assert(match.fighter(1).damage_percent() == 0);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(match.fighter(0).hitstun_frames() == combat::kClankRecoveryTicks);
+        assert(match.fighter(1).hitstun_frames() == combat::kClankRecoveryTicks);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P2 starts a 16-damage Forward Smash first. P1 times a 4-damage
+        // Jab into its active window. The 12-point priority gap cancels the
+        // weaker swing while the stronger attack still connects.
+        input.set_held_for_test(SDLK_KP_2, true);
+        input.set_held_for_test(SDLK_KP_0, true);
+        tick(match, input);
+        for (int i = 0; i < 13; ++i) tick(match, input);
+
+        input.set_held_for_test(SDLK_J, true);
+        tick(match, input);
+        for (int i = 0; i < 3; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+        assert(match.fighter(0).state() == Fighter::State::Hitstun);
+        assert(match.fighter(1).state() == Fighter::State::Attacking);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P2 is Torga. Holding Neutral Special charges Stone Guard, keeps
+        // armor active, and freezes the move clock. Releasing the key emits
+        // one forward shove whose damage scales with charge duration.
+        input.set_held_for_test(SDLK_KP_4, true);
+        tick(match, input);
+        assert(match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
+        assert(match.fighter(1).stone_guard_charging());
+        for (int i = 0; i < 20; ++i) tick(match, input);
+
+        assert(match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_charge_ticks() == 20);
+        assert(match.fighter(1).armor_active());
+        assert(match.fighter(0).damage_percent() == 0);
+
+        const Match::Snapshot charging_snapshot = match.capture_state();
+        input.poll_key_for_test(SDLK_KP_4, false);
+        tick(match, input);
+        assert(!match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_released());
+        assert(match.fighter(0).damage_percent() == 8); // 6 + 20/10
+        assert(!match.fighter(1).armor_active());
+
+        // Restoring a mid-charge checkpoint restores charge time and hold
+        // state, rather than accidentally resuming as a released shove.
+        assert(match.restore_state(charging_snapshot));
+        assert(match.fighter(1).stone_guard_charging());
+        assert(match.fighter(1).stone_guard_charge_ticks() == 20);
+        assert(match.fighter(1).armor_active());
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        match.fighter(0).set_forge_heat_for_test(3);
+
+        // Kaelen consumes three Forge Heat stacks when Ember Burst starts.
+        // The held special pauses its attack clock; release creates a charged
+        // radial hitbox and applies the 30% Heat damage multiplier.
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        assert(match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).forge_heat() == 0);
+        assert(match.fighter(0).special_heat_snapshot() == 3);
+        for (int i = 0; i < 16; ++i) tick(match, input);
+
+        assert(match.fighter(0).ember_burst_charge_ticks() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+        const Match::Snapshot charge_checkpoint = match.capture_state();
+
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        assert(!match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).ember_burst_released());
+        assert(match.fighter(1).damage_percent() == 13); // (8 + 16/8) * 1.3
+        assert(match.fighter(0).special_heat_snapshot() == 3);
+        assert(match.fighter(0).ember_ring_spawned());
+
+        // Maximum Heat leaves a persistent 60-tick trap. The trap is an
+        // authoritative Match entity, survives snapshots, and applies its
+        // own damage on the next live tick after the burst hit-stop.
+        const Match::Snapshot ring_checkpoint = match.capture_state();
+        assert(ring_checkpoint.traps[0].active);
+        assert(ring_checkpoint.traps[0].owner_index == 0);
+        assert(ring_checkpoint.traps[0].damage == 3);
+        assert(ring_checkpoint.traps[0].ticks_remaining == 60);
+        const std::uint64_t ring_hash = match.state_hash();
+
+        // Put the defender back inside the ring's floor AABB so the hazard
+        // lifetime/rehit test is independent of the burst's launch trajectory.
+        match.fighter(1).body().x = ring_checkpoint.traps[0].bounds.x + 20.0f;
+        match.fighter(1).body().y = ring_checkpoint.traps[0].bounds.y - 52.0f;
+        match.fighter(1).velocity() = Vec2{0.0, 0.0};
+        match.fighter(1).set_grounded_for_test(true);
+        for (int i = 0; i < combat::kHitStopFrames + 1; ++i) tick(match, input);
+        const Match::Snapshot aged_ring = match.capture_state();
+        assert(aged_ring.traps[0].active);
+        assert(aged_ring.traps[0].ticks_remaining == 59);
+        assert(match.fighter(1).damage_percent() == 16);
+
+        assert(match.restore_state(ring_checkpoint));
+        assert(match.state_hash() == ring_hash);
+        assert(match.capture_state().traps[0].ticks_remaining == 60);
+
+        assert(match.restore_state(charge_checkpoint));
+        assert(match.fighter(0).ember_burst_charging());
+        assert(match.fighter(0).ember_burst_charge_ticks() == 16);
+        assert(match.fighter(1).damage_percent() == 0);
+        assert(!match.capture_state().traps[0].active);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P2 Torga uses Down + Special for Quake Stomp. Put P1 under the
+        // ground wave and verify the grounded, full-strength shockwave.
+        const float torga_x = match.fighter(1).body().x;
+        match.fighter(0).body().x = torga_x + 8.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_DOWN, true);
+        tick(match, input);
+        for (int i = 0; i < 19; ++i) tick(match, input);
+
+        assert(match.fighter(1).current_attack_id() == AttackId::DownSpecial
+               || match.fighter(1).state() == Fighter::State::Idle
+               || match.fighter(1).state() == Fighter::State::Hitstun);
+        assert(match.fighter(0).damage_percent() == 11);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // P2 faces left. Boulder Charge should close the gap and connect
+        // with its custom heavy shoulder hitbox rather than generic Flare Dash.
+        match.fighter(0).body().x = 186.0f;
+        match.fighter(1).body().x = 250.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_LEFT, true);
+        tick(match, input);
+        for (int i = 0; i < 12; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 12);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
+        // Torga's Rockfall Leap is intentionally shorter than Kaelen's
+        // Phoenix recovery, then produces a downward impact on descent.
+        match.fighter(0).body().x = match.fighter(1).body().x + 4.0f;
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_KP_8, true);
+        tick(match, input);
+        for (int i = 0; i < 28; ++i) tick(match, input);
+
+        assert(match.fighter(0).damage_percent() == 5
+               || match.fighter(0).damage_percent() == 10);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        match.fighter(0).set_grounded_for_test(false);
+
+        // Neutral Air has two authored hit groups. Group 0 lands first;
+        // after hit-stop, group 1 remains eligible and lands once as the
+        // follow-through instead of being suppressed by a move-wide hit flag.
+        input.set_held_for_test(SDLK_L, true);
+        tick(match, input);
+        for (int i = 0; i < 18; ++i) tick(match, input);
+
+        assert(match.fighter(1).damage_percent() == 10);
+        assert(match.fighter(0).has_hit_group(0));
+        assert(match.fighter(0).has_hit_group(1));
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(0).set_surge_meter_for_test(combat::kSurgeMeterMax);
         input.set_held_for_test(SDLK_Y, true); // activate P1 Surge
         input.set_held_for_test(SDLK_J, true); // and start Jab in the same tick
@@ -70,6 +303,24 @@ int main() {
         assert(match.fighter(0).surge_active());
         for (int i = 0; i < 18; ++i) tick(match, input);
         assert(match.fighter(1).damage_percent() == 5); // round(4 * 1.25)
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+        match.fighter(0).set_forge_heat_for_test(2);
+
+        // Charged Ember Burst without three Forge Heat stacks must not
+        // create the persistent Flame Ring trap.
+        input.set_held_for_test(SDLK_U, true);
+        tick(match, input);
+        for (int i = 0; i < 8; ++i) tick(match, input);
+        input.poll_key_for_test(SDLK_U, false);
+        tick(match, input);
+        const Match::Snapshot snapshot = match.capture_state();
+        for (const Match::TrapState& trap : snapshot.traps)
+            assert(!trap.active);
     }
 
     {
