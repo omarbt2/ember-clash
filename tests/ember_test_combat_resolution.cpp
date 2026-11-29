@@ -465,7 +465,7 @@ int main() {
         assert(followup_snapshot.traps[0].damage == 2);
         assert(followup_snapshot.traps[0].ticks_remaining == 18);
         const std::uint64_t followup_hash = match.state_hash();
-        assert(followup_snapshot.version == 10);
+        assert(followup_snapshot.version == 12);
         tick(match, input);
         assert(match.fighter(0).flare_followup_active_ticks() == 2);
         assert(match.restore_state(followup_snapshot));
