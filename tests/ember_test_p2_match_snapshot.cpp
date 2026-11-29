@@ -11,6 +11,8 @@ static_assert(std::is_trivially_copyable_v<Match::Snapshot>);
 int main() {
     Match match;
     InputManager input;
+    assert(match.fighter(0).fighter_id() == FighterId::KaelenAshforge);
+    assert(match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
     match.force_live_state_for_test();
     match.start_training_recording();
     match.update(input);

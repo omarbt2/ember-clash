@@ -247,7 +247,7 @@ private:
     Arena::Id arena_id_{Arena::Id::TrainingRing};
     std::array<std::unique_ptr<Fighter>, kFighterCount> fighters_;
     std::array<FighterId, kFighterCount> fighter_ids_{
-        FighterId::KaelenAshforge, FighterId::KaelenAshforge
+        FighterId::KaelenAshforge, FighterId::TorgaStonehide
     };
     std::array<std::unique_ptr<AiController>, kFighterCount> ai_;
     std::array<TrapState, kMaxTraps> traps_{};

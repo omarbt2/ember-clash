@@ -160,14 +160,22 @@ int main() {
         // cancels the charge and hands control to normal ledge recovery.
         const auto& platform = match.arena().platforms().front().aabb;
         Fighter& torga = match.fighter(1);
-        torga.body().x = platform.x - torga.body().w + 4.0f;
-        torga.body().y = platform.y - torga.body().h;
+        // Start on safe ground first. Starting at the lip would let the
+        // first dash integration tick leave support before we can inspect
+        // the newly-started attack state.
         torga.set_grounded_for_test(true);
         torga.velocity() = Vec2{0.0, 0.0};
         input.set_held_for_test(SDLK_KP_4, true);
         input.set_held_for_test(SDLK_LEFT, true);
         tick(match, input);
         assert(torga.current_attack_id() == AttackId::SideSpecial);
+
+        // Move the already-started dash to four pixels of remaining support.
+        // The next 6px motion step crosses the lip and must cancel the move.
+        torga.body().x = platform.x - torga.body().w + 4.0f;
+        torga.body().y = platform.y - torga.body().h;
+        torga.set_grounded_for_test(true);
+        torga.velocity() = Vec2{-6.0, 0.0};
         tick(match, input);
         assert(torga.current_attack_id() != AttackId::SideSpecial);
     }
