@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | DRAFT - pending owner review |
+| Status | NOT IMPLEMENTED / BLOCKED ON P3 G3 EXIT GATE |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -27,11 +27,13 @@ All moves from fighters/*.md for two fighters, hooks forge_heat and armor_frames
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
 
 ## Ordered task breakdown
-1. Author move data
-2. Implement hooks
-3. Matchup sim tool
-4. Balance iterations
-5. Playtests
+1. Establish immutable fighter identity in Fighter and Match snapshots — MISSING
+2. Author complete Kaelen/Torga move content — MISSING
+3. Implement Forge Heat/charge/cancel/ring and armor/stamina/guard/charge lifecycle — MISSING
+4. Integrate all four unique specials per fighter with the move runtime — MISSING
+5. Add deterministic per-move and hook snapshot/restore tests — MISSING
+6. Add matchup simulation, seeded repeatable runs, and win-rate report — MISSING
+7. Run balance iterations and capture the required two-player playtest evidence — MISSING
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
@@ -47,7 +49,9 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 Automated: move tests, hook tests, matchup sim. Manual: 2 playtesters, 3 sessions. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
 
 ## Acceptance checklist
-- [ ] all moves reachable; 40-60% win rate band
+- [ ] all moves reachable; 40-60% win rate band — NOT VERIFIED
+- [ ] All hook timers/resources/charge state are included in value-only snapshots
+- [ ] Matchup simulation is deterministic and produces a saved report
 - [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
 - [ ] Docs updated if decisions changed
 
