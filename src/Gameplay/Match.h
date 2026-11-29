@@ -97,6 +97,11 @@ public:
     void set_arena(Arena::Id id) { arena_id_ = id; reset(); }
     Arena::Id arena_id() const { return arena_id_; }
 
+    // Fighter identity selection is a setup operation; changing a slot
+    // reconstructs that fighter at its arena spawn and persists through reset.
+    bool set_fighter_id(int fighter_index, FighterId fighter_id);
+    FighterId fighter_id(int fighter_index) const;
+
     // Per-fighter AI control. Setting a controller for an index makes that
     // fighter AI-driven; the default (no controller) means human-controlled.
     void set_ai(int fighter_index, std::unique_ptr<AiController> controller);
@@ -241,6 +246,9 @@ private:
     Arena arena_;
     Arena::Id arena_id_{Arena::Id::TrainingRing};
     std::array<std::unique_ptr<Fighter>, kFighterCount> fighters_;
+    std::array<FighterId, kFighterCount> fighter_ids_{
+        FighterId::KaelenAshforge, FighterId::KaelenAshforge
+    };
     std::array<std::unique_ptr<AiController>, kFighterCount> ai_;
     std::array<TrapState, kMaxTraps> traps_{};
     training::Recorder training_recorder_{};

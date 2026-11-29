@@ -215,7 +215,7 @@ void Match::reset() {
     arena_.reset(arena_id_);
     traps_.fill(TrapState{});
     for (int i = 0; i < kFighterCount; ++i) {
-        fighters_[i] = std::make_unique<Fighter>(i, arena_);
+        fighters_[i] = std::make_unique<Fighter>(i, arena_, fighter_ids_[static_cast<std::size_t>(i)]);
         respawn_timer_[i] = -1;
     }
     // AI controllers are not owned by the fighters; reset their internal
@@ -240,6 +240,26 @@ void Match::reset() {
     match_startup_ticks_ = 0;
     intro_banner_state_  = 0;
     live_ticks_          = 0;
+}
+
+bool Match::set_fighter_id(int fighter_index, FighterId fighter_id_value) {
+    if (fighter_index < 0 || fighter_index >= kFighterCount
+        || static_cast<int>(fighter_id_value) < static_cast<int>(FighterId::KaelenAshforge)
+        || static_cast<int>(fighter_id_value) > static_cast<int>(FighterId::TorgaStonehide)) {
+        return false;
+    }
+
+    const std::size_t slot = static_cast<std::size_t>(fighter_index);
+    fighter_ids_[slot] = fighter_id_value;
+    fighters_[slot] = std::make_unique<Fighter>(fighter_index, arena_, fighter_id_value);
+    respawn_timer_[slot] = -1;
+    return true;
+}
+
+FighterId Match::fighter_id(int fighter_index) const {
+    if (fighter_index < 0 || fighter_index >= kFighterCount)
+        return FighterId::KaelenAshforge;
+    return fighter_ids_[static_cast<std::size_t>(fighter_index)];
 }
 
 void Match::set_ai(int fighter_index, std::unique_ptr<AiController> controller) {
@@ -1108,8 +1128,16 @@ bool Match::restore_state(const Snapshot& snapshot) {
     std::array<std::unique_ptr<Fighter>, kFighterCount> candidate_fighters{};
     std::array<std::unique_ptr<AiController>, kFighterCount> candidate_ai{};
     for (int i = 0; i < kFighterCount; ++i) {
+        const Fighter::Snapshot& fighter_snapshot =
+            snapshot.fighters[static_cast<std::size_t>(i)];
+        if (static_cast<int>(fighter_snapshot.fighter_id)
+                < static_cast<int>(FighterId::KaelenAshforge)
+            || static_cast<int>(fighter_snapshot.fighter_id)
+                > static_cast<int>(FighterId::TorgaStonehide)) {
+            return false;
+        }
         candidate_fighters[static_cast<std::size_t>(i)] =
-            std::make_unique<Fighter>(i, candidate_arena);
+            std::make_unique<Fighter>(i, candidate_arena, fighter_snapshot.fighter_id);
         if (!candidate_fighters[static_cast<std::size_t>(i)]->restore_state(
                 snapshot.fighters[static_cast<std::size_t>(i)])) {
             return false;
@@ -1127,6 +1155,9 @@ bool Match::restore_state(const Snapshot& snapshot) {
     arena_ = candidate_arena;
     arena_id_ = snapshot.arena_id;
     fighters_ = std::move(candidate_fighters);
+    for (int i = 0; i < kFighterCount; ++i)
+        fighter_ids_[static_cast<std::size_t>(i)] =
+            snapshot.fighters[static_cast<std::size_t>(i)].fighter_id;
     ai_ = std::move(candidate_ai);
     traps_ = snapshot.traps;
     training_recorder_ = candidate_training;

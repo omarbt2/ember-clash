@@ -323,6 +323,18 @@ set_target_properties(${test_name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_B
             set_tests_properties(${test_name} PROPERTIES
                 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
         endforeach()
+
+        # Deterministic AI-vs-AI matchup harness for P4 balance iterations.
+        add_executable(ember_matchup_sim tools/matchup_sim/main.cpp)
+        target_link_libraries(ember_matchup_sim PRIVATE ember_lib)
+        target_include_directories(ember_matchup_sim PRIVATE ${CMAKE_SOURCE_DIR}/src)
+        set_target_properties(ember_matchup_sim PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME ember_matchup_smoke
+            COMMAND ember_matchup_sim --matches 2 --max-ticks 1200)
+        set_tests_properties(ember_matchup_smoke PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     endif()
 endif()
 

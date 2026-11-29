@@ -77,6 +77,22 @@ int main() {
     assert(!match.restore_state(invalid));
     assert(match.state_hash() == before_rejection);
 
+    // Fighter identity is a first-class Match setup choice and must
+    // survive both snapshots and ordinary rematches.
+    Match roster_match;
+    assert(roster_match.set_fighter_id(0, FighterId::KaelenAshforge));
+    assert(roster_match.set_fighter_id(1, FighterId::TorgaStonehide));
+    roster_match.force_live_state_for_test();
+    assert(roster_match.fighter(0).fighter_id() == FighterId::KaelenAshforge);
+    assert(roster_match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
+    const Match::Snapshot roster_snapshot = roster_match.capture_state();
+    const std::uint64_t roster_hash = roster_match.state_hash();
+    assert(roster_match.restore_state(roster_snapshot));
+    assert(roster_match.state_hash() == roster_hash);
+    assert(roster_match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
+    roster_match.reset();
+    assert(roster_match.fighter(1).fighter_id() == FighterId::TorgaStonehide);
+
     // Reject invalid animation cursors atomically as well.
     invalid = snapshot;
     invalid.fighters[0].animation.ticks_until_next = 10000;
