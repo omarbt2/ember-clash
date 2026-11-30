@@ -99,9 +99,33 @@ class ArtV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "missing required clips"):
             validate_manifest(self.manifest)
 
-    def test_release_rejects_unapproved_license_and_missing_47(self) -> None:
+    def test_release_requires_all_47_clips(self) -> None:
         self._write()
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        manifest["atlases"][0]["license"]["approved"] = True
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "missing required clips"):
+            validate_manifest(self.manifest, release=True)
+
+    def test_release_rejects_unapproved_license_even_with_all_clips(self) -> None:
+        self._write()
+        names = [
+            "idle", "walk", "run", "turn", "jump", "double_jump", "fall",
+            "fast_fall", "land", "ledge_hang", "ledge_getup", "jab", "ftilt",
+            "utilt", "dtilt", "fsmash_charge", "fsmash", "usmash_charge",
+            "usmash", "dsmash", "nair", "fair", "bair", "uair", "dair",
+            "special_n", "special_s", "special_u", "special_d", "shield",
+            "parry", "dodge", "grab", "pummel", "throw_f", "throw_b",
+            "throw_u", "throw_d", "hit_light", "hit_heavy", "knockback",
+            "ko", "respawn", "victory", "defeat", "surge_activate",
+        ]
+        frame = {"x": 0, "y": 0, "w": 2, "h": 2, "duration_ticks": 1,
+                 "anchor": {"x": 1, "y": 2}, "events": []}
+        animation = {"version": 1, "atlas_id": "kaelen", "texture_size": [2, 2],
+                     "clips": {name: {"fps": 60, "loop": False, "frames": [frame]}
+                               for name in names}}
+        self.anim.write_text(json.dumps(animation), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "license.approved"):
             validate_manifest(self.manifest, release=True)
 
     def test_rejects_png_crc_corruption(self) -> None:
