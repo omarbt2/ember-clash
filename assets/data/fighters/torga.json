@@ -139,8 +139,8 @@
       "recovery": 18,
       "hitboxes": [
         {
-          "t0": 8,
-          "t1": 10,
+          "t0": 10,
+          "t1": 12,
           "shape": "aabb",
           "off": [
             22,
@@ -270,7 +270,7 @@
     {
       "id": "fsmash",
       "category": "ground",
-      "startup": 18,
+      "startup": 16,
       "active": 4,
       "recovery": 38,
       "hitboxes": [
