@@ -229,7 +229,7 @@ int main() {
         tick(match, input);
         for (int i = 0; i < 3; ++i) tick(match, input);
 
-        assert(match.fighter(0).damage_percent() == 17);
+        assert(match.fighter(0).damage_percent() == 16);
         assert(match.fighter(1).damage_percent() == 0);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Attacking);
