@@ -333,10 +333,12 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     return true;
 }
 
-std::string resolve_move_catalog_path(std::string_view working_directory,
-                                      std::string_view executable_directory,
-                                      std::string_view source_directory) {
+std::string resolve_content_asset_path(std::string_view relative_asset_path,
+                                        std::string_view working_directory,
+                                        std::string_view executable_directory,
+                                        std::string_view source_directory) {
     namespace fs = std::filesystem;
+    const fs::path relative_asset(relative_asset_path);
     fs::path working_root;
     if (working_directory.empty()) {
         std::error_code current_path_error;
@@ -346,10 +348,9 @@ std::string resolve_move_catalog_path(std::string_view working_directory,
         working_root = fs::path(working_directory);
     }
 
-    const fs::path relative_catalog = fs::path("assets") / "data" / "moves.json";
-    const fs::path working_candidate = working_root / relative_catalog;
-    const fs::path executable_candidate = fs::path(executable_directory) / relative_catalog;
-    const fs::path source_candidate = fs::path(source_directory) / relative_catalog;
+    const fs::path working_candidate = working_root / relative_asset;
+    const fs::path executable_candidate = fs::path(executable_directory) / relative_asset;
+    const fs::path source_candidate = fs::path(source_directory) / relative_asset;
     const auto is_file = [](const fs::path& path) {
         std::error_code error;
         return fs::is_regular_file(path, error) && !error;
@@ -361,6 +362,15 @@ std::string resolve_move_catalog_path(std::string_view working_directory,
     if (!source_directory.empty() && is_file(source_candidate))
         return source_candidate.string();
     return working_candidate.string();
+}
+
+std::string resolve_move_catalog_path(std::string_view working_directory,
+                                      std::string_view executable_directory,
+                                      std::string_view source_directory) {
+    return resolve_content_asset_path("assets/data/moves.json",
+                                      working_directory,
+                                      executable_directory,
+                                      source_directory);
 }
 
 bool load_move_catalog(const std::string& path, MoveCatalog& output,
