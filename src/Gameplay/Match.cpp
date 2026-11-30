@@ -793,6 +793,35 @@ void Match::update(const InputManager& input) {
                 || pending.move == AttackId::UpSpecial
                 || pending.move == AttackId::DownSpecial)
             ? attacker.special_heat_snapshot() : attacker.forge_heat();
+
+        // Any move may author one persistent trap recipe. This runs outside
+        // fighter-specific hitbox hooks so content-authored traps work for
+        // future fighters and moves without another Match special-case.
+        if (move_catalog_loaded_) {
+            const data::MoveDefinition* authored =
+                find_move(move_catalog_, pending.move);
+            if (authored != nullptr && authored->has_trap
+                && attacker.attack_frame() == authored->trap.spawn_tick
+                && pending.heat_stacks >= authored->trap.min_heat) {
+                const data::TrapDefinition& recipe = authored->trap;
+                const Aabb& body = attacker.body();
+                const Aabb bounds{
+                    body.x + (pending.facing > 0 ? recipe.offset_x
+                        : body.w - recipe.offset_x - recipe.size_x),
+                    body.y + recipe.offset_y, recipe.size_x, recipe.size_y
+                };
+                if (spawn_trap(a, bounds, recipe.damage, recipe.angle,
+                               recipe.base_knockback, recipe.knockback_scale,
+                               recipe.hitstun, recipe.lifetime_ticks,
+                               recipe.arm_delay_ticks, recipe.rehit_ticks,
+                               recipe.max_per_owner, recipe.target_mask,
+                               recipe.die_with_owner) >= 0
+                    && attacker.fighter_id() == FighterId::KaelenAshforge
+                    && pending.move == AttackId::NeutralSpecial) {
+                    attacker.mark_ember_ring_spawned();
+                }
+            }
+        }
         if (attacker.fighter_id() == FighterId::TorgaStonehide
             && pending.move == AttackId::SideSpecial) {
             // Boulder Charge is a heavy armored shoulder rush. Its own
@@ -950,28 +979,6 @@ void Match::update(const InputManager& input) {
                 burst.group = 0;
                 pending.hitboxes.push_back(burst);
 
-                // Trap geometry and tuning are authored in the move catalog.
-                const data::MoveDefinition* authored =
-                    move_catalog_loaded_ ? find_move(move_catalog_, pending.move) : nullptr;
-                if (authored != nullptr && authored->has_trap
-                    && attacker.attack_frame() == authored->trap.spawn_tick
-                    && attacker.special_heat_snapshot() >= authored->trap.min_heat
-                    && !attacker.ember_ring_spawned()) {
-                    const data::TrapDefinition& recipe = authored->trap;
-                    const Aabb bounds{
-                        body.x + (pending.facing > 0 ? recipe.offset_x
-                            : body.w - recipe.offset_x - recipe.size_x),
-                        body.y + recipe.offset_y, recipe.size_x, recipe.size_y
-                    };
-                    if (spawn_trap(a, bounds, recipe.damage, recipe.angle,
-                                   recipe.base_knockback, recipe.knockback_scale,
-                                   recipe.hitstun, recipe.lifetime_ticks,
-                                   recipe.arm_delay_ticks, recipe.rehit_ticks,
-                                   recipe.max_per_owner, recipe.target_mask,
-                                   recipe.die_with_owner) >= 0) {
-                        attacker.mark_ember_ring_spawned();
-                    }
-                }
             }
         } else {
             const data::MoveDefinition* move = move_catalog_loaded_
