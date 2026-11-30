@@ -17,7 +17,7 @@ constexpr const char* kValid = R"json({
   "moves": [
     {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
      "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[30,24],"size":[34,16],
-       "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"fx":"spark"}],
+       "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"rehit_ticks":3,"fx":"spark"}],
      "cancel":{"from":7,"to_tick":8,"to":["jab2"]},"future_field":{"ignored":true}},
     {"id":"jab2","category":"ground","startup":2,"active":1,"recovery":5,
      "hitboxes":[{"t0":2,"t1":2,"shape":"circle","off":[0,0],"size":[20,20],
@@ -45,6 +45,7 @@ int main() {
     assert(!catalog.warnings.empty());
     assert(catalog.warnings[0].find("future_field") != std::string::npos);
     assert(catalog.moves[0].hitboxes[0].t0 == 3);
+    assert(catalog.moves[0].hitboxes[0].rehit_ticks == 3);
     assert(catalog.moves[1].hitboxes[0].shape == data::HitboxShape::Circle);
     assert(catalog.moves[1].hitboxes[0].angle == 361);
 
@@ -53,6 +54,7 @@ int main() {
     const auto jab_right = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 1);
     const auto jab_left = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, -1);
     assert(jab_right.size() == 1U && jab_left.size() == 1U);
+    assert(jab_right[0].rehit_ticks == 3 && jab_left[0].rehit_ticks == 3);
     assert(jab_right[0].bounds.x == 130.0f);
     assert(jab_left[0].bounds.x == 84.0f);
     assert(data::hitboxes_at_tick(catalog.moves[0], 4, fighter_body, 1).size() == 1U);
@@ -176,6 +178,10 @@ int main() {
       {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
        "hitboxes":[{"t0":3,"t1":3,"shape":"circle","off":[0,0],"size":[8,10],"damage":4,"angle":0,"base_kb":1,"kb_scale":0,"hitstun":4,"group":0}]}
     ]})"));                                                                   // circles must be circular
+    assert(parse_fails(R"({"schema":1,"moves":[
+      {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
+       "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[0,0],"size":[8,8],"damage":4,"angle":0,"base_kb":1,"kb_scale":0,"hitstun":4,"group":0,"rehit_ticks":301}]}
+    ]})"));                                                                   // re-hit cooldown is bounded
 
     // Strict JSON grammar: duplicate keys, trailing comma, and incomplete exponent fail.
     data::json::Value ignored;

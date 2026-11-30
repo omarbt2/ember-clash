@@ -32,6 +32,36 @@ int main() {
         Match match;
         InputManager input;
         prepare_two_humans(match, input);
+
+        match.fighter(0).mark_hit_group(17, 3);
+        assert(match.fighter(0).has_hit_group(17));
+        const Match::Snapshot checkpoint = match.capture_state();
+        const std::uint64_t checkpoint_hash = match.state_hash();
+        assert(checkpoint.version == 13);
+        assert(checkpoint.fighters[0].hit_group_rehit_ticks[17] == 3);
+        assert(match.restore_state(checkpoint));
+        assert(match.state_hash() == checkpoint_hash);
+        assert(match.fighter(0).has_hit_group(17));
+
+        tick(match, input);
+        assert(match.fighter(0).has_hit_group(17));
+        tick(match, input);
+        assert(match.fighter(0).has_hit_group(17));
+        tick(match, input);
+        assert(!match.fighter(0).has_hit_group(17));
+
+        match.fighter(0).mark_hit_group(17, 2);
+        assert(match.fighter(0).has_hit_group(17));
+        tick(match, input);
+        assert(match.fighter(0).has_hit_group(17));
+        tick(match, input);
+        assert(!match.fighter(0).has_hit_group(17));
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
         match.fighter(1).body().x = 600.0f;
 
         // Jab 1 -> Jab 2 -> Jab 3 is driven by JSON cancel windows. A
@@ -495,7 +525,7 @@ int main() {
         assert(followup_snapshot.traps[0].damage == 2);
         assert(followup_snapshot.traps[0].ticks_remaining == 18);
         const std::uint64_t followup_hash = match.state_hash();
-        assert(followup_snapshot.version == 12);
+        assert(followup_snapshot.version == 13);
         tick(match, input);
         assert(match.fighter(0).flare_followup_active_ticks() == 2);
         assert(match.restore_state(followup_snapshot));
@@ -562,7 +592,7 @@ int main() {
         // Snapshot restore, including the paused Grab attack on the attacker.
         const Match::Snapshot grabbed_snapshot = match.capture_state();
         const std::uint64_t grabbed_hash = match.state_hash();
-        assert(grabbed_snapshot.version == 12);
+        assert(grabbed_snapshot.version == 13);
         assert(match.restore_state(grabbed_snapshot));
         assert(match.state_hash() == grabbed_hash);
         assert(match.fighter(1).is_grabbed());
@@ -708,7 +738,7 @@ int main() {
         tick(match, input);
 
         const Match::Snapshot reflected = match.capture_state();
-        assert(reflected.version == 12);
+        assert(reflected.version == 13);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].active);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].owner_index == 0);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].reflect_count == 1);
