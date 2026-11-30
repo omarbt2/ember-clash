@@ -44,14 +44,30 @@ VISUAL_STYLE = {
 }
 
 
+EXPECTED_MOVE_IDS = frozenset({
+    "jab", "ftilt", "nair", "utilt", "dtilt", "fsmash", "usmash", "dsmash",
+    "fair", "bair", "uair", "dair", "special_n", "special_s", "special_u",
+    "special_d",
+})
+
+
 def build_clip_specs(root: Path):
     catalog_path = root / "assets" / "data" / "moves.json"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     if not isinstance(catalog.get("moves"), list):
         raise ValueError(f"Invalid move catalog: {catalog_path}")
+    move_entries = catalog["moves"]
+    move_ids = [move.get("id") for move in move_entries if isinstance(move, dict)]
+    if len(move_ids) != 16 or set(move_ids) != EXPECTED_MOVE_IDS:
+        actual = set(move_ids)
+        missing = sorted(EXPECTED_MOVE_IDS - actual)
+        unexpected = sorted(actual - EXPECTED_MOVE_IDS)
+        raise ValueError(
+            f"Move catalog IDs do not match the fighter animation contract; "
+            f"missing={missing}, unexpected={unexpected}, entries={len(move_entries)}")
     specs = list(BASE_CLIPS)
     seen = {item[0] for item in specs}
-    for move in catalog["moves"]:
+    for move in move_entries:
         move_id = move["id"]
         if move_id in seen:
             raise ValueError(f"Duplicate animation clip id: {move_id}")
