@@ -3,6 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Record the latest P3 regression integration and verification limits |
+| Revision date | 2026-11-30 |
 | Branch | `work/p3-windows-validation-2026-11-27` |
 | Baseline checkpoint | `c7886287c4541ca941a8ed9f5fa23f9ba1c77a78` |
 | Changes | `d1cb7b3`, `e691a65` |
