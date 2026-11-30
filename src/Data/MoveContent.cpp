@@ -222,8 +222,9 @@ bool parse_move(const Value& value, MoveDefinition& out,
              "target_mask", "die_with_owner"},
             trap_path, warnings);
         TrapDefinition& trap = out.trap;
-        if (!read_integer(*trap_value, "spawn_tick", out.startup,
-                          out.startup + out.active - 1, trap.spawn_tick, error, source, trap_path)
+        if (!read_integer(*trap_value, "spawn_tick", 0,
+                          out.startup + out.active + out.recovery - 1,
+                          trap.spawn_tick, error, source, trap_path)
             || !read_integer(*trap_value, "min_heat", 0, 3, trap.min_heat, error, source, trap_path)
             || !read_number_pair(*trap_value, "off", trap.offset_x, trap.offset_y,
                                  error, source, trap_path, -1024.0F, 1024.0F, false)
