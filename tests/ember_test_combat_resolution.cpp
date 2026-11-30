@@ -217,8 +217,8 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
-        // Torga's fighter-specific 17-damage Forward Smash starts first.
-        // Kaelen times Jab into its active window; the 14-point gap cancels
+        // Torga's fighter-specific 14-damage Forward Smash starts first.
+        // Kaelen times Jab into its active window; the 11-point gap cancels
         // the weaker swing while the stronger attack still connects.
         input.set_held_for_test(SDLK_KP_2, true);
         input.set_held_for_test(SDLK_KP_0, true);
@@ -229,7 +229,7 @@ int main() {
         tick(match, input);
         for (int i = 0; i < 3; ++i) tick(match, input);
 
-        assert(match.fighter(0).damage_percent() == 16);
+        assert(match.fighter(0).damage_percent() == 14);
         assert(match.fighter(1).damage_percent() == 0);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Attacking);
