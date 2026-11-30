@@ -27,10 +27,10 @@
             38,
             19
           ],
-          "damage": 4,
+          "damage": 3,
           "angle": 20,
-          "base_kb": 5,
-          "kb_scale": 5,
+          "base_kb": 4,
+          "kb_scale": 4,
           "hitstun": 13,
           "group": 0,
           "fx": "torga_stone_fist"
@@ -63,10 +63,10 @@
             36,
             18
           ],
-          "damage": 3,
+          "damage": 2,
           "angle": 18,
-          "base_kb": 5,
-          "kb_scale": 5,
+          "base_kb": 4,
+          "kb_scale": 4,
           "hitstun": 12,
           "group": 0,
           "fx": "spark_light"
@@ -92,10 +92,10 @@
             48,
             26
           ],
-          "damage": 6,
+          "damage": 5,
           "angle": 28,
-          "base_kb": 8,
-          "kb_scale": 8,
+          "base_kb": 7,
+          "kb_scale": 7,
           "hitstun": 18,
           "group": 0,
           "fx": "spark_medium"
@@ -150,10 +150,10 @@
             44,
             28
           ],
-          "damage": 9,
+          "damage": 8,
           "angle": 18,
-          "base_kb": 7,
-          "kb_scale": 7,
+          "base_kb": 6,
+          "kb_scale": 6,
           "hitstun": 18,
           "group": 0,
           "fx": "torga_quarry_swing"
@@ -179,10 +179,10 @@
             64,
             80
           ],
-          "damage": 7,
+          "damage": 6,
           "angle": 90,
-          "base_kb": 5,
-          "kb_scale": 5,
+          "base_kb": 4,
+          "kb_scale": 4,
           "hitstun": 16,
           "group": 0,
           "fx": "spark_medium"
@@ -199,10 +199,10 @@
             48,
             64
           ],
-          "damage": 3,
+          "damage": 2,
           "angle": 90,
-          "base_kb": 2,
-          "kb_scale": 2,
+          "base_kb": 1,
+          "kb_scale": 1,
           "hitstun": 6,
           "group": 1,
           "fx": "spark_light"
@@ -228,10 +228,10 @@
             32,
             30
           ],
-          "damage": 7,
+          "damage": 6,
           "angle": 79,
-          "base_kb": 6,
-          "kb_scale": 6,
+          "base_kb": 5,
+          "kb_scale": 5,
           "hitstun": 16,
           "group": 0,
           "fx": "spark_medium"
@@ -257,10 +257,10 @@
             40,
             20
           ],
-          "damage": 6,
+          "damage": 5,
           "angle": 53,
-          "base_kb": 5,
-          "kb_scale": 5,
+          "base_kb": 4,
+          "kb_scale": 4,
           "hitstun": 14,
           "group": 0,
           "fx": "spark_light"
@@ -286,10 +286,10 @@
             56,
             36
           ],
-          "damage": 16,
+          "damage": 14,
           "angle": 28,
-          "base_kb": 12,
-          "kb_scale": 12,
+          "base_kb": 10,
+          "kb_scale": 10,
           "hitstun": 28,
           "group": 0,
           "fx": "torga_quarry_break"
@@ -315,10 +315,10 @@
             56,
             44
           ],
-          "damage": 14,
+          "damage": 12,
           "angle": 84,
-          "base_kb": 11,
-          "kb_scale": 11,
+          "base_kb": 9,
+          "kb_scale": 9,
           "hitstun": 26,
           "group": 0,
           "fx": "spark_heavy"
@@ -344,10 +344,10 @@
             80,
             26
           ],
-          "damage": 13,
+          "damage": 11,
           "angle": 45,
-          "base_kb": 10,
-          "kb_scale": 10,
+          "base_kb": 9,
+          "kb_scale": 9,
           "hitstun": 24,
           "group": 0,
           "fx": "spark_heavy"
@@ -373,10 +373,10 @@
             40,
             32
           ],
-          "damage": 9,
+          "damage": 8,
           "angle": 37,
-          "base_kb": 8,
-          "kb_scale": 8,
+          "base_kb": 7,
+          "kb_scale": 7,
           "hitstun": 18,
           "group": 0,
           "fx": "spark_medium"
@@ -402,10 +402,10 @@
             40,
             30
           ],
-          "damage": 10,
+          "damage": 9,
           "angle": 204,
-          "base_kb": 8,
-          "kb_scale": 8,
+          "base_kb": 7,
+          "kb_scale": 7,
           "hitstun": 18,
           "group": 0,
           "fx": "spark_medium"
@@ -431,10 +431,10 @@
             44,
             32
           ],
-          "damage": 6,
+          "damage": 5,
           "angle": 90,
-          "base_kb": 6,
-          "kb_scale": 6,
+          "base_kb": 5,
+          "kb_scale": 5,
           "hitstun": 14,
           "group": 0,
           "fx": "spark_light"
@@ -460,10 +460,10 @@
             32,
             34
           ],
-          "damage": 8,
+          "damage": 7,
           "angle": 287,
-          "base_kb": 7,
-          "kb_scale": 7,
+          "base_kb": 6,
+          "kb_scale": 6,
           "hitstun": 18,
           "group": 0,
           "fx": "spark_medium"
@@ -489,10 +489,10 @@
             88,
             76
           ],
-          "damage": 8,
+          "damage": 7,
           "angle": 24,
-          "base_kb": 7,
-          "kb_scale": 7,
+          "base_kb": 6,
+          "kb_scale": 6,
           "hitstun": 18,
           "group": 0,
           "fx": "ember_burst"
@@ -518,10 +518,10 @@
             40,
             36
           ],
-          "damage": 8,
+          "damage": 7,
           "angle": 24,
-          "base_kb": 7,
-          "kb_scale": 7,
+          "base_kb": 6,
+          "kb_scale": 6,
           "hitstun": 16,
           "group": 0,
           "fx": "flare_dash"
@@ -547,10 +547,10 @@
             40,
             60
           ],
-          "damage": 7,
+          "damage": 6,
           "angle": 84,
-          "base_kb": 6,
-          "kb_scale": 6,
+          "base_kb": 5,
+          "kb_scale": 5,
           "hitstun": 14,
           "group": 0,
           "fx": "rising_phoenix"
@@ -567,10 +567,10 @@
             40,
             60
           ],
-          "damage": 4,
+          "damage": 3,
           "angle": 90,
-          "base_kb": 3,
-          "kb_scale": 3,
+          "base_kb": 2,
+          "kb_scale": 2,
           "hitstun": 8,
           "group": 1,
           "min_heat": 3,
@@ -597,10 +597,10 @@
             96,
             30
           ],
-          "damage": 11,
+          "damage": 9,
           "angle": 53,
-          "base_kb": 9,
-          "kb_scale": 9,
+          "base_kb": 8,
+          "kb_scale": 8,
           "hitstun": 22,
           "group": 0,
           "fx": "ground_slam"
