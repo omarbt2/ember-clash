@@ -40,6 +40,23 @@ int main() {
     assert(kaelen_jab->hitboxes[0].damage == 3);
     assert(torga_jab->hitboxes[0].damage == 4);
 
+    // Both fighter override files are complete 19-move catalogs.
+    assert(match.fighter_move_override_count_for_test(0) == 19U);
+    assert(match.fighter_move_override_count_for_test(1) == 19U);
+    for (int raw = static_cast<int>(AttackId::Jab);
+         raw < static_cast<int>(AttackId::Count); ++raw) {
+        const AttackId move = static_cast<AttackId>(raw);
+        assert(match.move_definition_for_test(0, move) != nullptr);
+        assert(match.move_definition_for_test(1, move) != nullptr);
+    }
+
+    const data::MoveDefinition* kaelen_burst =
+        match.move_definition_for_test(0, AttackId::NeutralSpecial);
+    const data::MoveDefinition* torga_guard =
+        match.move_definition_for_test(1, AttackId::NeutralSpecial);
+    assert(kaelen_burst != nullptr && kaelen_burst->has_trap);
+    assert(torga_guard != nullptr && !torga_guard->has_trap);
+
     const Match::Snapshot checkpoint = match.capture_state();
     assert(checkpoint.version == 15);
     assert(checkpoint.fighter_move_content_hash[0] != 0);
