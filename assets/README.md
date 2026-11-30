@@ -7,9 +7,7 @@ under `assets/fighters/`; CI also publishes the generated files as the
 `ember-clash-p5-art-spike` workflow artifact.
 
 - 384x256 transparent RGBA atlases, 64x64 cells, 23 frames per fighter.
-- Nine clips per fighter: idle, walk, run, jump, jab, ftilt, fsmash,
-  hit_light and ko. The PNGs are generated at build/CI time rather than checked
-  in as binary assets.
+- Forty-seven animation clips per fighter: 31 base/defense/reaction clips and 16 move clips generated from the project's move catalog. The PNGs are generated at build/CI time rather than checked in as binary assets. The silhouettes/poses are still prototype-level shared visual styles, not final unique animation artwork.
 - Attack clip timings are checked against `assets/data/moves.json`:
   Jab 11 ticks, Forward Tilt 25 ticks and Forward Smash 46 ticks.
 - Animation JSON stores frame rectangles, durations, feet anchors and
