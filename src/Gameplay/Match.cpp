@@ -1342,7 +1342,7 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 14;
+    snapshot.version = 15;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     for (int slot = 0; slot < kFighterCount; ++slot) {
         snapshot.fighter_move_content_hash[static_cast<std::size_t>(slot)] =
