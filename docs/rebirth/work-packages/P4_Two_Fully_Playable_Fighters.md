@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -63,3 +63,9 @@ Revert data patches; never force-push; keep previous tags.
 
 ## Next phase dependencies
 P5, P10
+
+## Status audit — 2026-11-30
+
+P3 remains PARTIALLY VERIFIED and has not passed G3. The 2026-11-30 cross-platform CI run passed the existing 33 CTest cases on Linux and Windows, including the shared combat-resolution test; this does not verify the missing P3 mechanics. P4 therefore remains blocked and unimplemented as a complete two-fighter package.
+
+The P5 47-clip atlas prototype is a separate pipeline spike. Its animation clip names do not prove that the fighter moves, Forge Heat, armor/stamina, specials, hooks or fighter identity are implemented in gameplay.
