@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (schema-1 catalog, per-group hits, heat gates, deterministic trades, priority/clank, staleness, snapshottable Flame Ring, and Grab/Pummel/Throw implemented with targeted tests; projectiles/counters and P3 gate remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (19 mapped move IDs, hitbox groups, same-tick trades, basic priority/clank, staleness, Grab/Pummel/Throw, bounded projectile runtime with counter/reflector interactions, and Kaelen's Flame Ring have code and focused tests; generic trap authoring, exhaustive interaction coverage, and combined-branch validation remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -27,12 +27,12 @@ Data-driven moves (19), hitbox keyframes, hooks, projectiles, traps, grabs/throw
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
 
 ## Ordered task breakdown
-1. JSON loader + validators — PARTIALLY VERIFIED: schema-1 parser/validator and 16-move starter catalog exist; Match now loads the catalog and maps the currently implemented `AttackId` roster. The stated 19-move target does not match the current 17-entry `AttackId` table (Grab was added; two target entries remain unresolved).
-2. Hitbox keyframe engine — PARTIALLY VERIFIED: inclusive windows, facing-mirrored geometry, AABB and true circle-vs-AABB are wired into Match fixed-tick hit resolution. Per-swing hit groups are tracked and snapshotted; optional `min_heat` gates are evaluated against the fighter's captured special heat. Match gathers both active attacks before applying hits so simultaneous trades are not erased by fighter iteration order. Full SDL-linked CTest remains pending CI.
-3. Grab/throw states — PARTIALLY VERIFIED: Jab+Shield starts a grounded Grab that beats Guard/Armor but loses to dodge/invulnerability; the target is held for a bounded damage-scaled timer, Jab pummels on a 12-tick cooldown, Strong/Special chooses a directional throw, and interruption/timeout releases the target. Grab state is in Fighter Snapshot and Match state hash.
-4. Projectile and trap entities in snapshot — PARTIALLY IMPLEMENTED: bounded Match trap pool (4 slots), lifetime/rehit ticks, hit resolution, snapshot/restore and state hash are wired for Kaelen's max-Heat Ember Ring; generic authored traps and projectile entities remain open
-5. Armor — PARTIALLY IMPLEMENTED by P4 Torga hook; direct hitbox clank and 9-point priority implemented; eight-move staleness implemented; counters/reflectors remain MISSING
-6. Scenario DSL and per-move tests — PARTIALLY VERIFIED; 16 move scenarios, deterministic trades/clank/priority, heat-gated Phoenix and staleness tests are present
+1. JSON loader + validators — IMPLEMENTED IN SOURCE: schema-1 parser/validator and the 19-entry `assets/data/moves.json` catalog exist. All 19 non-sentinel `AttackId` values map to catalog IDs (`jab2`, `jab3`, and `grab` included). Per-fighter move overrides are still a P4 gap; the current catalog is shared.
+2. Hitbox keyframe engine — IMPLEMENTED WITH TARGETED COVERAGE: inclusive windows, facing-mirrored AABB/circle geometry, per-swing hit groups, heat-gated keyframes, and same-tick trade resolution are wired into Match. Group masks and combat state are snapshotted/hashed. Same-group rehit timing, exhaustive pairwise priority/clank coverage, and replay branching across every combat entity remain open. The combined P3/P4 branch still needs a post-fix Release + CTest run.
+3. Grab/throw states — IMPLEMENTED WITH TARGETED COVERAGE: Jab+Shield starts grounded Grab; it bypasses Guard/Armor but respects dodge/respawn invulnerability. The bounded hold supports Jab pummel and directional Strong/Special throw; interruption/timeout releases the target. Grabber/target state is in Fighter Snapshot and Match state hash. Full interaction and balance matrix remains open.
+4. Projectile and trap entities in snapshot — PARTIALLY IMPLEMENTED: Match has a bounded 24-slot projectile pool and a four-slot trap pool. Projectile motion, lifetime/out-of-bounds cleanup, per-player rehit timers, owner-death policy, piercing HP, projectile clashes, Counter/Reflector interactions, snapshot validation/restore, and state hashing are implemented. The only authored trap is Kaelen's max-Heat Flame Ring; generic JSON-authored trap types, arming delay, ownership/team rules, and configurable placement limits remain open.
+5. Armor, counter, reflector — PARTIALLY IMPLEMENTED: Torga's threshold/stamina/break/regeneration hook is implemented and snapshot-backed. Melee Counter and projectile Counter/Reflector paths have runtime code and targeted scenarios. Armor/counter/reflector tuning, authored per-fighter windows, and the full interaction matrix remain open.
+6. Scenario and per-move tests — PARTIALLY VERIFIED: 16 representative frame-exact move scenarios are present, with separate coverage for the Jab string, Grab/Pummel/Throw, fighter specials, projectile interactions, trades/clank/priority, heat gates, and staleness. A reusable scenario DSL and exhaustive 19-move interaction matrix are not present.
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Latest implementation evidence
@@ -49,7 +49,7 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-9 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: strict schema/parser and hitbox-evaluator tests, starter-catalog validation, frame-exact scenarios, deterministic simultaneous-trade test, multi-hit groups, heat-gated keyframes, direct hitbox clank/priority, staleness floor/snapshot coverage, Ember Ring spawn/lifetime/rehit/snapshot tests, and Grab guard-bypass/pummel/throw/interruption/Snapshot coverage. Generic trap content, projectiles, full priority matrix, and scenario DSL remain open. Full Release + CTest and Windows/WASM are pending CI.
+Automated: schema/parser and hitbox-evaluator tests; 19-entry asset catalog mapping; 16 frame-exact move fixtures; Jab chain; simultaneous trades; clank/priority examples; multi-hit groups; heat-gated keyframes; staleness/snapshot; Grab/pummel/throw; projectile hit/counter/reflect/clash; and Flame Ring lifetime/snapshot. Open: generic trap authoring, same-group rehit, full priority matrix, reusable scenario DSL, and entity-inclusive replay branching. P3 branch CI run #151 passed 33/33 on Linux and Windows plus WebAssembly, but that run predates the current P4 integration head; combined-branch Release + CTest remains unverified after the include fix.
 
 ## Acceptance checklist
 - [ ] 03 s16 satisfied
