@@ -94,22 +94,22 @@ int main() {
     };
     write_catalog_marker(executable);
     write_catalog_marker(source);
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (executable / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           executable / "assets" / "data" / "moves.json");
     write_catalog_marker(working);
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (working / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           working / "assets" / "data" / "moves.json");
     std::filesystem::remove(working / "assets" / "data" / "moves.json");
     std::filesystem::remove(executable / "assets" / "data" / "moves.json");
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (source / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           source / "assets" / "data" / "moves.json");
     std::filesystem::remove(source / "assets" / "data" / "moves.json");
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (working / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           working / "assets" / "data" / "moves.json");
     std::filesystem::remove_all(path_root);
 
     // The real starter catalog is validated against the exact current code roster.
