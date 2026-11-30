@@ -1,0 +1,63 @@
+#include "Gameplay/Match.h"
+
+#include <cassert>
+
+using namespace ember;
+
+int main() {
+    Match match;
+    match.set_ai(0, nullptr);
+    match.set_ai(1, nullptr);
+
+    const data::MoveDefinition* kaelen_ftilt =
+        match.move_definition_for_test(0, AttackId::ForwardTilt);
+    const data::MoveDefinition* torga_ftilt =
+        match.move_definition_for_test(1, AttackId::ForwardTilt);
+    assert(kaelen_ftilt != nullptr);
+    assert(torga_ftilt != nullptr);
+    assert(kaelen_ftilt->startup == torga_ftilt->startup);
+    assert(kaelen_ftilt->active == torga_ftilt->active);
+    assert(kaelen_ftilt->recovery == torga_ftilt->recovery);
+    assert(kaelen_ftilt->hitboxes[0].damage == 9);
+    assert(torga_ftilt->hitboxes[0].damage == 10);
+    assert(kaelen_ftilt->hitboxes[0].offset_x != torga_ftilt->hitboxes[0].offset_x);
+
+    // Kaelen overrides UAir while Torga falls back to the shared catalog.
+    const data::MoveDefinition* kaelen_uair =
+        match.move_definition_for_test(0, AttackId::UpAir);
+    const data::MoveDefinition* torga_uair =
+        match.move_definition_for_test(1, AttackId::UpAir);
+    assert(kaelen_uair != nullptr && torga_uair != nullptr);
+    assert(kaelen_uair->hitboxes[0].damage == 7);
+    assert(torga_uair->hitboxes[0].damage == 6);
+
+    // Torga's stronger Jab is an override; Kaelen keeps the common Jab.
+    const data::MoveDefinition* kaelen_jab =
+        match.move_definition_for_test(0, AttackId::Jab);
+    const data::MoveDefinition* torga_jab =
+        match.move_definition_for_test(1, AttackId::Jab);
+    assert(kaelen_jab != nullptr && torga_jab != nullptr);
+    assert(kaelen_jab->hitboxes[0].damage == 3);
+    assert(torga_jab->hitboxes[0].damage == 4);
+
+    const Match::Snapshot checkpoint = match.capture_state();
+    assert(checkpoint.version == 15);
+    assert(checkpoint.fighter_move_content_hash[0] != 0);
+    assert(checkpoint.fighter_move_content_hash[1] != 0);
+    const std::uint64_t checkpoint_hash = match.state_hash();
+    assert(match.restore_state(checkpoint));
+    assert(match.state_hash() == checkpoint_hash);
+
+    Match::Snapshot incompatible = checkpoint;
+    ++incompatible.fighter_move_content_hash[1];
+    assert(!match.restore_state(incompatible));
+    assert(match.state_hash() == checkpoint_hash);
+
+    // A slot may be changed to the other fighter identity and restored from
+    // a snapshot carrying the correct override hash for that identity.
+    assert(match.set_fighter_id(0, FighterId::TorgaStonehide));
+    assert(match.restore_state(checkpoint));
+    assert(match.fighter_id(0) == FighterId::KaelenAshforge);
+    assert(match.state_hash() == checkpoint_hash);
+    return 0;
+}
