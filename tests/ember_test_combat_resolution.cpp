@@ -186,6 +186,35 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
+        // Boulder Charge must also stop on solid geometry, not only at a
+        // platform lip. Move Torga to the outside face of an elevated shelf
+        // and give the next fixed tick enough velocity to contact that wall.
+        Fighter& torga = match.fighter(1);
+        Fighter& opponent = match.fighter(0);
+        const Aabb& platform = match.arena().platforms().front().aabb;
+        opponent.body().x = 80.0f;
+        torga.set_grounded_for_test(true);
+        torga.velocity() = Vec2{0.0, 0.0};
+        input.set_held_for_test(SDLK_KP_4, true);
+        input.set_held_for_test(SDLK_RIGHT, true);
+        tick(match, input);
+        assert(torga.current_attack_id() == AttackId::SideSpecial);
+
+        torga.body().x = platform.x - torga.body().w - 4.0f;
+        torga.body().y = platform.y - torga.body().h + 10.0f;
+        torga.set_grounded_for_test(true);
+        torga.velocity() = Vec2{6.0, 0.0};
+        tick(match, input);
+
+        assert(torga.current_attack_id() != AttackId::SideSpecial);
+        assert(std::abs(torga.velocity().x) < 1e-9);
+    }
+
+    {
+        Match match;
+        InputManager input;
+        prepare_two_humans(match, input);
+
         // P2 starts a 16-damage Forward Smash first. P1 times a 4-damage
         // Jab into its active window. The 12-point priority gap cancels the
         // weaker swing while the stronger attack still connects.
