@@ -5,8 +5,8 @@
 | Purpose | Reconcile the current P3 combat implementation and P4 fighter runtime against the actual source, tests, branches, and CI evidence. |
 | Status | AUDIT COMPLETE — P3/P4 GATES NOT CLOSED |
 | Owner | Project owner (omarbt2) |
-| Audit branch | `work/p4-two-fighters-start-2026-11-28` |
-| Code-fix checkpoint | `64fd476e436f29a12437e644261982cd3393c162` |
+| Audit branch | `work/p3-p4-combined-2026-11-30` |
+| Current checkpoint | `8a4ea35b61afa1467a8c3b3b7db328fe5c627441` and follow-up integration commits |
 | Revision date | 2026-11-30 |
 
 Evidence labels: VERIFIED IN SOURCE, TEST PRESENT, CI VERIFIED, UNVERIFIED, OPEN.
@@ -24,9 +24,9 @@ Evidence labels: VERIFIED IN SOURCE, TEST PRESENT, CI VERIFIED, UNVERIFIED, OPEN
 
 This run validates the P3 reference branch at that checkpoint. It does **not** validate the later P4 integration branch or the P4-only combat-resolution scenarios.
 
-**P4 integration branch — previous CI failure:** Run #120 (`46291972771`) on pre-fix commit `cd84dc45d52b9d63c6feedd79f0d0f26d72b8603` failed the Linux and Windows builds while compiling `tests/ember_test_combat_resolution.cpp`. The test used `KeyBindings` and `InputMap` without directly including `Gameplay/InputMap.h`.
+**Initial integration CI failures and fixes:** Run #120 failed Linux/Windows compilation because `tests/ember_test_combat_resolution.cpp` omitted `Gameplay/InputMap.h`; the include was added. A later CTest run exposed a wrong Reflector test binding (movement-right `D` instead of ForwardTilt); the test now uses `InputMap::bindings(0)`. The subsequent Windows run exposed a SegFault in the oversized combat test after adding snapshot coverage; the full re-hit regression was extracted into the focused `ember_test_p3_rehit_groups` executable without removing assertions.
 
-**Fix committed:** `64fd476e436f29a12437e644261982cd3393c162` adds the missing direct include. The current branch has no post-fix CI run recorded in this audit. Therefore Linux, Windows, WebAssembly, and CTest results for the patched combined branch remain **UNVERIFIED**.
+**Latest confirmed CI before the new v14 trap work:** run `46474377250` passed **37/37 CTest** on Linux and Windows, plus WebAssembly, docs, and art-pipeline jobs. The v14 trap lifecycle updates below are in a fresh CI run and must not be treated as green until that run completes.
 
 ## 2. P3 implementation inventory
 
@@ -38,18 +38,18 @@ This run validates the P3 reference branch at that checkpoint. It does **not** v
 - Grab/Pummel/directional Throw runtime, held-target state, interruption/timeout release, and snapshot/hash state.
 - Bounded 24-slot projectile pool with fixed-tick movement, lifetime/out-of-bounds cleanup, per-player rehit timers, owner-death policy, piercing HP, projectile clashes, and snapshot/restore/hash state.
 - Counter and Reflector paths for melee/projectile interactions. Counter punishes the attacker; Reflector redirects projectiles and transfers ownership with a bounded reflect count.
-- Bounded four-slot trap pool. The current authored consumer is Kaelen's max-Heat Ember Burst Flame Ring.
+- Bounded four-slot trap pool with an optional JSON `trap` recipe and shared `Match::spawn_trap` API. The first move-authored consumer is Kaelen's max-Heat Ember Burst Flame Ring; Flare Dash's short ember trail uses the same lifecycle.
 
 ### P3 still open
 
-- Generic JSON-authored trap variants, arming delay, team/owner policy, and configurable placement limits.
+- Additional authored trap moves and deeper interaction fixtures. The shared recipe/API now supports arm delay, target masks, per-owner limits, re-hit cadence, and owner-death policy.
 - Projectile spawning authored as a move/content definition; current projectile creation is a Match runtime API and is exercised directly by tests.
-- Rehit timing within one multi-hit group.
+- Additional authored trap moves and authored projectile move definitions; same-group re-hit cooldowns are now implemented and snapshot/hash-backed.
 - Exhaustive pairwise priority/clank/trade/armor/counter/reflector/grab interaction matrix.
 - Combat-entity replay/branching acceptance, beyond the existing snapshot/hash and P2 replay coverage.
 - The full P3 gate on the current combined branch after the include fix.
 
-The P3 package and combat-system document were corrected in this branch: old text that said projectiles, counters, reflectors, or Grab were entirely missing no longer matches the source.
+The P3 package and combat-system document were corrected in this branch: old text that said projectiles, counters, reflectors, Grab, or trap authoring were entirely missing no longer matches the source.
 
 ## 3. P4 implementation inventory
 
@@ -74,25 +74,24 @@ The focused tests are present in `tests/ember_test_combat_resolution.cpp`, `test
 ### P4 still open
 
 - Per-fighter standard-move catalogs/overrides under `assets/data/fighters`. Both fighters currently use the shared `assets/data/moves.json` for the standard catalog; profiles change movement/weight, while unique specials are implemented through runtime hooks.
-- A dedicated Boulder Charge wall-contact fixture. The current focused fixture checks running off the platform/ledge; it does not separately prove the wall-stop path.
-- A meaningful balance run. `tools/matchup_sim` exists and is registered as a CTest smoke test, but that smoke test runs only **2 matches** with a **1,200-tick cap**. It is not evidence of the required 40–60% band.
-- A documented 50+ match result across swapped sides/arenas, followed by tuning if outside the target band.
+- A dedicated Boulder Charge wall-contact fixture now complements the ledge-stop test; it passed the prior Linux and Windows regression run.
+- Supervised human 1v1 playtests. The 100-match seeded AI sample is now recorded separately and is an automated tuning aid, not proof of human balance.
+- Per-fighter standard-move catalogs/overrides under `assets/data/fighters`; both fighters still share the standard `assets/data/moves.json` catalog.
 - Supervised human 1v1 playtests for move reachability, counterplay, recovery, and feel.
-- Full Linux/Windows Release + CTest + WebAssembly validation on the combined P4 branch after the include fix.
+- Full Linux/Windows Release + CTest + WebAssembly validation on the current v14 trap lifecycle commit.
 - P4 gate sign-off and checkpoint tag.
 
 ## 4. Exact next work
 
-1. Reconcile the latest P3 reference branch into a dedicated integration branch. Review overlapping Match/Fighter/CMake/test changes manually; preserve the P4 work and never force-push.
-2. Run the full Linux and Windows Release builds and CTest on the reconciled combined branch, plus WebAssembly and documentation validation. Fix every failure and rerun.
-3. Add and validate per-fighter move data for Kaelen and Torga, or explicitly revise the P4 design scope with owner approval if shared standard moves are intentional.
-4. Add a Boulder wall-stop fixture and complete the missing P3 interaction/re-hit/trap tests.
-5. Run `ember_matchup_sim --matches 100 --max-ticks 5400` (or a justified larger sample), save the result, tune until the matchup meets the approved band, then repeat.
-6. Complete supervised 1v1 playtests and update the evidence record.
-7. Only after all criteria pass, mark P3/P4 complete and create their checkpoint tags. Until then, leave the gates open.
+1. Validate the v14 trap recipe/spawn lifecycle on Linux and Windows, with the full CTest set and WebAssembly/docs/art jobs green.
+2. Expand the P3 priority/clank/trade/grab/counter/reflector interaction matrix and add entity-inclusive multi-branch replay tests; add projectile move definitions to the data catalog.
+3. Add per-fighter standard-move catalogs/overrides under `assets/data/fighters`, or revise the design scope with owner approval if sharing the standard catalog is intentional.
+4. Use the 100-match seeded AI result as a tuning baseline, then repeat after per-fighter moves are introduced.
+5. Complete supervised 1v1 playtests for reachability, counterplay, recovery, and feel.
+6. Only after all criteria pass, mark P3/P4 complete and create their checkpoint tags. Until then, leave the gates open.
 
 ## 5. Final gate decision
 
-- **P3: NOT CLOSED.** Significant runtime exists, including grabs and projectiles, but generic traps, same-group rehit, exhaustive interactions, and combined-branch validation remain open.
-- **P4: NOT CLOSED.** The eight unique special behaviors have implementation paths and focused test code, but fighter-specific standard move data, actual balance evidence, human playtests, and green combined-branch CI remain open.
+- **P3: NOT CLOSED.** Move-authored trap recipes, re-hit cooldowns, projectile entities, grabs, counters, and reflectors now have runtime paths and focused tests. Authored projectile moves, exhaustive priority/interaction coverage, reusable scenario DSL, replay branching, and final v14 platform validation remain open.
+- **P4: NOT CLOSED.** Eight unique special behaviors and an AI matchup sample are implemented, but per-fighter standard move data and human 1v1 playtests remain open.
 - **No merge and no P3/P4 completion tags were created by this audit.**
