@@ -563,53 +563,58 @@ void Match::update(const InputManager& input) {
         }
     }
 
-    // Persistent traps are independent match entities. Tick their lifetime
-    // and per-target rehit cooldown once per live simulation tick. They remain
-    // in the world even if their owner is KO'd.
+    // Persistent traps are value-owned entities. They can arm after a
+    // deterministic delay, target a configured player mask, and use their
+    // authored re-hit interval. Lifetime advances while unarmed as well.
     for (TrapState& trap : traps_) {
         if (!trap.active) continue;
-        data::ActiveHitbox trap_hitbox{};
-        trap_hitbox.shape = data::HitboxShape::Aabb;
-        trap_hitbox.bounds = trap.bounds;
-        trap_hitbox.damage = trap.damage;
-        trap_hitbox.base_knockback = trap.base_knockback;
-        trap_hitbox.knockback_scale = trap.knockback_scale;
-        trap_hitbox.hitstun = trap.hitstun;
-        for (int target_index = 0; target_index < kFighterCount; ++target_index) {
-            if (target_index == trap.owner_index) continue;
-            Fighter& target = *fighters_[target_index];
-            int& rehit = trap.rehit_ticks[static_cast<std::size_t>(target_index)];
-            if (rehit > 0) {
-                --rehit;
-                continue;
-            }
-            if (target.is_dead()
-                || !data::hitbox_overlaps(trap_hitbox, target.body())) continue;
-
-            const double damage_after_hit = static_cast<double>(
-                target.damage_percent() + trap.damage);
-            const double damage_growth = static_cast<double>(trap.knockback_scale)
-                * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
-            const double kb = (static_cast<double>(trap.base_knockback) + damage_growth)
-                * (100.0 / static_cast<double>(target.profile().weight));
-            const double direction = target.body().x + target.body().w * 0.5
-                                   >= trap.bounds.x + trap.bounds.w * 0.5 ? 1.0 : -1.0;
-            const Vec2 launch{direction * kb * 0.35, -kb * 0.94};
-            const Fighter::HitOutcome outcome = target.receive_hit(
-                trap.damage, launch, trap.hitstun, direction > 0.0 ? 1 : -1);
-            if (outcome == Fighter::HitOutcome::Ignored) continue;
-
-            rehit = 15;
-            const Vec2 center = aabb_center(trap.bounds);
-            last_hit_ = HitEvent{static_cast<float>(center.x),
-                                 static_cast<float>(center.y), true};
-            hit_spark_age_ = combat::kHitSparkFrames;
-            if (outcome == Fighter::HitOutcome::Hit)
-                hit_stop_frames_ = combat::kHitStopFrames;
-            if (trap.owner_index >= 0 && trap.owner_index < kFighterCount
-                && outcome == Fighter::HitOutcome::Hit) {
-                fighters_[trap.owner_index]->add_surge(
-                    trap.damage * combat::kSurgeGainPerDamageDealt);
+        if (trap.die_with_owner && fighters_[trap.owner_index]->is_dead()) {
+            trap = TrapState{};
+            continue;
+        }
+        if (trap.arm_delay_ticks > 0) {
+            --trap.arm_delay_ticks;
+        } else {
+            data::ActiveHitbox trap_hitbox{};
+            trap_hitbox.shape = data::HitboxShape::Aabb;
+            trap_hitbox.bounds = trap.bounds;
+            trap_hitbox.damage = trap.damage;
+            trap_hitbox.base_knockback = trap.base_knockback;
+            trap_hitbox.knockback_scale = trap.knockback_scale;
+            trap_hitbox.hitstun = trap.hitstun;
+            const double radians = static_cast<double>(trap.angle)
+                * 3.14159265358979323846 / 180.0;
+            for (int target_index = 0; target_index < kFighterCount; ++target_index) {
+                if (target_index == trap.owner_index
+                    || (trap.target_mask & (1 << target_index)) == 0) continue;
+                Fighter& target = *fighters_[target_index];
+                int& rehit = trap.rehit_ticks[static_cast<std::size_t>(target_index)];
+                if (rehit > 0) {
+                    --rehit;
+                    continue;
+                }
+                if (target.is_dead()
+                    || !data::hitbox_overlaps(trap_hitbox, target.body())) continue;
+                const double damage_after_hit = static_cast<double>(target.damage_percent() + trap.damage);
+                const double damage_growth = static_cast<double>(trap.knockback_scale)
+                    * damage_after_hit / static_cast<double>(combat::kKnockbackDamageDivisor);
+                const double kb = (static_cast<double>(trap.base_knockback) + damage_growth)
+                    * (100.0 / static_cast<double>(target.profile().weight));
+                const double direction = target.body().x + target.body().w * 0.5
+                                       >= trap.bounds.x + trap.bounds.w * 0.5 ? 1.0 : -1.0;
+                const Vec2 launch{std::cos(radians) * direction * kb,
+                                  -std::sin(radians) * kb};
+                const Fighter::HitOutcome outcome = target.receive_hit(
+                    trap.damage, launch, trap.hitstun, direction > 0.0 ? 1 : -1);
+                if (outcome == Fighter::HitOutcome::Ignored) continue;
+                rehit = trap.rehit_cooldown_ticks;
+                const Vec2 center = aabb_center(trap.bounds);
+                last_hit_ = HitEvent{static_cast<float>(center.x), static_cast<float>(center.y), true};
+                hit_spark_age_ = combat::kHitSparkFrames;
+                if (outcome == Fighter::HitOutcome::Hit)
+                    hit_stop_frames_ = combat::kHitStopFrames;
+                if (outcome == Fighter::HitOutcome::Hit)
+                    fighters_[trap.owner_index]->add_surge(trap.damage * combat::kSurgeGainPerDamageDealt);
             }
         }
         if (--trap.ticks_remaining <= 0) trap = TrapState{};
@@ -945,27 +950,26 @@ void Match::update(const InputManager& input) {
                 burst.group = 0;
                 pending.hitboxes.push_back(burst);
 
-                // At maximum Forge Heat, the released burst leaves a real
-                // 60-tick floor flame ring. It is a snapshottable Match trap,
-                // not a render-only effect.
-                if (attacker.special_heat_snapshot() >= kForgeHeatMax
+                // Trap geometry and tuning are authored in the move catalog.
+                const data::MoveDefinition* authored =
+                    move_catalog_loaded_ ? find_move(move_catalog_, pending.move) : nullptr;
+                if (authored != nullptr && authored->has_trap
+                    && attacker.attack_frame() == authored->trap.spawn_tick
+                    && attacker.special_heat_snapshot() >= authored->trap.min_heat
                     && !attacker.ember_ring_spawned()) {
-                    for (TrapState& trap : traps_) {
-                        if (trap.active) continue;
-                        trap.active = true;
-                        trap.owner_index = a;
-                        trap.bounds = Aabb{
-                            body.x - 20.0f, body.y + body.h - 12.0f,
-                            88.0f, 14.0f
-                        };
-                        trap.damage = 3;
-                        trap.base_knockback = 4;
-                        trap.knockback_scale = 4;
-                        trap.hitstun = 10;
-                        trap.ticks_remaining = 60;
-                        trap.rehit_ticks.fill(0);
+                    const data::TrapDefinition& recipe = authored->trap;
+                    const Aabb bounds{
+                        body.x + (pending.facing > 0 ? recipe.offset_x
+                            : body.w - recipe.offset_x - recipe.size_x),
+                        body.y + recipe.offset_y, recipe.size_x, recipe.size_y
+                    };
+                    if (spawn_trap(a, bounds, recipe.damage, recipe.angle,
+                                   recipe.base_knockback, recipe.knockback_scale,
+                                   recipe.hitstun, recipe.lifetime_ticks,
+                                   recipe.arm_delay_ticks, recipe.rehit_ticks,
+                                   recipe.max_per_owner, recipe.target_mask,
+                                   recipe.die_with_owner) >= 0) {
                         attacker.mark_ember_ring_spawned();
-                        break;
                     }
                 }
             }
@@ -995,27 +999,16 @@ void Match::update(const InputManager& input) {
                     followup.group = 1;
                     pending.hitboxes.push_back(followup);
 
-                    // The follow-up leaves a short-lived ember patch behind
-                    // the dash. It is a real Match trap, so lifetime, re-hit
-                    // cooldown, replay and Snapshot all use the P3 trap pool.
+                    // The follow-up leaves a short-lived ember patch using
+                    // the shared trap lifecycle and bounded owner limit.
                     if (attacker.flare_followup_active_ticks() == 3) {
-                        for (TrapState& trap : traps_) {
-                            if (trap.active) continue;
-                            trap.active = true;
-                            trap.owner_index = a;
-                            trap.bounds = Aabb{
-                                pending.facing > 0 ? body.x - 16.0f
-                                                   : body.x + body.w - 32.0f,
-                                body.y + body.h - 12.0f, 48.0f, 12.0f
-                            };
-                            trap.damage = 2;
-                            trap.base_knockback = 2;
-                            trap.knockback_scale = 2;
-                            trap.hitstun = 8;
-                            trap.ticks_remaining = 18;
-                            trap.rehit_ticks.fill(0);
-                            break;
-                        }
+                        const Aabb trail_bounds{
+                            pending.facing > 0 ? body.x - 16.0f
+                                               : body.x + body.w - 32.0f,
+                            body.y + body.h - 12.0f, 48.0f, 12.0f
+                        };
+                        (void)spawn_trap(a, trail_bounds, 2, 70, 2, 2, 8,
+                                         18, 0, 18, 1, 3, false);
                     }
                 }
             } else {
@@ -1353,9 +1346,15 @@ bool Match::restore_state(const Snapshot& snapshot) {
             || !std::isfinite(trap.bounds.x) || !std::isfinite(trap.bounds.y)
             || !std::isfinite(trap.bounds.w) || !std::isfinite(trap.bounds.h)
             || trap.bounds.w <= 0.0f || trap.bounds.h <= 0.0f
-            || trap.damage <= 0 || trap.base_knockback < 0
-            || trap.knockback_scale < 0 || trap.hitstun < 0
-            || trap.ticks_remaining <= 0 || trap.ticks_remaining > 300) {
+            || trap.damage <= 0 || trap.damage > 60 || trap.angle < 0 || trap.angle >= 360
+            || trap.base_knockback < 0 || trap.base_knockback > 300
+            || trap.knockback_scale < 0 || trap.knockback_scale > 100
+            || trap.hitstun < 0 || trap.hitstun > 180
+            || trap.ticks_remaining <= 0 || trap.ticks_remaining > 300
+            || trap.arm_delay_ticks < 0 || trap.arm_delay_ticks > 300
+            || trap.rehit_cooldown_ticks <= 0 || trap.rehit_cooldown_ticks > 300
+            || trap.max_per_owner < 1 || trap.max_per_owner > static_cast<int>(kMaxTraps)
+            || trap.target_mask < 1 || trap.target_mask > 3) {
             return false;
         }
         for (int rehit : trap.rehit_ticks) {
@@ -1515,7 +1514,13 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(trap.base_knockback));
         mix32(static_cast<std::uint32_t>(trap.knockback_scale));
         mix32(static_cast<std::uint32_t>(trap.hitstun));
+        mix32(static_cast<std::uint32_t>(trap.angle));
         mix32(static_cast<std::uint32_t>(trap.ticks_remaining));
+        mix32(static_cast<std::uint32_t>(trap.arm_delay_ticks));
+        mix32(static_cast<std::uint32_t>(trap.rehit_cooldown_ticks));
+        mix32(static_cast<std::uint32_t>(trap.max_per_owner));
+        mix32(static_cast<std::uint32_t>(trap.target_mask));
+        mix_bool(trap.die_with_owner);
         for (int rehit : trap.rehit_ticks)
             mix32(static_cast<std::uint32_t>(rehit));
     }
