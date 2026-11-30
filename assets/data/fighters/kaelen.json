@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "moves": [
+    {
+      "id": "ftilt",
+      "category": "ground",
+      "startup": 8,
+      "active": 3,
+      "recovery": 14,
+      "hitboxes": [
+        {
+          "t0": 8, "t1": 10, "shape": "aabb",
+          "off": [28, 8], "size": [46, 24],
+          "damage": 9, "angle": 16, "base_kb": 7,
+          "kb_scale": 7, "hitstun": 18, "group": 0,
+          "fx": "kaelen_blade_arc"
+        }
+      ]
+    },
+    {
+      "id": "uair",
+      "category": "air",
+      "startup": 6,
+      "active": 4,
+      "recovery": 14,
+      "hitboxes": [
+        {
+          "t0": 6, "t1": 9, "shape": "aabb",
+          "off": [4, -30], "size": [48, 38],
+          "damage": 7, "angle": 90, "base_kb": 6,
+          "kb_scale": 6, "hitstun": 15, "group": 0,
+          "fx": "kaelen_ember_arc"
+        }
+      ]
+    }
+  ]
+}
