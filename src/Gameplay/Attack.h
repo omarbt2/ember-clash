@@ -4,10 +4,10 @@
 
 namespace ember {
 
-// Identifies an attack. M3 ships a tiny subset (Jab, Forward Tilt, Neutral Air);
-// the other moves from the design brief (Up Smash, Down Smash, Up Air, Special,
-// Recovery Special) will be added in a follow-up. The "None" sentinel is what
-// Fighter::current_attack_id_ holds when no attack is in progress.
+// Identifies a logical attack. The current shared move catalog maps 19
+// non-sentinel AttackId values to schema-1 JSON move definitions; P4 adds
+// fighter-specific behavior through profiles and runtime hooks. "None" is
+// held by Fighter when no attack is in progress.
 enum class AttackId : int {
     None = 0,
     Jab,
@@ -34,10 +34,10 @@ enum class AttackId : int {
 };
 
 // Platform-agnostic attack intent. Built by InputMap each frame from
-// whatever input source is active (keyboard today; gamepad / touch later).
+// whatever input source is active (keyboard, gamepad, or another adapter).
 // Edge-triggered: a button must transition from up to down within the
-// last frame for *_pressed to be true. Held state is NOT exposed because
-// every M3 attack is a single tap.
+// last frame for *_pressed to be true. Explicit held/released fields are
+// provided for charge, guard, and other stateful combat actions.
 struct CombatIntent {
     bool jab_pressed   = false;
     bool ftilt_pressed = false;
