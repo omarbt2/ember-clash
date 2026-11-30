@@ -1,21 +1,48 @@
-# Art asset pipeline (P5 foundation)
+# Art asset pipeline (P5 spike)
 
-The game currently uses its procedural sprite fallback. Real fighter atlases
-are **not included** in this repository yet. When original/licensed art is
-ready, add `assets/manifest.json` using schema version 1 and run:
+The game still renders its procedural C++ sprite fallback. The repository now
+contains a **non-production pixel-art spike** for Kaelen and Torga:
+
+- 384x256 transparent RGBA atlases, 64x64 cells, 23 frames per fighter.
+- Nine clips per fighter: idle, walk, run, jump, jab, ftilt, fsmash,
+  hit_light and ko.
+- Attack clip timings are checked against `assets/data/moves.json`:
+  Jab 11 ticks, Forward Tilt 25 ticks and Forward Smash 46 ticks.
+- Animation JSON stores frame rectangles, durations, feet anchors and
+  hit-active/SFX/VFX event markers.
+
+## Reproduce the spike
+
+Requires Python 3.10+ and Pillow:
 
 ```sh
+python3 -m pip install Pillow
+python3 tools/art/generate_pixel_art_spike.py
 python3 tools/validate_art_assets.py assets/manifest.json
+python3 -m unittest discover -s tools/tests -p 'test_validate_art_assets*.py' -v
 ```
 
-Each atlas needs a unique `id`, a project-relative PNG `texture`, explicit
-`license.creator`, `license.license`, and `license.source` fields, plus at
-least one named clip. Each clip declares `fps`, boolean `loop`, and a non-empty
-`frames` array of `{x,y,w,h}` pixel rectangles. Textures must be PNG files
-with an alpha channel. Paths that escape the project root, missing metadata,
-invalid frame bounds, and duplicate atlas IDs fail validation.
+Manifest schema v2 links each atlas PNG to its animation JSON and move catalog.
+The validator checks PNG chunk CRCs, RGBA8 decoding, premultiplied alpha,
+4096x4096 / 16 MiB limits, frame bounds, non-empty frames, anchors, clip
+requirements, attack durations and event markers. Schema v1 remains supported.
 
-This check validates file structure and metadata only. It does not prove that
-art is original, that the declared license is valid, that animation is
-visually coherent, or that hitboxes align to the rendered character. Those
-still require review and evidence before P5 can pass its gate.
+`--release` enables the stricter 47-clip and license approval gate:
+
+```sh
+python3 tools/validate_art_assets.py assets/manifest.json --release
+```
+
+That command is expected to fail for these prototype assets: the license field
+is deliberately marked `UNLICENSED - owner approval required`, and only 9 of
+47 required clips exist. Do not change that marker to a permissive license
+without explicit owner review.
+
+## Current limits
+
+These atlases are generated original geometric pixel-art prototypes, not
+finished fighter art. They are **not loaded by the C++ renderer yet**; the
+runtime continues using `Sprite::build_animation_strip`. No A/B production
+method decision has been made (D-004 remains OPEN), no 47-clip set exists, and
+there is no in-game hitbox overlay or visual acceptance evidence. The spike is
+a pipeline/data-format deliverable, not a P5 completion claim.
