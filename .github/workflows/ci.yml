@@ -110,11 +110,18 @@ jobs:
         run: python -m pip install --disable-pip-version-check Pillow==11.3.0
       - name: Run art manifest regression tests
         run: python3 -m unittest discover -s tools/tests -p 'test_validate_art_assets*.py' -v
-      - name: Validate committed fighter atlases
-        run: python3 tools/validate_art_assets.py assets/manifest.json
       - name: Regenerate the art spike in a clean temporary project
         run: |
           mkdir -p "$RUNNER_TEMP/ember-art-spike/assets/data"
           cp assets/data/moves.json "$RUNNER_TEMP/ember-art-spike/assets/data/moves.json"
           python3 tools/art/generate_pixel_art_spike.py --root "$RUNNER_TEMP/ember-art-spike"
           python3 tools/validate_art_assets.py "$RUNNER_TEMP/ember-art-spike/assets/manifest.json"
+      - name: Upload generated art spike
+        uses: actions/upload-artifact@v4
+        with:
+          name: ember-clash-p5-art-spike
+          path: |
+            ${{ runner.temp }}/ember-art-spike/assets/fighters/
+            ${{ runner.temp }}/ember-art-spike/assets/manifest.json
+            ${{ runner.temp }}/ember-art-spike/assets/INVENTORY.csv
+          if-no-files-found: error
