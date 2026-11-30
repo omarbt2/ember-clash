@@ -3,18 +3,18 @@
 | Field | Value |
 |---|---|
 | Purpose | Specifies the combat engine, data model and edge cases. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (move catalog, hitbox groups, deterministic trades, priority/clank, staleness, Grab/Pummel/Throw, snapshottable Flame Ring trap, and P4 character hooks are in runtime; projectiles/counters and full phase gate remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (19-move catalog, hitbox groups, deterministic trades, basic priority/clank, staleness, Grab/Pummel/Throw, bounded projectile pool, Counter/Reflector, Flame Ring trap, and P4 hooks have runtime code and focused tests; generic trap authoring and full phase gates remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 04, 05, 19 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
 ---
 
-Baseline (PARTIALLY VERIFIED): 17 `AttackId`s, schema-1 JSON move catalog wired into Match, data-driven AABB/circle hitboxes, per-swing hit groups, deterministic same-tick trades, direct hitbox priority/clank, eight-move staleness, hit-stop, shield/parry/dodge, P4 fighter identity/weight, Forge Heat, Torga armor, and charge/release character specials. Grab/Pummel/directional Throw are now partially implemented and tested; projectiles, generic traps, counters/reflectors, and two entries in the 19-move target remain incomplete. The fixed Match trap pool currently backs only Kaelen's Flame Ring.
+Baseline (PARTIALLY VERIFIED): 19 non-sentinel `AttackId` values are mapped to the 19 schema-1 JSON definitions in `assets/data/moves.json`. Runtime includes data-driven AABB/circle hitboxes, per-swing hit groups, same-tick trades, basic direct-hitbox priority/clank, eight-move staleness, hit-stop, shield/parry/dodge, Grab/Pummel/directional Throw, a bounded projectile pool, melee/projectile Counter, projectile Reflector, projectile clashes, and the P4 fighter identity/weight/Forge Heat/Torga armor hooks. The fixed four-slot Match trap pool currently has one authored consumer: Kaelen's max-Heat Flame Ring. Generic authored traps, same-group rehit timing, full priority matrix, and entity-inclusive combat replay acceptance remain incomplete.
 
 ## 1. Attack state machine
 `Idle -> Startup -> Active -> Recovery -> Idle`, with cancel windows. Frame index counts ticks from 0. Active window = `[startup, startup+active)` (matches `attack_frame_is_active`). Buffering: a press during the last 6 ticks of recovery executes on first actionable tick (04).
@@ -32,22 +32,22 @@ During hitstun the victim holds a direction: launch vector rotates up to 15 degr
 3 ticks default (VERIFIED), heavy hits +2; both parties frozen, victim may DI during hit-stop (shake offset presentation only).
 
 ## 6. Armor
-`armor_threshold` (damage that does not cause flinch) active on listed ticks; damage still accrues. Heavy fighters: armored frames on specific smashes only.
+PARTIALLY IMPLEMENTED: Torga's fighter hook applies a damage threshold while armor frames are active, spends stamina on absorbed hits, breaks into cooldown at zero stamina, and regenerates stamina over time. The state is snapshot-backed and has focused hook coverage. Per-fighter authored armor schedules and the full grab/projectile/armor interaction matrix remain open.
 
 ## 7. Shield, parry, dodge
 Shield drains 2/tick, regens 3/tick (VERIFIED); damage absorbed costs 40 per % (VERIFIED); break stun 70 (VERIFIED). Parry: first 6 ticks of shield, attacker stunned 24 (VERIFIED). Dodge: 24 ticks, invuln 2..14 (VERIFIED), cooldown 40.
 
-## 8. Grabs/throws (MISSING; P3)
-Grab 6 startup, 3 active, ~24 recovery (initial). Beats shield, loses to dodge and aerial attacks. Pummel 3 dmg at 20-tick cadence, throw by direction. Grab release after `kGrabHold = f(damage)`.
+## 8. Grabs/throws (IMPLEMENTED; FULL MATRIX OPEN)
+Jab+Shield starts a grounded Grab with a 6-tick startup, 3 active ticks, and 24 recovery. It bypasses Guard and Torga Armor while respecting dodge and respawn invulnerability. A successful grab holds the target for a bounded damage-scaled duration; Jab pummels on a 12-tick cooldown; Strong/Special selects a directional throw. Timeout, interruption, KO, or a new hit releases the target. Grab state is included in Fighter Snapshot and Match state hash. Focused runtime tests exist; ledge/trap/airborne edge cases and balance remain open.
 
-## 9. Projectiles (MISSING; P3)
-Entity `{owner, fighter_slot, spawn_tick, lifetime_ticks, pos, vel, shape, group, reflect_count, destroyable_hp}`. Ownership = spawning fighter slot; lifetime capped (<= 300 ticks); max live projectiles per fighter and per match (16/64 budgets, 20). Projectile vs projectile: higher priority destroys lower; equal cancels both. Reflector flips owner (reflect_count++ to cap 2). Projectile persists when owner dies unless `die_with_owner`.
+## 9. Projectiles (PARTIALLY IMPLEMENTED)
+Match owns a bounded 24-slot, value-only projectile pool. A projectile stores owner slot, AABB, velocity, damage/knockback, hitstun, priority, HP, remaining lifetime, reflect count, owner-death policy, piercing flag, and per-player rehit timers. Projectiles advance in fixed ticks, expire by lifetime or blast-zone exit, resolve against Guard/Armor/Counter/Reflector, can transfer ownership and reverse direction on reflection, and clash by priority/HP. Projectile state is included in Match Snapshot v12, restore validation, and state hash. `Match::spawn_projectile` is runtime API/tested, but no fighter move currently authors a projectile from the shared JSON catalog; authored projectile attacks and a full lifecycle/priority matrix remain open.
 
 ## 10. Traps (PARTIALLY IMPLEMENTED)
-Match owns a fixed four-slot, value-only trap pool. Active trap state contains owner slot, AABB bounds, damage/knockback, lifetime, and per-player rehit ticks; it is included in Match Snapshot v8, restore validation, and state hash. Kaelen's 3-Heat Ember Burst spawns a 60-tick Flame Ring with 15-tick rehit cooldown, and traps persist after their owner is KO'd. Generic JSON-authored trap types, arming delay, owner/team policies, placement limit configuration, and broader lifetime tests remain open.
+Match owns a fixed four-slot, value-only trap pool. Active trap state contains owner slot, AABB bounds, damage/knockback, lifetime, and per-player rehit ticks; it is included in Match Snapshot v12, restore validation, and state hash. Kaelen's 3-Heat Ember Burst spawns a 60-tick Flame Ring with a 15-tick rehit cooldown, and traps persist after their owner is KO'd. Generic JSON-authored trap types, arming delay, owner/team policies, placement-limit configuration, and broader lifetime tests remain open.
 
-## 11. Counters and reflectors
-MISSING in P3. Target design: counter window = N ticks; qualifying hits are negated and trigger a retaliation; counters lose to grabs. Reflector active ticks are authored in fighter data.
+## 11. Counters and reflectors (PARTIALLY IMPLEMENTED)
+Counter activates through Special+Shield, negates a qualifying melee/projectile hit, and stuns the attacker while granting Surge to the defender; Grab bypasses Counter. Reflector activates through ForwardTilt+Shield and redirects incoming projectiles by reversing velocity and transferring projectile ownership, with a bounded reflect count. Active windows/cooldowns and state are runtime-backed and snapshot-tested. Per-fighter authored timing and full interaction/balance coverage remain open.
 
 ## 12. Priority and clanking
 Initial rules are implemented for two simultaneous fighters: directly overlapping active hitboxes with a damage difference >= 9 cancel the weaker swing while the stronger swing continues; otherwise both swings are cancelled into a 10-tick recovery using the current Hitstun lock state. Reciprocal contacts whose hitboxes do not collide can trade. The Hitstun reuse is functional but a dedicated Clank animation/state remains a presentation follow-up.
@@ -59,7 +59,7 @@ Sources: respawn (90 ticks VERIFIED as 1.5 s), dodge, specific move frames, ledg
 Combos are not guaranteed: hitstun and DI make true combos rare at higher %. Implemented staleness: a successfully connecting move is appended once per swing to an eight-entry per-fighter history; each previous occurrence reduces the next use's damage by 5%, with a 60% floor. The multiplier is captured when the swing starts, so all hit groups in a multi-hit move use the same value. History and the in-progress multiplier are included in Fighter snapshots and Match state hash.
 
 ## 15. Data representation
-Moves are intended to be stored as JSON (design target: 19). The schema-1 loader and starter catalog cover 17 moves currently mapped from `AttackId` (including Grab); the stated 19-move target still requires a documented roster decision for two more entries. Match consumes the catalog at runtime. Keyframes support AABB/circle shapes, groups, and optional `min_heat` requirements. Example (Jab, illustrative initial targets):
+Moves are stored as JSON. The current schema-1 catalog contains 19 entries, and all 19 non-sentinel `AttackId` values map to those IDs (`jab2`, `jab3`, and `grab` included). Match loads the shared catalog at runtime. Keyframes support AABB/circle shapes, groups, and optional `min_heat` requirements. Standard move tuning is shared between the two P4 fighters today; per-fighter catalog overrides remain a P4 gap. Example (Jab, illustrative initial targets):
 ```json
 { "id":"jab","category":"ground","startup":4,"active":3,"recovery":9,
   "cancel":{"to":["jab2"],"from":7,"to_tick":13},
@@ -69,4 +69,4 @@ Moves are intended to be stored as JSON (design target: 19). The schema-1 loader
 C++ hooks: `onStart`, `onActive(tick)`, `onHit`, `onEnd` registered by name for unique behavior (05).
 
 ## 16. Tests
-Per move: frame-exact scenario (press at tick 0 -> hitbox appears at tick startup; ends at startup+active; actionable at total). Current coverage includes 17 catalog move entries, Grab hitbox geometry and parsing, heat-gated hitboxes, NAir multi-hit groups, same-tick trades, Jab clank, FSmash priority, eight-move staleness floor/snapshot restore, and Match-level Grab guard bypass, pummel, throw, interruption release, and Snapshot restore. Full priority matrix, projectiles, generic traps, and deterministic multi-branch replay remain open.
+Per move: frame-exact scenario (press at tick 0 -> hitbox appears at startup; ends at startup+active; actionable at total). Current coverage includes 16 representative standard move fixtures plus separate Jab2/Jab3 cancel-chain and Grab runtime tests; fighter-specific scenarios cover charged Ember Burst/Flame Ring, Flare Dash follow-up, Ground Slam, Phoenix heat gating, Stone Guard, Boulder Charge, Rockfall Leap, and Quake Stomp. Combat-resolution tests also cover projectile hit/counter/reflect/clash and reflection ownership transfer. Full priority matrix, generic trap authoring, same-group rehit, and entity-inclusive multi-branch replay remain open.
