@@ -135,6 +135,7 @@ public:
     // Exposes the effective move definition for focused P4 data-overlay tests.
     const data::MoveDefinition* move_definition_for_test(int fighter_index,
                                                           AttackId move) const;
+    std::size_t fighter_move_override_count_for_test(int fighter_index) const;
 
     // Spawn a value-owned, data-authored trap. Returns its slot or -1 when
     // the definition is invalid, the owner's limit is reached, or the pool is full.
