@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Specifies the combat engine, data model and edge cases. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (19-move catalog, hitbox groups, deterministic trades, basic priority/clank, staleness, Grab/Pummel/Throw, bounded projectile pool, Counter/Reflector, Flame Ring trap, and P4 hooks have runtime code and focused tests; generic trap authoring and full phase gates remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (19-move catalog, hitbox groups with snapshot-backed re-hit, deterministic trades, basic priority/clank, staleness, Grab/Pummel/Throw, bounded projectile pool, Counter/Reflector, JSON-authored trap lifecycle, and P4 hooks have runtime code and focused tests; projectile move authoring, exhaustive interactions, and full phase gates remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 04, 05, 19 |
