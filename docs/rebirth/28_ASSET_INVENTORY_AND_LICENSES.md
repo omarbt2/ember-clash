@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 09, 11 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -20,9 +20,9 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 | Category | State |
 |---|---|
 | Existing runtime sprites | procedural C++ Sprite fallback; still used by the renderer |
-| Generated art spike | Generator creates one RGBA atlas per fighter (Kaelen, Torga), 9 clips / 23 frames each; PNG outputs are CI artifacts or local outputs, not committed source assets |
+| Generated art spike | Generator creates one RGBA atlas per fighter (Kaelen, Torga), 47 clip entries / 123 frames each; 31 shared base/defense/reaction clips plus 16 move clips; PNG outputs are CI artifacts or local outputs, not committed source assets |
 | Animation metadata | one generated `anim.json` per fighter; attack timings checked against `assets/data/moves.json`; not yet committed as production assets |
-| Production art | missing; no 47-clip set and no in-game atlas loading |
+| Production art | 47 clip entries exist as low-fidelity prototypes; individually-authored animation quality, runtime integration and visual acceptance are still missing |
 | Audio / arena / UI art | not covered by this spike |
 | Third-party | SDL3 (zlib licence) fetched at build time |
 | Fonts | none selected; choose SIL OFL |
