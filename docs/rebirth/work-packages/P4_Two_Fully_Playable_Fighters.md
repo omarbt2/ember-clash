@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, and all eight Kaelen/Torga special behaviors have runtime code with focused scenarios; per-fighter standard move data, meaningful balance results, manual playtests, and combined-branch CI remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, and all eight Kaelen/Torga special behaviors have runtime code with focused scenarios; per-fighter standard move data and supervised human playtests remain open; current v14 trap-lifecycle CI is still pending) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
