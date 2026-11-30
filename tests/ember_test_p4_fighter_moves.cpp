@@ -15,11 +15,12 @@ int main() {
         match.move_definition_for_test(1, AttackId::ForwardTilt);
     assert(kaelen_ftilt != nullptr);
     assert(torga_ftilt != nullptr);
-    assert(kaelen_ftilt->startup == torga_ftilt->startup);
+    assert(kaelen_ftilt->startup == 8);
+    assert(torga_ftilt->startup == 10);
     assert(kaelen_ftilt->active == torga_ftilt->active);
-    assert(kaelen_ftilt->recovery == torga_ftilt->recovery);
+    assert(torga_ftilt->recovery > kaelen_ftilt->recovery);
     assert(kaelen_ftilt->hitboxes[0].damage == 9);
-    assert(torga_ftilt->hitboxes[0].damage == 10);
+    assert(torga_ftilt->hitboxes[0].damage == 9);
     assert(kaelen_ftilt->hitboxes[0].offset_x != torga_ftilt->hitboxes[0].offset_x);
 
     // Kaelen overrides UAir while Torga falls back to the shared catalog.
