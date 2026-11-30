@@ -6,7 +6,7 @@ for Kaelen and Torga. Running it creates the two atlas PNGs and animation JSON
 under `assets/fighters/`; CI also publishes the generated files as the
 `ember-clash-p5-art-spike` workflow artifact.
 
-- 384x256 transparent RGBA atlases, 64x64 cells, 23 frames per fighter.
+- 384x1344 transparent RGBA atlases, 64x64 cells, 123 frames per fighter (2.06 MiB decoded RGBA per atlas).
 - Forty-seven animation clips per fighter: 31 base/defense/reaction clips and 16 move clips generated from the project's move catalog. The PNGs are generated at build/CI time rather than checked in as binary assets. The silhouettes/poses are still prototype-level shared visual styles, not final unique animation artwork.
 - Attack clip timings are checked against `assets/data/moves.json`:
   Jab 11 ticks, Forward Tilt 25 ticks and Forward Smash 46 ticks.
@@ -35,16 +35,9 @@ requirements, attack durations and event markers. Schema v1 remains supported.
 python3 tools/validate_art_assets.py assets/manifest.json --release
 ```
 
-That command is expected to fail for these prototype assets: the license field
-is deliberately marked `UNLICENSED - owner approval required`, and only 9 of
-47 required clips exist. Do not change that marker to a permissive license
-without explicit owner review.
+That command is expected to fail for these prototype assets because the license field is deliberately marked `UNLICENSED - owner approval required` and has no `approved: true` authorization. The 47 clip names are structurally present, but do not represent 47 individually polished animations. Do not change the license marker or approval flag without explicit owner/legal review.
 
 ## Current limits
 
-These atlases are generated original geometric pixel-art prototypes, not
-finished fighter art. They are **not loaded by the C++ renderer yet**; the
-runtime continues using `Sprite::build_animation_strip`. No A/B production
-method decision has been made (D-004 remains OPEN), no 47-clip set exists, and
-there is no in-game hitbox overlay or visual acceptance evidence. The spike is
+These atlases are generated geometric pixel-art prototypes, not finished fighter art. The 47 clip entries reuse shared pose styles for several actions and still need unique authored animation, visual cleanup and hitbox alignment review. They are **not loaded by the C++ renderer yet**; runtime continues using `Sprite::build_animation_strip`. No A/B production method decision has been made (D-004 remains OPEN), and there is no in-game atlas loader, hitbox overlay or display-based acceptance evidence. The spike is
 a pipeline/data-format deliverable, not a P5 completion claim.
