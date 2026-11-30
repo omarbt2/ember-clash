@@ -77,6 +77,20 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: ctest --test-dir build --output-on-failure
 
+      - name: Run deterministic P4 matchup balance sample
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p build/reports
+          ./build/bin/ember_matchup_sim --matches 100 --max-ticks 5400 | tee build/reports/p4-matchup-100.txt
+      - name: Upload P4 matchup balance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ember-clash-p4-matchup-100
+          path: build/reports/p4-matchup-100.txt
+          if-no-files-found: error
+
   windows-msvc:
     name: Windows Release build and tests
     runs-on: windows-2022
