@@ -125,7 +125,9 @@ int main() {
         tick(match, input);
         for (int i = 0; i < 12; ++i) tick(match, input);
 
-        assert(match.fighter(0).damage_percent() == 3);
+        // Kaelen's catalog Jab deals 3%; Torga's fighter-specific override
+        // deals 4%. The simultaneous trade must preserve both authored values.
+        assert(match.fighter(0).damage_percent() == 4);
         assert(match.fighter(1).damage_percent() == 3);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Hitstun);
