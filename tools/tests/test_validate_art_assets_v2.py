@@ -15,9 +15,9 @@ def chunk(kind: bytes, data: bytes) -> bytes:
 
 
 def png(path: Path, rgba: bytes) -> None:
-    rows = b"".join(b"\\x00" + rgba[y * 8:(y + 1) * 8] for y in range(2))
+    rows = b"".join(b"\x00" + rgba[y * 8:(y + 1) * 8] for y in range(2))
     ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)
-    path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
                      + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
