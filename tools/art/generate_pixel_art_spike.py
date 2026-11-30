@@ -20,7 +20,7 @@ BASE_CLIPS = [
     ("fsmash_charge", [5,5], True, None, None), ("usmash_charge", [5,5], True, None, None),
     ("dsmash_charge", [5,5], True, None, None),
     ("shield", [4,4], True, None, None), ("parry", [2,4], False, None, None),
-    ("dodge", [3,3,4], False, None, None), ("grab", [4,4,6], False, None, None),
+    ("dodge", [3,3,4], False, None, None), ("grab", [6,3,24], False, "grab", 1),
     ("pummel", [3,3], True, None, None),
     ("throw_f", [5,4,10], False, None, None), ("throw_b", [5,4,10], False, None, None),
     ("throw_u", [5,4,10], False, None, None), ("throw_d", [5,4,10], False, None, None),
@@ -49,6 +49,9 @@ EXPECTED_MOVE_IDS = frozenset({
     "fair", "bair", "uair", "dair", "special_n", "special_s", "special_u",
     "special_d",
 })
+EXTRA_CATALOG_MOVE_IDS = frozenset({"grab", "jab2", "jab3"})
+# Jab2/Jab3 reuse the Jab visual. Grab remains a base clip, but its frame timing
+# is now checked against the real Grab move definition in the shared catalog.
 
 
 def build_clip_specs(root: Path):
@@ -58,10 +61,11 @@ def build_clip_specs(root: Path):
         raise ValueError(f"Invalid move catalog: {catalog_path}")
     move_entries = catalog["moves"]
     move_ids = [move.get("id") for move in move_entries if isinstance(move, dict)]
-    if len(move_ids) != 16 or set(move_ids) != EXPECTED_MOVE_IDS:
+    expected_catalog_ids = EXPECTED_MOVE_IDS | EXTRA_CATALOG_MOVE_IDS
+    if len(move_ids) != 19 or set(move_ids) != expected_catalog_ids:
         actual = set(move_ids)
-        missing = sorted(EXPECTED_MOVE_IDS - actual)
-        unexpected = sorted(actual - EXPECTED_MOVE_IDS)
+        missing = sorted(expected_catalog_ids - actual)
+        unexpected = sorted(actual - expected_catalog_ids)
         raise ValueError(
             f"Move catalog IDs do not match the fighter animation contract; "
             f"missing={missing}, unexpected={unexpected}, entries={len(move_entries)}")
@@ -69,11 +73,18 @@ def build_clip_specs(root: Path):
     seen = {item[0] for item in specs}
     for move in move_entries:
         move_id = move["id"]
-        if move_id in seen:
-            raise ValueError(f"Duplicate animation clip id: {move_id}")
         durations = [move["startup"], move["active"], move["recovery"]]
         if any(not isinstance(value, int) or value < 1 for value in durations):
             raise ValueError(f"Move {move_id} needs positive startup/active/recovery ticks")
+        if move_id == "grab":
+            grab_spec = next((item for item in specs if item[0] == "grab"), None)
+            if grab_spec is None or grab_spec[1] != durations:
+                raise ValueError("Grab base clip timing must match the move catalog")
+            continue
+        if move_id in ("jab2", "jab3"):
+            continue
+        if move_id in seen:
+            raise ValueError(f"Duplicate animation clip id: {move_id}")
         specs.append((move_id, durations, False, move_id, 1))
         seen.add(move_id)
     if len(specs) != 47:
@@ -210,6 +221,8 @@ def generate(root: Path) -> None:
                 events=["hit_active_start","sfx_attack","vfx_impact"] if event_frame==i else []
                 frames.append({"x":x,"y":y,"w":CELL,"h":CELL,"duration_ticks":duration,"anchor":dict(ANCHOR),"events":events}); cursor+=1
             clips[name]={"fps":60,"loop":loop,"frames":frames,**({"move_id":move_id} if move_id else {})}
+            if name == "jab":
+                clips[name]["move_aliases"] = ["jab2", "jab3"]
         atlas.save(folder/"atlas.png",format="PNG",optimize=True,compress_level=9)
         animation={"version":1,"atlas_id":fid,"texture_size":[COLS*CELL,rows*CELL],"cell_size":CELL,"anchor_space":"frame-local-pixels","clips":clips}
         (folder/"anim.json").write_text(json.dumps(animation,indent=2)+"\n",encoding="utf-8")

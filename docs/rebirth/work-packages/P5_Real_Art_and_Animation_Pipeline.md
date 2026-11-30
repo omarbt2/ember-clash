@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Scope, implementation record and acceptance plan for P5. This document does not itself prove phase completion. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (two 47-clip / 123-frame prototype atlases and schema-v2 validator; no runtime integration or production art) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (two 47-clip / 123-frame prototype atlases, schema-v2 validator, and 19-entry move-catalog compatibility; no runtime integration or production art) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P1, P4 |
 | Related | 24, 26 |
@@ -27,7 +27,7 @@ Art spike (09 s3) and go/no-go, atlas loader, animation system, VFX system, 2 fi
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
 
 ## Ordered task breakdown
-1. **Prototype spike (PARTIALLY DONE):** deterministic original pixel-art atlases for Kaelen and Torga, with 47 clip entries / 123 frames per fighter.
+1. **Prototype spike (PARTIALLY DONE):** deterministic original pixel-art atlases for Kaelen and Torga, with 47 clip entries / 123 frames per fighter. The 19-entry gameplay catalog maps Grab to its dedicated clip and Jab2/Jab3 to the shared Jab visual.
 2. **D-004 method comparison (OPEN):** the procedural prototype is a pipeline exercise, not the Blender-vs-layered-2D comparison. Try both A and B before selecting production.
 3. **Atlas/anim.json runtime loader (NOT STARTED):** PNG/JSON are generated and validated, but C++ Renderer still uses the procedural Sprite fallback.
 4. **Bake/validate scripts (PARTIALLY DONE):** schema-v2 validator and reproducible Pillow generator exist; export/premultiplied-alpha/frame-timing checks are automated.
@@ -50,7 +50,7 @@ Automated: schema-v1/v2 manifest tests, PNG CRC/decode/premultiplied-alpha tests
 ## Current implementation evidence (2026-11-30)
 - [x] Deterministic Kaelen/Torga prototype atlases generated (47 clip entries, 123 frames each; 384x1344 RGBA8, 2.06 MiB decoded per atlas).
 - [x] Animation JSON includes fixed feet anchors and tick durations.
-- [x] All 16 move clips derive startup/active/recovery durations from the move catalog; Jab / FTilt / FSmash timing examples are 11 / 25 / 46 ticks.
+- [x] All 16 move-specific clips derive startup/active/recovery durations from the move catalog; Grab also links to its catalog timing, while Jab2/Jab3 reuse the Jab visual through validated aliases.
 - [x] Schema-v2 validator checks PNG CRCs, RGBA8 premultiplied alpha, atlas memory, frame bounds, anchors, empty cells, event markers and move timing.
 - [x] Python manifest tests and clean-directory generator validation are wired into GitHub Actions; latest run 46375937167 passed the art pipeline, Linux Release + 33/33 CTest, Windows Release + 33/33 CTest, WebAssembly Release, and docs consistency.
 - [ ] Production art style approved; D-004 method A/B spike completed.
