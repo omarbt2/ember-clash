@@ -210,6 +210,22 @@ if (const char* executable_base = SDL_GetBasePath()) {
     if (!move_catalog_loaded_) {
         Logger::warn("Move content unavailable; using legacy attack hitboxes: " + content_error.message);
     }
+
+    const std::array<const char*, 2> fighter_catalog_paths{
+        "assets/data/fighters/kaelen.json",
+        "assets/data/fighters/torga.json"
+    };
+    for (std::size_t i = 0; i < fighter_catalog_paths.size(); ++i) {
+        data::ContentError fighter_error;
+        const std::string fighter_path = data::resolve_content_asset_path(
+            fighter_catalog_paths[i], {}, executable_directory, source_directory);
+        fighter_move_overrides_loaded_[i] = data::load_move_catalog(
+            fighter_path, fighter_move_overrides_[i], fighter_error);
+        if (!fighter_move_overrides_loaded_[i]) {
+            Logger::warn("Fighter move overrides unavailable for index " + std::to_string(i)
+                         + ": " + fighter_error.message);
+        }
+    }
     reset();
     // M4 default: P1 is human-controlled, P2 is the bot. The future
     // difficulty-select screen will swap this; the harness can override it
@@ -218,6 +234,39 @@ if (const char* executable_base = SDL_GetBasePath()) {
 }
 
 Match::~Match() = default;
+
+const data::MoveDefinition* Match::find_move_for_slot(int fighter_index,
+                                                       AttackId move) const {
+    if (fighter_index >= 0 && fighter_index < kFighterCount) {
+        const std::size_t fighter_id_index = static_cast<std::size_t>(
+            fighter_ids_[static_cast<std::size_t>(fighter_index)]);
+        if (fighter_id_index < fighter_move_overrides_.size()
+            && fighter_move_overrides_loaded_[fighter_id_index]) {
+            if (const data::MoveDefinition* override_move =
+                    find_move(fighter_move_overrides_[fighter_id_index], move)) {
+                return override_move;
+            }
+        }
+    }
+    return move_catalog_loaded_ ? find_move(move_catalog_, move) : nullptr;
+}
+
+std::uint64_t Match::fighter_move_hash_for_id(FighterId fighter_id) const {
+    const std::size_t index = static_cast<std::size_t>(fighter_id);
+    if (index >= fighter_move_overrides_.size()
+        || !fighter_move_overrides_loaded_[index]) return 0;
+    return fighter_move_overrides_[index].content_hash;
+}
+
+std::uint64_t Match::fighter_move_hash_for_slot(int fighter_index) const {
+    if (fighter_index < 0 || fighter_index >= kFighterCount) return 0;
+    return fighter_move_hash_for_id(fighter_ids_[static_cast<std::size_t>(fighter_index)]);
+}
+
+const data::MoveDefinition* Match::move_definition_for_test(
+    int fighter_index, AttackId move) const {
+    return find_move_for_slot(fighter_index, move);
+}
 
 void Match::reset() {
     arena_.reset(arena_id_);
@@ -528,7 +577,7 @@ void Match::update(const InputManager& input) {
         if (combat.jab_pressed && self.state() == Fighter::State::Attacking
             && move_catalog_loaded_) {
             const data::MoveDefinition* current_move =
-                find_move(move_catalog_, self.current_attack_id());
+                find_move_for_slot(i, self.current_attack_id());
             if (current_move != nullptr && current_move->has_cancel
                 && self.attack_frame() >= current_move->cancel.from_tick
                 && self.attack_frame() <= current_move->cancel.to_tick) {
@@ -799,7 +848,7 @@ void Match::update(const InputManager& input) {
         // future fighters and moves without another Match special-case.
         if (move_catalog_loaded_) {
             const data::MoveDefinition* authored =
-                find_move(move_catalog_, pending.move);
+                find_move_for_slot(a, pending.move);
             if (authored != nullptr && authored->has_trap
                 && attacker.attack_frame() == authored->trap.spawn_tick
                 && pending.heat_stacks >= authored->trap.min_heat) {
@@ -982,7 +1031,7 @@ void Match::update(const InputManager& input) {
             }
         } else {
             const data::MoveDefinition* move = move_catalog_loaded_
-                ? find_move(move_catalog_, pending.move) : nullptr;
+                ? find_move_for_slot(a, pending.move) : nullptr;
             if (move != nullptr) {
                 pending.hitboxes = data::hitboxes_at_tick(
                     *move, attacker.attack_frame(), attacker.body(), pending.facing,
@@ -1295,6 +1344,10 @@ Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
     snapshot.version = 14;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
+    for (int slot = 0; slot < kFighterCount; ++slot) {
+        snapshot.fighter_move_content_hash[static_cast<std::size_t>(slot)] =
+            fighter_move_hash_for_slot(slot);
+    }
     snapshot.arena_id = arena_id_;
     snapshot.traps = traps_;
     snapshot.projectiles = projectiles_;
@@ -1325,7 +1378,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 14
+    if (snapshot.version != 15
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -1410,7 +1463,9 @@ bool Match::restore_state(const Snapshot& snapshot) {
         if (static_cast<int>(fighter_snapshot.fighter_id)
                 < static_cast<int>(FighterId::KaelenAshforge)
             || static_cast<int>(fighter_snapshot.fighter_id)
-                > static_cast<int>(FighterId::TorgaStonehide)) {
+                > static_cast<int>(FighterId::TorgaStonehide)
+            || snapshot.fighter_move_content_hash[static_cast<std::size_t>(i)]
+                != fighter_move_hash_for_id(fighter_snapshot.fighter_id)) {
             return false;
         }
         candidate_fighters[static_cast<std::size_t>(i)] =
@@ -1490,6 +1545,8 @@ std::uint64_t Match::state_hash() const {
     // Content identity is simulation-relevant: matching frame state with a
     // different move catalog must not be treated as a replay-equivalent state.
     mix64(move_catalog_loaded_ ? move_catalog_.content_hash : 0);
+    for (int slot = 0; slot < kFighterCount; ++slot)
+        mix64(fighter_move_hash_for_slot(slot));
 
     // --- Arena data ---
     mix32(static_cast<std::uint32_t>(arena_.id()));
