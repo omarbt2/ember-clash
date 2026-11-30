@@ -89,6 +89,10 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
 // Finds the catalog in launch working-directory, executable-directory, then
 // source-tree order. If no candidate exists, returns the working-directory
 // candidate so load_move_catalog reports the expected path in its error.
+std::string resolve_content_asset_path(std::string_view relative_asset_path,
+                                        std::string_view working_directory,
+                                        std::string_view executable_directory,
+                                        std::string_view source_directory);
 std::string resolve_move_catalog_path(std::string_view working_directory,
                                       std::string_view executable_directory,
                                       std::string_view source_directory);
