@@ -29,7 +29,7 @@ int main() {
             3, 90, 2, 2, 8, 30, 0, 10, 1, 2, false) == -1);
 
         Match::Snapshot checkpoint = match.capture_state();
-        assert(checkpoint.version == 14);
+        assert(checkpoint.version == 15);
         const Match::TrapState& saved = checkpoint.traps[static_cast<std::size_t>(slot)];
         assert(saved.active && saved.owner_index == 0);
         assert(saved.angle == 90);
