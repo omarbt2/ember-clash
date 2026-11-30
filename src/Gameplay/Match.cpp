@@ -268,6 +268,15 @@ const data::MoveDefinition* Match::move_definition_for_test(
     return find_move_for_slot(fighter_index, move);
 }
 
+std::size_t Match::fighter_move_override_count_for_test(int fighter_index) const {
+    if (fighter_index < 0 || fighter_index >= kFighterCount) return 0;
+    const std::size_t fighter_id_index = static_cast<std::size_t>(
+        fighter_ids_[static_cast<std::size_t>(fighter_index)]);
+    if (fighter_id_index >= fighter_move_overrides_.size()
+        || !fighter_move_overrides_loaded_[fighter_id_index]) return 0;
+    return fighter_move_overrides_[fighter_id_index].moves.size();
+}
+
 void Match::reset() {
     arena_.reset(arena_id_);
     traps_.fill(TrapState{});
