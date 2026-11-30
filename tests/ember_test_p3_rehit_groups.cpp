@@ -15,7 +15,7 @@ int main() {
     assert(match.fighter(0).has_hit_group(17));
     const Match::Snapshot checkpoint = match.capture_state();
     const std::uint64_t checkpoint_hash = match.state_hash();
-    assert(checkpoint.version == 14);
+    assert(checkpoint.version == 15);
     assert(checkpoint.fighters[0].hit_group_rehit_ticks[17] == 3);
     assert(match.restore_state(checkpoint));
     assert(match.state_hash() == checkpoint_hash);
