@@ -113,7 +113,7 @@ bool parse_hitbox(const Value& value, int startup, int active,
                   std::vector<std::string>& warnings) {
     if (value.as_object() == nullptr) return fail(error, source, path + ": expected object");
     collect_unknown_fields(value, {"t0", "t1", "shape", "off", "size", "damage",
-                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "min_heat", "fx"},
+                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "min_heat", "fx", "rehit_ticks"},
                            path, warnings);
     if (!read_integer(value, "t0", startup, startup + active - 1, out.t0, error, source, path) ||
         !read_integer(value, "t1", startup, startup + active - 1, out.t1, error, source, path)) return false;
@@ -147,6 +147,16 @@ bool parse_hitbox(const Value& value, int startup, int active,
             return fail(error, source, path + ".min_heat: expected integer in range [0, 3]");
         }
         out.min_heat = static_cast<int>(*number);
+    }
+
+    if (const Value* rehit = value.find("rehit_ticks")) {
+        const double* number = rehit->as_number();
+        if (number == nullptr || !std::isfinite(*number)
+            || std::floor(*number) != *number || *number < 0.0
+            || *number > 300.0) {
+            return fail(error, source, path + ".rehit_ticks: expected integer in range [0, 300]");
+        }
+        out.rehit_ticks = static_cast<int>(*number);
     }
 
     if (const Value* effect = value.find("fx")) {
@@ -186,6 +196,19 @@ bool parse_move(const Value& value, MoveDefinition& out,
         if (!parse_hitbox((*hitboxes)[i], out.startup, out.active, keyframe,
                           error, source, path + ".hitboxes[" + std::to_string(i) + "]", warnings)) return false;
         out.hitboxes.push_back(std::move(keyframe));
+    }
+
+    // A hit group has one cooldown policy across all of its keyframes.
+    std::array<bool, 256> group_has_policy{};
+    std::array<int, 256> group_rehit_policy{};
+    for (const HitboxKeyframe& keyframe : out.hitboxes) {
+        const std::size_t group = static_cast<std::size_t>(keyframe.group);
+        if (group_has_policy[group]
+            && group_rehit_policy[group] != keyframe.rehit_ticks) {
+            return fail(error, source, path + ".hitboxes: all keyframes in a group must use the same rehit_ticks");
+        }
+        group_has_policy[group] = true;
+        group_rehit_policy[group] = keyframe.rehit_ticks;
     }
 
     if (const Value* cancel = value.find("cancel")) {

@@ -25,6 +25,7 @@ struct HitboxKeyframe {
     int group = 0;
     int min_heat = 0; // P4: optional fighter-hook gate for a hitbox keyframe.
     std::string effect;
+    int rehit_ticks = 0; // P3: 0 = once per swing; positive = re-hit cooldown.
 };
 
 struct CancelWindow {

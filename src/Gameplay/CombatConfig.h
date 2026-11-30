@@ -154,6 +154,9 @@ inline constexpr int kReflectorCooldownTicks = 90;
 inline constexpr int kProjectileMaxLifetimeTicks = 600;
 inline constexpr int kMaxProjectileReflects = 2;
 
+// P3: maximum content-authored hit-group re-hit cooldown.
+inline constexpr int kMaxMoveRehitTicks = 300;
+
 // P3: direct active-hitbox collisions.
 inline constexpr int kClankPriorityThreshold = 9;
 inline constexpr int kClankRecoveryTicks = 10;

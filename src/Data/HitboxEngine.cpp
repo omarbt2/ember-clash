@@ -58,6 +58,7 @@ std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
         hitbox.hitstun = keyframe.hitstun;
         hitbox.group = keyframe.group;
         hitbox.min_heat = keyframe.min_heat;
+        hitbox.rehit_ticks = keyframe.rehit_ticks;
         active.push_back(hitbox);
     }
     return active;

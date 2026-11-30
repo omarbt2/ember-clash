@@ -17,6 +17,7 @@ struct ActiveHitbox {
     int hitstun = 0;
     int group = 0;
     int min_heat = 0;
+    int rehit_ticks = 0;
 };
 
 // Evaluates inclusive move-local keyframe windows for one simulation tick.
