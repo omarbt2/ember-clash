@@ -31,7 +31,7 @@ The validator checks PNG chunk CRCs, RGBA8 decoding, premultiplied alpha,
 4096x4096 / 16 MiB limits, frame bounds, non-empty frames, anchors, clip
 requirements, attack durations and event markers. Schema v1 remains supported.
 
-`--release` enables the stricter 47-clip and license approval gate:
+`--release` enables the stricter 47-clip and license approval gate. A release manifest must include `license.approved: true` after real owner/legal review; a non-empty license label alone is not enough:
 
 ```sh
 python3 tools/validate_art_assets.py assets/manifest.json --release
