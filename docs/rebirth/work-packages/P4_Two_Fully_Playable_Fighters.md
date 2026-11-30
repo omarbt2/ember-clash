@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (profiles, Forge Heat, charged Ember Burst/Flame Ring, max-Heat Phoenix follow-up, and Torga's Stone Guard/Boulder Charge/Rockfall Leap/Quake Stomp are implemented; Kaelen's remaining specials and balance remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, and all eight Kaelen/Torga special behaviors have runtime code with focused scenarios; per-fighter standard move data, meaningful balance results, manual playtests, and combined-branch CI remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -35,7 +35,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
-`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, charged Ember Burst/Flame Ring, heat-gated Rising Phoenix follow-up, Stone Guard charge/release, Boulder Charge wall/ledge stop, Rockfall Leap descent/landing impact, Quake Stomp, and focused P4 tests; `assets/data/fighters` and `tools/matchup_sim` remain open.
+`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, Kaelen's charged Ember Burst/Flame Ring, Flare Dash follow-up/trail, heat-gated Rising Phoenix follow-up, and Ground Slam dive/landing shockwave; Torga's Stone Guard charge/release, Boulder Charge, Rockfall Leap, and Quake Stomp; focused P4 tests; `tools/matchup_sim` is implemented and registered as a CTest smoke target. `assets/data/fighters` and per-fighter standard-move overrides remain open.
 
 ## Technical references
 Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
@@ -44,10 +44,10 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Targeted tests cover Forge Heat caps/decay/consumption, charged Ember Burst with Heat scaling and mid-charge Snapshot restore, max-Heat Flame Ring spawn/lifetime/rehit/Snapshot restore, Torga armor threshold/stamina/break/regeneration, Stone Guard hold/release damage and Snapshot restore, Quake Stomp/Boulder Charge/Rockfall Leap damage scenarios, profile movement, and max-heat Phoenix keyframe gating. Boulder wall/ledge termination still needs dedicated fixture coverage. Full SDL-linked Release build/CTest, matchup sim, Windows/WASM, and manual playtests remain UNVERIFIED pending CI.
+Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst, Flame Ring lifetime/rehit/Snapshot; Flare Dash's 10-tick follow-up window and trail; Phoenix's Heat-3 follow-up gate; grounded and airborne Ground Slam landing shockwave; Torga armor/Stone Guard, Quake Stomp, Boulder Charge hit and ledge-stop fixture, and Rockfall Leap; profile movement/weight; and P3 combat resolution. The Boulder wall-stop branch has no dedicated fixture. `ember_matchup_sim` is registered in CTest as only a 2-match / 1,200-tick smoke run, not the G4 40–60% balance gate. Per-fighter standard move catalogs under `assets/data/fighters`, a meaningful 50+ match balance run, supervised 1v1 playtests, and post-fix Release + CTest on this combined branch remain UNVERIFIED.
 
 ## Latest implementation evidence
-[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md).
+[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md).
 
 ## Acceptance checklist
 - [ ] all moves reachable; 40-60% win rate band
