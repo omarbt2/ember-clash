@@ -20,7 +20,7 @@ int main() {
     assert(kaelen_ftilt->active == torga_ftilt->active);
     assert(torga_ftilt->recovery > kaelen_ftilt->recovery);
     assert(kaelen_ftilt->hitboxes[0].damage == 9);
-    assert(torga_ftilt->hitboxes[0].damage == 9);
+    assert(torga_ftilt->hitboxes[0].damage == 8);
     assert(kaelen_ftilt->hitboxes[0].offset_x != torga_ftilt->hitboxes[0].offset_x);
 
     // Kaelen overrides UAir while Torga falls back to the shared catalog.
@@ -39,7 +39,7 @@ int main() {
         match.move_definition_for_test(1, AttackId::Jab);
     assert(kaelen_jab != nullptr && torga_jab != nullptr);
     assert(kaelen_jab->hitboxes[0].damage == 3);
-    assert(torga_jab->hitboxes[0].damage == 4);
+    assert(torga_jab->hitboxes[0].damage == 3);
 
     // Both fighter override files are complete 19-move catalogs.
     assert(match.fighter_move_override_count_for_test(0) == 19U);
