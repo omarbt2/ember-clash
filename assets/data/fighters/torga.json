@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "moves": [
+    {
+      "id": "jab",
+      "category": "ground",
+      "startup": 3,
+      "active": 2,
+      "recovery": 6,
+      "hitboxes": [
+        {
+          "t0": 3, "t1": 4, "shape": "aabb",
+          "off": [28, 22], "size": [38, 19],
+          "damage": 4, "angle": 20, "base_kb": 5,
+          "kb_scale": 5, "hitstun": 13, "group": 0,
+          "fx": "torga_stone_fist"
+        }
+      ]
+    },
+    {
+      "id": "ftilt",
+      "category": "ground",
+      "startup": 8,
+      "active": 3,
+      "recovery": 14,
+      "hitboxes": [
+        {
+          "t0": 8, "t1": 10, "shape": "aabb",
+          "off": [22, 9], "size": [44, 28],
+          "damage": 10, "angle": 18, "base_kb": 8,
+          "kb_scale": 8, "hitstun": 19, "group": 0,
+          "fx": "torga_quarry_swing"
+        }
+      ]
+    },
+    {
+      "id": "fsmash",
+      "category": "ground",
+      "startup": 16,
+      "active": 4,
+      "recovery": 26,
+      "hitboxes": [
+        {
+          "t0": 16, "t1": 19, "shape": "aabb",
+          "off": [18, 8], "size": [58, 38],
+          "damage": 17, "angle": 28, "base_kb": 14,
+          "kb_scale": 13, "hitstun": 30, "group": 0,
+          "fx": "torga_quarry_break"
+        }
+      ]
+    }
+  ]
+}
