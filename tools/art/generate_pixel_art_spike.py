@@ -68,6 +68,71 @@ PAL = {
  "torga": {"ink":(24,31,31,255),"dark":(54,69,68,255),"body":(104,120,104,255),"light":(154,164,128,255),"metal":(91,103,111,255),"glow":(225,111,53,255)},
 }
 
+def draw_action_marks(d: ImageDraw.ImageDraw, palette: dict, clip: str, phase: int) -> None:
+    """Add per-action accents so clips are easier to distinguish at game scale."""
+    glow, light = palette["glow"], palette["light"]
+    active = phase == 1
+    directional = {
+        "jab": ((86, 60), (124, 53)), "ftilt": ((80, 72), (124, 35)),
+        "utilt": ((64, 59), (80, 7)), "dtilt": ((68, 95), (122, 103)),
+        "fsmash": ((70, 82), (126, 42)), "usmash": ((57, 59), (73, 3)),
+        "dsmash": ((10, 91), (124, 91)), "fair": ((80, 72), (126, 29)),
+        "bair": ((56, 70), (5, 42)), "uair": ((62, 59), (82, 5)),
+        "dair": ((70, 67), (80, 124)),
+    }
+    if clip in directional:
+        a, b = directional[clip]
+        mid = ((a[0]+b[0])//2, (a[1]+b[1])//2)
+        if active:
+            d.line((a, mid, b), fill=glow, width=4)
+            d.line((mid[0]-3, mid[1]-5, mid[0]+5, mid[1]+4), fill=light, width=2)
+        else:
+            d.line((a, mid), fill=light, width=2)
+    elif clip == "nair":
+        d.arc((19, 17, 116, 116), 15, 345, fill=glow if active else light, width=4 if active else 2)
+    elif clip == "special_n":
+        d.ellipse((19, 20, 116, 117), outline=glow, width=4 if active else 2)
+        if active: d.ellipse((34, 35, 101, 102), outline=light, width=2)
+    elif clip == "special_s":
+        for y in (42, 58, 74): d.line((6, y+7, 43, y, 88, y+3, 126, y-8), fill=glow, width=3 if active else 1)
+    elif clip == "special_u":
+        d.arc((24, 3, 108, 116), 200, 340, fill=glow, width=4 if active else 2)
+    elif clip == "special_d":
+        d.arc((4, 72, 124, 134), 185, 355, fill=glow, width=4 if active else 2)
+    elif clip.endswith("_charge"):
+        d.arc((25, 14, 111, 116), 195, 345, fill=glow, width=2 + phase)
+    elif clip == "shield":
+        d.ellipse((21, 12, 108, 120), outline=glow, width=3)
+    elif clip == "parry":
+        if active:
+            for x, y in ((65, 8), (116, 58), (65, 113), (13, 58)):
+                d.line((65, 58, x, y), fill=glow, width=3)
+    elif clip == "dodge":
+        for y in (43, 59, 75): d.line((4, y+9, 45, y), fill=light, width=2)
+    elif clip == "grab":
+        d.line((76, 60, 102, 58, 124, 53), fill=light, width=4)
+    elif clip == "pummel":
+        d.polygon([(100,47),(107,57),(120,54),(113,65),(120,75),(107,70),(99,81),(96,67),(86,60)], outline=glow)
+    elif clip.startswith("throw_"):
+        end = {"throw_f":(125,61), "throw_b":(4,61), "throw_u":(65,4), "throw_d":(65,125)}[clip]
+        if active: d.line((65,60,end[0],end[1]), fill=glow, width=4)
+    elif clip in ("hit_light", "hit_heavy", "knockback"):
+        r = 12 if clip == "hit_light" else 20
+        d.ellipse((80-r,55-r,80+r,55+r), outline=glow, width=3)
+    elif clip == "land":
+        d.arc((4,100,124,134), 190, 350, fill=glow, width=3)
+    elif clip == "double_jump":
+        d.polygon([(98,15),(102,29),(116,34),(102,39),(98,53),(93,39),(79,34),(93,29)], fill=glow)
+    elif clip in ("fall", "fast_fall"):
+        width = 3 if clip == "fast_fall" else 2
+        for x in (24, 43, 92, 109): d.line((x,8,x-7,34), fill=light, width=width)
+    elif clip == "surge_activate":
+        d.ellipse((10,9,120,120), outline=glow, width=4)
+    elif clip in ("victory", "defeat", "respawn"):
+        for x,y in ((18,21),(111,28),(18,88),(110,94)):
+            d.line((x-5,y,x+5,y), fill=glow, width=2); d.line((x,y-5,x,y+5), fill=light, width=2)
+
+
 def frame(fid: str, clip: str, phase: int) -> Image.Image:
     p=PAL[fid]; im=Image.new("RGBA",(128,128),(0,0,0,0)); d=ImageDraw.Draw(im)
     style=VISUAL_STYLE.get(clip, clip)
@@ -111,6 +176,7 @@ def frame(fid: str, clip: str, phase: int) -> Image.Image:
         d.line((104,42,119,37),fill=p["glow"],width=2); d.line((107,51,123,51),fill=p["glow"],width=2)
     if style=="hit_light":
         d.line((23,38,14,29),fill=p["glow"],width=3); d.line((98,25,109,18),fill=p["glow"],width=3)
+    draw_action_marks(d, p, clip, phase)
     return im.resize((CELL,CELL),Image.Resampling.NEAREST)
 
 def generate(root: Path) -> None:
