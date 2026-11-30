@@ -1,0 +1,116 @@
+import json
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from validate_art_assets import ValidationError, validate_manifest
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+
+
+def png(path: Path, rgba: bytes) -> None:
+    rows = b"".join(b"\\x00" + rgba[y * 8:(y + 1) * 8] for y in range(2))
+    ihdr = struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)
+    path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr)
+                     + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+class ArtV2Tests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "assets" / "data").mkdir(parents=True)
+        (self.root / "assets" / "fighters").mkdir(parents=True)
+        self.atlas = self.root / "assets" / "fighters" / "kaelen.png"
+        self.anim = self.root / "assets" / "fighters" / "anim.json"
+        self.manifest = self.root / "assets" / "manifest.json"
+        self.moves = self.root / "assets" / "data" / "moves.json"
+        self.rgba = bytes([220, 100, 40, 255] * 4)
+        self._write()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def _write(self, *, duration: int = 11, required=None, rgba=None, anchor=None) -> None:
+        png(self.atlas, self.rgba if rgba is None else rgba)
+        frame = {"x": 0, "y": 0, "w": 2, "h": 2,
+                 "duration_ticks": duration, "anchor": anchor or {"x": 1, "y": 2},
+                 "events": ["hit_active_start"]}
+        animation = {"version": 1, "atlas_id": "kaelen", "texture_size": [2, 2],
+                     "clips": {"jab": {"fps": 60, "loop": False,
+                                       "move_id": "jab", "frames": [frame]}}}
+        self.anim.write_text(json.dumps(animation), encoding="utf-8")
+        self.moves.write_text(json.dumps({"schema": 1, "moves": [
+            {"id": "jab", "startup": 3, "active": 2, "recovery": 6}]}), encoding="utf-8")
+        atlas = {"id": "kaelen", "texture": "assets/fighters/kaelen.png",
+                 "animation": "assets/fighters/anim.json",
+                 "move_catalog": "assets/data/moves.json",
+                 "required_clips": required or ["jab"],
+                 "license": {"creator": "Test", "license": "internal", "source": "fixture"}}
+        self.manifest.write_text(json.dumps({"version": 2, "atlases": [atlas]}), encoding="utf-8")
+
+    def test_valid_rgba_v2_manifest(self) -> None:
+        self.assertIn("RGBA8 premultiplied PNG", validate_manifest(self.manifest)[0])
+
+    def test_rejects_non_premultiplied_alpha(self) -> None:
+        self._write(rgba=bytes([220, 20, 20, 100] * 4))
+        with self.assertRaisesRegex(ValidationError, "premultiplied"):
+            validate_manifest(self.manifest)
+
+    def test_rejects_frame_outside_texture(self) -> None:
+        self._write()
+        data = json.loads(self.anim.read_text())
+        data["clips"]["jab"]["frames"][0]["x"] = 1
+        self.anim.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValidationError, "exceeds"):
+            validate_manifest(self.manifest)
+
+    def test_rejects_invalid_anchor(self) -> None:
+        self._write(anchor={"x": 3, "y": 2})
+        with self.assertRaisesRegex(ValidationError, "outside frame bounds"):
+            validate_manifest(self.manifest)
+
+    def test_rejects_empty_frame(self) -> None:
+        self._write(rgba=bytes([0, 0, 0, 0] * 4))
+        with self.assertRaisesRegex(ValidationError, "fully transparent"):
+            validate_manifest(self.manifest)
+
+    def test_move_duration_must_match_catalog(self) -> None:
+        self._write(duration=10)
+        with self.assertRaisesRegex(ValidationError, "requires 11"):
+            validate_manifest(self.manifest)
+
+    def test_attack_requires_active_event(self) -> None:
+        self._write()
+        data = json.loads(self.anim.read_text())
+        data["clips"]["jab"]["frames"][0]["events"] = []
+        self.anim.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValidationError, "hit_active_start"):
+            validate_manifest(self.manifest)
+
+    def test_requires_requested_clip_set(self) -> None:
+        self._write(required=["jab", "walk"])
+        with self.assertRaisesRegex(ValidationError, "missing required clips"):
+            validate_manifest(self.manifest)
+
+    def test_release_rejects_unapproved_license_and_missing_47(self) -> None:
+        self._write()
+        with self.assertRaisesRegex(ValidationError, "missing required clips"):
+            validate_manifest(self.manifest, release=True)
+
+    def test_rejects_png_crc_corruption(self) -> None:
+        raw = bytearray(self.atlas.read_bytes())
+        raw[29] ^= 0x01
+        self.atlas.write_bytes(raw)
+        with self.assertRaisesRegex(ValidationError, "CRC mismatch"):
+            validate_manifest(self.manifest)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
