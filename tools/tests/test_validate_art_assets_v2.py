@@ -102,6 +102,7 @@ class ArtV2Tests(unittest.TestCase):
     def test_release_requires_all_47_clips(self) -> None:
         self._write()
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        manifest["atlases"][0]["license"]["license"] = "CC0-1.0"
         manifest["atlases"][0]["license"]["approved"] = True
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "missing required clips"):
