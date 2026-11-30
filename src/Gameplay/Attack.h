@@ -4,10 +4,10 @@
 
 namespace ember {
 
-// Identifies an attack. M3 ships a tiny subset (Jab, Forward Tilt, Neutral Air);
-// the other moves from the design brief (Up Smash, Down Smash, Up Air, Special,
-// Recovery Special) will be added in a follow-up. The "None" sentinel is what
-// Fighter::current_attack_id_ holds when no attack is in progress.
+// Identifies a logical attack. The current shared move catalog maps 19
+// non-sentinel AttackId values to schema-1 JSON move definitions; P4 adds
+// fighter-specific behavior through profiles and runtime hooks. "None" is
+// held by Fighter when no attack is in progress.
 enum class AttackId : int {
     None = 0,
     Jab,
@@ -27,14 +27,17 @@ enum class AttackId : int {
     SideSpecial,      // Flare Dash    - dashing strike
     UpSpecial,        // Rising Phoenix- recovery, once per airtime
     DownSpecial,      // Ground Slam   - dive / shockwave
+    Grab,             // grab startup/active/recovery; throw is selected by held player
+    Jab2,              // second hit in the jab string
+    Jab3,              // finisher in the jab string
     Count,
 };
 
 // Platform-agnostic attack intent. Built by InputMap each frame from
-// whatever input source is active (keyboard today; gamepad / touch later).
+// whatever input source is active (keyboard, gamepad, or another adapter).
 // Edge-triggered: a button must transition from up to down within the
-// last frame for *_pressed to be true. Held state is NOT exposed because
-// every M3 attack is a single tap.
+// last frame for *_pressed to be true. Explicit held/released fields are
+// provided for charge, guard, and other stateful combat actions.
 struct CombatIntent {
     bool jab_pressed   = false;
     bool ftilt_pressed = false;
@@ -42,11 +45,17 @@ struct CombatIntent {
     // Rebirth Phase 2 additions (all default false so older call sites that
     // brace-initialise only the first three fields keep compiling).
     bool special_pressed = false;  // special button (direction picks which)
+    bool special_held = false;     // Torga Stone Guard charge/hold
+    bool special_released = false; // Torga Stone Guard release edge
     bool smash_held      = false;  // modifier: strong button becomes a smash
     bool shield_held     = false;  // guard (parry window on the first frames)
     bool shield_pressed  = false;  // edge: also used for the buffered landing tech
     bool dodge_pressed   = false;  // spot / directional dodge
     bool surge_pressed   = false;  // activate Ember Surge when the meter is full
+    bool grab_pressed     = false;  // jab + shield chord; appended to preserve legacy aggregate order
+    int cancel_attack_id  = 0;       // Match-derived cancel target; 0 means none
+    bool counter_pressed = false;    // Special + Shield chord
+    bool reflector_pressed = false;  // Forward Tilt + Shield chord
 };
 
 // Pure data describing one attack. All values are starting points per the

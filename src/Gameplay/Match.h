@@ -33,13 +33,54 @@ public:
     // can press R (handled in App) to reset the match back to Fighting.
     enum class Phase { Fighting, MatchOver };
 
+    // Fixed-size trap entity pool. Trap simulation is value-only so every
+    // active hazard can be restored exactly with a Match snapshot.
+    static constexpr std::size_t kMaxTraps = 4;
+    struct TrapState {
+        bool active{false};
+        int owner_index{-1};
+        Aabb bounds{};
+        int damage{0};
+        int base_knockback{0};
+        int knockback_scale{0};
+        int hitstun{0};
+        int ticks_remaining{0};
+        std::array<int, kFighterCount> rehit_ticks{};
+    };
+    static_assert(std::is_trivially_copyable_v<TrapState>);
+
+    // Bounded, value-only projectile pool. All fields that can influence
+    // future ticks are snapshotted to support rollback and deterministic replay.
+    static constexpr std::size_t kMaxProjectiles = 24;
+    struct ProjectileState {
+        bool active{false};
+        int owner_index{-1};
+        Aabb bounds{};
+        Vec2 velocity{};
+        int damage{0};
+        int angle{0};
+        int base_knockback{0};
+        int knockback_scale{0};
+        int hitstun{0};
+        int priority{0};
+        int hp{1};
+        int ticks_remaining{0};
+        int reflect_count{0};
+        bool die_with_owner{false};
+        bool piercing{false};
+        std::array<int, kFighterCount> rehit_ticks{};
+    };
+    static_assert(std::is_trivially_copyable_v<ProjectileState>);
+
     // Complete, fixed-layout match state for deterministic rollback/replay.
     // Runtime ownership (textures/controllers) is recreated from these values.
     struct Snapshot {
-        std::uint32_t version{2};
+        std::uint32_t version{12};
         std::uint64_t move_content_hash{0};
         Arena::Id arena_id{Arena::Id::TrainingRing};
         std::array<Fighter::Snapshot, kFighterCount> fighters{};
+        std::array<TrapState, kMaxTraps> traps{};
+        std::array<ProjectileState, kMaxProjectiles> projectiles{};
         std::array<bool, kFighterCount> has_ai{};
         std::array<AiController::Snapshot, kFighterCount> ai{};
         training::Recorder::Snapshot training{};
@@ -79,6 +120,19 @@ public:
     void reset();
     void set_arena(Arena::Id id) { arena_id_ = id; reset(); }
     Arena::Id arena_id() const { return arena_id_; }
+
+    // Fighter identity selection is a setup operation; changing a slot
+    // reconstructs that fighter at its arena spawn and persists through reset.
+    bool set_fighter_id(int fighter_index, FighterId fighter_id);
+    FighterId fighter_id(int fighter_index) const;
+
+    // Spawn a value-owned projectile in the bounded pool. Returns its slot or
+    // -1 when the request is invalid or all slots are occupied.
+    int spawn_projectile(int owner_index, Aabb bounds, Vec2 velocity,
+                         int damage, int angle, int base_knockback,
+                         int knockback_scale, int hitstun, int lifetime_ticks,
+                         int priority = 0, int hp = 1,
+                         bool die_with_owner = false, bool piercing = false);
 
     // Per-fighter AI control. Setting a controller for an index makes that
     // fighter AI-driven; the default (no controller) means human-controlled.
@@ -224,7 +278,12 @@ private:
     Arena arena_;
     Arena::Id arena_id_{Arena::Id::TrainingRing};
     std::array<std::unique_ptr<Fighter>, kFighterCount> fighters_;
+    std::array<FighterId, kFighterCount> fighter_ids_{
+        FighterId::KaelenAshforge, FighterId::TorgaStonehide
+    };
     std::array<std::unique_ptr<AiController>, kFighterCount> ai_;
+    std::array<TrapState, kMaxTraps> traps_{};
+    std::array<ProjectileState, kMaxProjectiles> projectiles_{};
     training::Recorder training_recorder_{};
     data::MoveCatalog move_catalog_{};
     bool move_catalog_loaded_{false};

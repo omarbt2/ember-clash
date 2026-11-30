@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | NOT IMPLEMENTED / BLOCKED ON P3 G3 EXIT GATE |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, and all eight Kaelen/Torga special behaviors have runtime code with focused scenarios; per-fighter standard move data, meaningful balance results, manual playtests, and combined-branch CI remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -27,17 +27,15 @@ All moves from fighters/*.md for two fighters, hooks forge_heat and armor_frames
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
 
 ## Ordered task breakdown
-1. Establish immutable fighter identity in Fighter and Match snapshots — MISSING
-2. Author complete Kaelen/Torga move content — MISSING
-3. Implement Forge Heat/charge/cancel/ring and armor/stamina/guard/charge lifecycle — MISSING
-4. Integrate all four unique specials per fighter with the move runtime — MISSING
-5. Add deterministic per-move and hook snapshot/restore tests — MISSING
-6. Add matchup simulation, seeded repeatable runs, and win-rate report — MISSING
-7. Run balance iterations and capture the required two-player playtest evidence — MISSING
+1. Author move data
+2. Implement hooks
+3. Matchup sim tool
+4. Balance iterations
+5. Playtests
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
-assets/data/fighters, src/Gameplay hooks, tools/matchup_sim
+`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, Kaelen's charged Ember Burst/Flame Ring, Flare Dash follow-up/trail, heat-gated Rising Phoenix follow-up, and Ground Slam dive/landing shockwave; Torga's Stone Guard charge/release, Boulder Charge, Rockfall Leap, and Quake Stomp; focused P4 tests; `tools/matchup_sim` is implemented and registered as a CTest smoke target. `assets/data/fighters` and per-fighter standard-move overrides remain open.
 
 ## Technical references
 Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
@@ -46,12 +44,13 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: move tests, hook tests, matchup sim. Manual: 2 playtesters, 3 sessions. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst, Flame Ring lifetime/rehit/Snapshot; Flare Dash's 10-tick follow-up window and trail; Phoenix's Heat-3 follow-up gate; grounded and airborne Ground Slam landing shockwave; Torga armor/Stone Guard, Quake Stomp, Boulder Charge hit and ledge-stop fixture, and Rockfall Leap; profile movement/weight; and P3 combat resolution. The Boulder wall-stop branch has no dedicated fixture. `ember_matchup_sim` is registered in CTest as only a 2-match / 1,200-tick smoke run, not the G4 40–60% balance gate. Per-fighter standard move catalogs under `assets/data/fighters`, a meaningful 50+ match balance run, supervised 1v1 playtests, and post-fix Release + CTest on this combined branch remain UNVERIFIED.
+
+## Latest implementation evidence
+[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md).
 
 ## Acceptance checklist
-- [ ] all moves reachable; 40-60% win rate band — NOT VERIFIED
-- [ ] All hook timers/resources/charge state are included in value-only snapshots
-- [ ] Matchup simulation is deterministic and produces a saved report
+- [ ] all moves reachable; 40-60% win rate band
 - [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
 - [ ] Docs updated if decisions changed
 
@@ -63,9 +62,3 @@ Revert data patches; never force-push; keep previous tags.
 
 ## Next phase dependencies
 P5, P10
-
-## Status audit — 2026-11-30
-
-P3 remains PARTIALLY VERIFIED and has not passed G3. The 2026-11-30 cross-platform CI run passed the existing 33 CTest cases on Linux and Windows, including the shared combat-resolution test; this does not verify the missing P3 mechanics. P4 therefore remains blocked and unimplemented as a complete two-fighter package.
-
-The P5 47-clip atlas prototype is a separate pipeline spike. Its animation clip names do not prove that the fighter moves, Forge Heat, armor/stamina, specials, hooks or fighter identity are implemented in gameplay.

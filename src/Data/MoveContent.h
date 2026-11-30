@@ -23,6 +23,7 @@ struct HitboxKeyframe {
     int knockback_scale = 0;
     int hitstun = 0;
     int group = 0;
+    int min_heat = 0; // P4: optional fighter-hook gate for a hitbox keyframe.
     std::string effect;
 };
 

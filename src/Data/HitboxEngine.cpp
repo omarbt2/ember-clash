@@ -23,7 +23,8 @@ bool aabb_overlaps(const Aabb& a, const Aabb& b) {
 std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
                                            int move_tick,
                                            const Aabb& fighter_body,
-                                           int facing) {
+                                           int facing,
+                                           int available_heat) {
     std::vector<ActiveHitbox> active;
     if (move_tick < 0 || (facing != -1 && facing != 1) || !valid_bounds(fighter_body))
         return active;
@@ -31,6 +32,7 @@ std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
     for (const HitboxKeyframe& keyframe : move.hitboxes) {
         if (keyframe.t0 < 0 || keyframe.t1 < keyframe.t0 ||
             move_tick < keyframe.t0 || move_tick > keyframe.t1) continue;
+        if (keyframe.min_heat > available_heat) continue;
         if (!std::isfinite(keyframe.offset_x) || !std::isfinite(keyframe.offset_y) ||
             !std::isfinite(keyframe.size_x) || !std::isfinite(keyframe.size_y) ||
             keyframe.size_x <= 0.0f || keyframe.size_y <= 0.0f) continue;
@@ -55,6 +57,7 @@ std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
         hitbox.knockback_scale = keyframe.knockback_scale;
         hitbox.hitstun = keyframe.hitstun;
         hitbox.group = keyframe.group;
+        hitbox.min_heat = keyframe.min_heat;
         active.push_back(hitbox);
     }
     return active;
@@ -74,6 +77,31 @@ bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox) {
     const float dx = center_x - closest_x;
     const float dy = center_y - closest_y;
     return dx * dx + dy * dy <= radius * radius;
+}
+
+
+bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b) {
+    if (!valid_bounds(a.bounds) || !valid_bounds(b.bounds)) return false;
+    if (a.shape == HitboxShape::Aabb && b.shape == HitboxShape::Aabb)
+        return aabb_overlaps(a.bounds, b.bounds);
+
+    const auto is_circle = [](const ActiveHitbox& hitbox) {
+        return hitbox.shape == HitboxShape::Circle
+            && std::fabs(hitbox.bounds.w - hitbox.bounds.h) <= 0.001F;
+    };
+    const bool a_circle = is_circle(a);
+    const bool b_circle = is_circle(b);
+    if (a_circle && b_circle) {
+        const float ar = a.bounds.w * 0.5F;
+        const float br = b.bounds.w * 0.5F;
+        const float dx = (a.bounds.x + ar) - (b.bounds.x + br);
+        const float dy = (a.bounds.y + ar) - (b.bounds.y + br);
+        const float radius = ar + br;
+        return dx * dx + dy * dy <= radius * radius;
+    }
+    if (a_circle) return hitbox_overlaps(a, b.bounds);
+    if (b_circle) return hitbox_overlaps(b, a.bounds);
+    return false;
 }
 
 } // namespace ember::data

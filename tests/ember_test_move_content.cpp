@@ -3,6 +3,7 @@
 #include "Data/MoveContent.h"
 #include "Gameplay/Attack.h"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -15,7 +16,7 @@ constexpr const char* kValid = R"json({
   "schema": 1,
   "moves": [
     {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
-     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[12,24],"size":[28,16],
+     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[30,24],"size":[34,16],
        "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"fx":"spark"}],
      "cancel":{"from":7,"to_tick":8,"to":["jab2"]},"future_field":{"ignored":true}},
     {"id":"jab2","category":"ground","startup":2,"active":1,"recovery":5,
@@ -52,13 +53,13 @@ int main() {
     const auto jab_right = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 1);
     const auto jab_left = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, -1);
     assert(jab_right.size() == 1U && jab_left.size() == 1U);
-    assert(jab_right[0].bounds.x == 112.0f);
-    assert(jab_left[0].bounds.x == 108.0f);
+    assert(jab_right[0].bounds.x == 130.0f);
+    assert(jab_left[0].bounds.x == 84.0f);
     assert(data::hitboxes_at_tick(catalog.moves[0], 4, fighter_body, 1).size() == 1U);
     assert(data::hitboxes_at_tick(catalog.moves[0], 5, fighter_body, 1).empty());
     assert(data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 0).empty());
-    assert(data::hitbox_overlaps(jab_right[0], Aabb{139.0f, 128.0f, 3.0f, 4.0f}));
-    assert(!data::hitbox_overlaps(jab_right[0], Aabb{141.0f, 128.0f, 3.0f, 4.0f}));
+    assert(data::hitbox_overlaps(jab_right[0], Aabb{160.0f, 128.0f, 3.0f, 4.0f}));
+    assert(!data::hitbox_overlaps(jab_right[0], Aabb{165.0f, 128.0f, 3.0f, 4.0f}));
 
     const auto jab2_circle = data::hitboxes_at_tick(catalog.moves[1], 2, fighter_body, 1);
     assert(jab2_circle.size() == 1U);
@@ -118,6 +119,33 @@ int main() {
     assert(starter.moves.front().id == "jab");
     assert(starter.moves.front().hitboxes.front().knockback_scale == 4);
     assert(starter.moves.back().id == "special_d");
+    const auto jab1 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab"; });
+    const auto jab2 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab2"; });
+    const auto jab3 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab3"; });
+    assert(jab1 != starter.moves.end() && jab2 != starter.moves.end()
+           && jab3 != starter.moves.end());
+    assert(jab1->has_cancel && jab1->cancel.from_tick == 5
+           && jab1->cancel.to_tick == 8 && jab1->cancel.targets[0] == "jab2");
+    assert(jab2->has_cancel && jab2->cancel.from_tick == 6
+           && jab2->cancel.to_tick == 10 && jab2->cancel.targets[0] == "jab3");
+    assert(!jab3->has_cancel);
+    const auto grab_move = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "grab"; });
+    assert(grab_move != starter.moves.end());
+    assert(grab_move->category == "grab");
+    assert(grab_move->startup == 6 && grab_move->active == 3
+           && grab_move->recovery == 24);
+    assert(grab_move->hitboxes.size() == 1U);
+    assert(grab_move->hitboxes[0].damage == 0);
+    const auto phoenix = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_u"; });
+    assert(phoenix != starter.moves.end());
+    assert(phoenix->hitboxes.size() == 2U);
+    assert(phoenix->hitboxes[1].group == 1);
+    assert(phoenix->hitboxes[1].min_heat == 3);
 
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;

@@ -12,7 +12,7 @@ namespace ember {
 //
 // Local space AABBs:
 //   Fighter body: 0..48 wide, 0..64 tall
-//   Jab:   {12, 24, 28, 16}  -> a 28x16 box from (12, 24) to (40, 40)
+//   Jab:   {30, 24, 34, 16}  -> a 34x16 box reaching 16px beyond body
 //   FTilt: {24,  8, 40, 24}  -> a 40x24 box from (24,  8) to (64, 32), extends past body
 //   NAir:  {-8, -8, 64, 80}  -> a 64x80 box from (-8, -8) to (56, 72), surrounds body
 //
@@ -33,9 +33,9 @@ static const Attack kAttacks[] = {
     Attack{
         "Jab", 3, 2, 6,
         true, false,
-        4, 4, 12,
+        3, 4, 12,
         0.95f, -0.30f,
-        {12.0f, 24.0f, 28.0f, 16.0f},
+        {30.0f, 24.0f, 34.0f, 16.0f},
     },
     // [2] Forward Tilt: longer-ranged, slower, stronger. Pushed at a shallow
     // upward angle so high-% targets fly off the side of the stage.
@@ -93,8 +93,17 @@ static const Attack kAttacks[] = {
     Attack{ "RisingPhoenix", 5, 8, 24, false, false, 7, 6, 14, 0.10f, -1.00f,
             {4.0f, -20.0f, 40.0f, 60.0f}, 0.0f, -13.5f, true },
     // [16] Down Special - Ground Slam: dive + shockwave.
-    Attack{ "GroundSlam", 14, 5, 26, false, false, 11, 9, 22, 0.60f, -0.80f,
+    Attack{ "GroundSlam", 14, 17, 14, false, false, 11, 9, 22, 0.60f, -0.80f,
             {-24.0f, 36.0f, 96.0f, 30.0f}, 0.0f, 12.0f, false },
+    // [17] Grab: shield + Jab chord; the target is held briefly and thrown
+    // directionally with a follow-up Strong or Special press.
+    Attack{ "Grab", 6, 3, 24, true, false, 0, 0, 0, 0.0f, -1.0f,
+            {20.0f, 10.0f, 36.0f, 44.0f} },
+    // Jab string follow-ups mirror the frame-authored JSON moves.
+    Attack{ "Jab2", 4, 2, 8, true, false, 3, 5, 12, 0.94f, -0.34f,
+            {30.0f, 22.0f, 36.0f, 18.0f} },
+    Attack{ "Jab3", 6, 3, 14, true, false, 6, 8, 18, 0.90f, -0.44f,
+            {24.0f, 18.0f, 48.0f, 26.0f} },
 };
 
 static_assert(sizeof(kAttacks) / sizeof(kAttacks[0])

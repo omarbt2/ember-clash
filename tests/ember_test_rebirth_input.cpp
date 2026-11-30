@@ -168,12 +168,16 @@ int main() {
         r.in.set_held_for_test(p1.dodge, true);
         r.in.set_held_for_test(p1.surge, true);
         auto a = InputMap::sample(r.in, 0);
-        check(a.combat.special_pressed && a.motion.up_held && a.combat.shield_held &&
-              a.combat.smash_held && a.combat.dodge_pressed && a.combat.surge_pressed,
-              "P1 keys produce all six new intents");
+        check(!a.combat.special_pressed && a.combat.counter_pressed
+              && !a.combat.reflector_pressed && a.motion.up_held
+              && a.combat.shield_held && a.combat.smash_held
+              && a.combat.dodge_pressed && a.combat.surge_pressed,
+              "P1 Special+Shield maps to Counter while other intents remain isolated");
         auto b = InputMap::sample(r.in, 1);
-        check(!b.combat.special_pressed && !b.motion.up_held && !b.combat.shield_held &&
-              !b.combat.smash_held && !b.combat.dodge_pressed && !b.combat.surge_pressed,
+        check(!b.combat.special_pressed && !b.combat.counter_pressed
+              && !b.combat.reflector_pressed && !b.motion.up_held
+              && !b.combat.shield_held && !b.combat.smash_held
+              && !b.combat.dodge_pressed && !b.combat.surge_pressed,
               "P1 keys leak nothing into P2's sample");
         r.in.clear_for_test();
         r.in.set_held_for_test(p2.special, true);
