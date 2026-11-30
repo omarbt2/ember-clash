@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from validate_art_assets import ValidationError, validate_manifest
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "art"))
+from generate_pixel_art_spike import EXPECTED_MOVE_IDS, build_clip_specs
 
 
 def chunk(kind: bytes, data: bytes) -> bytes:
@@ -98,6 +100,32 @@ class ArtV2Tests(unittest.TestCase):
         self._write(required=["jab", "walk"])
         with self.assertRaisesRegex(ValidationError, "missing required clips"):
             validate_manifest(self.manifest)
+
+    def test_generator_requires_exact_16_moves_and_preserves_timing(self) -> None:
+        moves = [
+            {"id": move_id, "startup": 3, "active": 2, "recovery": 6}
+            for move_id in sorted(EXPECTED_MOVE_IDS)
+        ]
+        self.moves.write_text(json.dumps({"schema": 1, "moves": moves}), encoding="utf-8")
+        specs = build_clip_specs(self.root)
+        self.assertEqual(len(specs), 47)
+        by_id = {spec[0]: spec for spec in specs}
+        self.assertEqual(set(by_id), {spec[0] for spec in specs})
+        self.assertEqual({key for key in by_id if key not in {
+            "idle", "walk", "run", "turn", "jump", "double_jump", "fall",
+            "fast_fall", "land", "ledge_hang", "ledge_getup", "fsmash_charge",
+            "usmash_charge", "dsmash_charge", "shield", "parry", "dodge", "grab",
+            "pummel", "throw_f", "throw_b", "throw_u", "throw_d", "hit_light",
+            "hit_heavy", "knockback", "ko", "respawn", "victory", "defeat",
+            "surge_activate",
+        }}, EXPECTED_MOVE_IDS)
+        for move_id in EXPECTED_MOVE_IDS:
+            self.assertEqual(by_id[move_id][1], [3, 2, 6])
+
+        moves.pop()
+        self.moves.write_text(json.dumps({"schema": 1, "moves": moves}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Move catalog IDs do not match"):
+            build_clip_specs(self.root)
 
     def test_release_requires_all_47_clips(self) -> None:
         self._write()
