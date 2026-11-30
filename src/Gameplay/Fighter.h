@@ -64,6 +64,7 @@ public:
         int attack_frame{0};
         bool attack_has_hit{false};
         std::array<std::uint64_t, 4> hit_groups{};
+        std::array<int, 256> hit_group_rehit_ticks{};
         std::array<AttackId, 8> stale_move_history{};
         int stale_history_count{0};
         bool staleness_recorded_this_swing{false};
@@ -174,15 +175,25 @@ public:
     int grab_hold_ticks() const { return grab_hold_ticks_; }
     bool has_hit_group(int group) const {
         if (group < 0 || group > 255) return true;
-        const auto word = static_cast<std::size_t>(group / 64);
-        const auto bit = static_cast<unsigned>(group % 64);
-        return (hit_groups_[word] & (std::uint64_t{1} << bit)) != 0;
+        const auto index = static_cast<std::size_t>(group);
+        const auto word = index / 64U;
+        const auto bit = static_cast<unsigned>(index % 64U);
+        const bool permanently_consumed =
+            (hit_groups_[word] & (std::uint64_t{1} << bit)) != 0;
+        return permanently_consumed || hit_group_rehit_ticks_[index] > 0;
     }
-    void mark_hit_group(int group) {
+    void mark_hit_group(int group, int rehit_ticks = 0) {
         if (group < 0 || group > 255) return;
-        const auto word = static_cast<std::size_t>(group / 64);
-        const auto bit = static_cast<unsigned>(group % 64);
-        hit_groups_[word] |= (std::uint64_t{1} << bit);
+        const auto index = static_cast<std::size_t>(group);
+        const auto word = index / 64U;
+        const auto bit = static_cast<unsigned>(index % 64U);
+        if (rehit_ticks > 0 && rehit_ticks <= combat::kMaxMoveRehitTicks) {
+            hit_group_rehit_ticks_[index] = rehit_ticks;
+            hit_groups_[word] &= ~(std::uint64_t{1} << bit);
+        } else {
+            hit_group_rehit_ticks_[index] = 0;
+            hit_groups_[word] |= (std::uint64_t{1} << bit);
+        }
         attack_has_hit_ = true;
     }
     const std::array<std::uint64_t, 4>& hit_groups() const { return hit_groups_; }
@@ -247,7 +258,14 @@ public:
     void set_invuln_frames_for_test(int f) { invuln_frames_ = f; }
     void set_jump_buffer_ticks_for_test(int ticks) { jump_buffer_ticks_ = ticks; }
     void set_coyote_ticks_for_test(int ticks) { coyote_ticks_ = ticks; }
-    void set_attack_has_hit_for_test(bool hit) { if (hit) mark_hit_group(0); else { attack_has_hit_ = false; hit_groups_.fill(0); } }
+    void set_attack_has_hit_for_test(bool hit) {
+        if (hit) mark_hit_group(0);
+        else {
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+            hit_group_rehit_ticks_.fill(0);
+        }
+    }
     void set_guard_state_for_test(int shield, int frames) {
         shield_ = shield;
         guard_frames_ = frames;
@@ -335,6 +353,7 @@ private:
     int       attack_frame_    {0};
     bool      attack_has_hit_  {false};
     std::array<std::uint64_t, 4> hit_groups_{};
+    std::array<int, 256> hit_group_rehit_ticks_{};
     std::array<AttackId, 8> stale_move_history_{};
     int       stale_history_count_{0};
     bool      staleness_recorded_this_swing_{false};

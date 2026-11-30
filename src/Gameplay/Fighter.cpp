@@ -110,6 +110,7 @@ void Fighter::respawn(const Arena& arena) {
     attack_frame_      = 0;
     attack_has_hit_    = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     hitstun_frames_    = 0;
     invuln_frames_     = 0;
     shield_ = combat::kShieldMax; guard_frames_ = 0; dodge_frame_ = 0;
@@ -171,6 +172,7 @@ void Fighter::reset_for_rematch() {
     attack_frame_      = 0;
     attack_has_hit_    = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
 }
 
 // P15: rebuild the per-fighter sprite from the current color-blind
@@ -247,6 +249,7 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
     attack_frame_      = 0;
     attack_has_hit_    = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     state_             = State::Attacking;
     if (atk.self_vx != 0.0f) velocity_.x = static_cast<double>(atk.self_vx) * facing_;
     if (atk.self_vy != 0.0f) {
@@ -284,6 +287,7 @@ bool Fighter::cancel_attack_into(AttackId requested) {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = staleness_multiplier_for(requested);
     fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
@@ -321,6 +325,7 @@ void Fighter::stun_for(int frames) {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     guard_frames_ = 0;
     hooks_.armor_frames = 0;
     hooks_.special_heat_snapshot = 0;
@@ -391,6 +396,7 @@ Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     velocity_ = Vec2{0.0, 0.0};
     di_reference_velocity_ = Vec2{0.0, 0.0};
     guard_frames_ = 0;
@@ -448,6 +454,7 @@ void Fighter::finish_grab_attack() {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     staleness_recorded_this_swing_ = false;
     staleness_multiplier_for_current_swing_ = 1.0;
 }
@@ -461,6 +468,7 @@ void Fighter::advance_attack() {
         attack_frame_      = 0;
         attack_has_hit_    = false;
         hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
         hooks_.special_heat_snapshot = 0;
         hooks_.stone_guard_charging = false;
         hooks_.stone_guard_released = false;
@@ -481,6 +489,11 @@ void Fighter::update(const PlayerIntent& motion_intent,
                      const CombatIntent& combat_intent,
                      const Arena& arena) {
     if (dead_) return;
+
+    // Re-hit cooldowns advance on simulation ticks, not render frames.
+    for (int& ticks : hit_group_rehit_ticks_) {
+        if (ticks > 0) --ticks;
+    }
 
     // --- Tick-based defensive windows -------------------------------------
     if (invuln_frames_ > 0) --invuln_frames_;
@@ -549,6 +562,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
             attack_frame_ = 0;
             attack_has_hit_ = false;
             hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
         } else {
             if (hooks_.stone_guard_charge_ticks < 60)
                 ++hooks_.stone_guard_charge_ticks;
@@ -570,6 +584,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
             attack_frame_ = 0;
             attack_has_hit_ = false;
             hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
         } else if (hooks_.ember_burst_charge_ticks < 40) {
             ++hooks_.ember_burst_charge_ticks;
         }
@@ -822,6 +837,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
                 attack_frame_ = 0;
                 attack_has_hit_ = false;
                 hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
                 velocity_.x = 0.0;
                 hooks_.armor_frames = 0;
                 staleness_recorded_this_swing_ = false;
@@ -860,6 +876,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
                 attack_frame_ = 0;
                 attack_has_hit_ = false;
                 hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
                 ledge_climb_x_ = ledge.climb_x;
                 ledge_platform_top_ = ledge.platform_top;
                 ledge_hang_ticks_ = 0;
@@ -899,7 +916,7 @@ Fighter::Snapshot Fighter::capture_state() const {
         player_index_, fighter_id_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
         jump_buffer_ticks_, coyote_ticks_, dead_, damage_percent_, facing_,
         state_, current_attack_id_, attack_frame_, attack_has_hit_, hit_groups_,
-        stale_move_history_, stale_history_count_, staleness_recorded_this_swing_,
+        hit_group_rehit_ticks_, stale_move_history_, stale_history_count_, staleness_recorded_this_swing_,
         staleness_multiplier_for_current_swing_, hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
         dodge_frame_, dodge_cooldown_, dodge_dir_, surge_meter_, surge_frames_,
         parry_flash_, up_special_used_, air_dodge_used_,
@@ -996,6 +1013,9 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
             && snapshot.current_attack_id != AttackId::None)) {
         return false;
     }
+    for (const int ticks : snapshot.hit_group_rehit_ticks) {
+        if (ticks < 0 || ticks > combat::kMaxMoveRehitTicks) return false;
+    }
     for (int i = 0; i < 8; ++i) {
         const AttackId id = snapshot.stale_move_history[static_cast<std::size_t>(i)];
         const bool in_history = i < snapshot.stale_history_count;
@@ -1026,6 +1046,7 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     attack_frame_ = snapshot.attack_frame;
     attack_has_hit_ = snapshot.attack_has_hit;
     hit_groups_ = snapshot.hit_groups;
+    hit_group_rehit_ticks_ = snapshot.hit_group_rehit_ticks;
     stale_move_history_ = snapshot.stale_move_history;
     stale_history_count_ = snapshot.stale_history_count;
     staleness_recorded_this_swing_ = snapshot.staleness_recorded_this_swing;
@@ -1087,6 +1108,7 @@ void Fighter::on_ko() {
     attack_frame_ = 0;
     attack_has_hit_ = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     grabbed_by_player_ = -1;
     grab_hold_ticks_ = 0;
     grab_pummel_cooldown_ticks_ = 0;
@@ -1150,6 +1172,7 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     attack_frame_      = 0;
     attack_has_hit_    = false;
     hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     hooks_.armor_frames = 0;
     hooks_.special_heat_snapshot = 0;
     hooks_.stone_guard_charging = false;

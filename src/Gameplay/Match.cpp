@@ -50,7 +50,7 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         if (grab_outcome != Fighter::HitOutcome::Ignored
             && attacker.state() == Fighter::State::Attacking
             && attacker.current_attack_id() == AttackId::Grab) {
-            attacker.mark_hit_group(group);
+            attacker.mark_hit_group(group, hitbox.rehit_ticks);
         }
         return grab_outcome;
     }
@@ -108,7 +108,7 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
         attacker.stun_for(combat::kParryAttackerStun);
     } else if (attacker.state() == Fighter::State::Attacking
                && attacker.current_attack_id() == attack_id) {
-        attacker.mark_hit_group(group);
+        attacker.mark_hit_group(group, hitbox.rehit_ticks);
     }
     if (outcome == Fighter::HitOutcome::Hit
         || outcome == Fighter::HitOutcome::Armored) {
@@ -1243,7 +1243,7 @@ const Fighter& Match::fighter(int index) const {
 // --------------------------------------------------------------------
 Match::Snapshot Match::capture_state() const {
     Snapshot snapshot{};
-    snapshot.version = 12;
+    snapshot.version = 13;
     snapshot.move_content_hash = move_catalog_loaded_ ? move_catalog_.content_hash : 0;
     snapshot.arena_id = arena_id_;
     snapshot.traps = traps_;
@@ -1275,7 +1275,7 @@ Match::Snapshot Match::capture_state() const {
 }
 
 bool Match::restore_state(const Snapshot& snapshot) {
-    if (snapshot.version != 12
+    if (snapshot.version != 13
         || snapshot.move_content_hash != (move_catalog_loaded_ ? move_catalog_.content_hash : 0)
         || static_cast<int>(snapshot.arena_id) < static_cast<int>(Arena::Id::TrainingRing)
         || static_cast<int>(snapshot.arena_id) > static_cast<int>(Arena::Id::SkyTemple)
@@ -1541,6 +1541,8 @@ std::uint64_t Match::state_hash() const {
         mix_f64(fighter_state.staleness_multiplier_for_current_swing);
         for (const std::uint64_t group_mask : fighter_state.hit_groups)
             mix64(group_mask);
+        for (const int ticks : fighter_state.hit_group_rehit_ticks)
+            mix32(static_cast<std::uint32_t>(ticks));
         mix32(static_cast<std::uint32_t>(f.damage_percent()));
         mix32(static_cast<std::uint32_t>(f.stocks()));
         mix32(static_cast<std::uint32_t>(f.facing()));
