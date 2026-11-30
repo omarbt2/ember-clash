@@ -148,6 +148,13 @@ int main() {
     assert(phoenix->hitboxes.size() == 2U);
     assert(phoenix->hitboxes[1].group == 1);
     assert(phoenix->hitboxes[1].min_heat == 3);
+    const auto ember_burst = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_n"; });
+    assert(ember_burst != starter.moves.end() && ember_burst->has_trap);
+    assert(ember_burst->trap.spawn_tick == 1 && ember_burst->trap.min_heat == 3);
+    assert(ember_burst->trap.damage == 3 && ember_burst->trap.lifetime_ticks == 60);
+    assert(ember_burst->trap.arm_delay_ticks == 0 && ember_burst->trap.rehit_ticks == 15);
+    assert(ember_burst->trap.max_per_owner == 1 && ember_burst->trap.target_mask == 3);
 
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;
@@ -182,6 +189,12 @@ int main() {
       {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
        "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[0,0],"size":[8,8],"damage":4,"angle":0,"base_kb":1,"kb_scale":0,"hitstun":4,"group":0,"rehit_ticks":301}]}
     ]})"));                                                                   // re-hit cooldown is bounded
+
+    assert(parse_fails(R"({"schema":1,"moves":[
+      {"id":"special_n","category":"special","startup":2,"active":2,"recovery":2,
+       "hitboxes":[{"t0":2,"t1":3,"shape":"aabb","off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"group":0}],
+       "trap":{"spawn_tick":2,"min_heat":3,"off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"lifetime_ticks":30,"arm_delay_ticks":0,"rehit_ticks":15,"max_per_owner":1,"target_mask":4}}
+    ]})")); // target mask may only address P1/P2
 
     // Strict JSON grammar: duplicate keys, trailing comma, and incomplete exponent fail.
     data::json::Value ignored;
