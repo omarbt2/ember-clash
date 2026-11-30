@@ -1,11 +1,15 @@
 # Art asset pipeline (P5 spike)
 
 The game still renders its procedural C++ sprite fallback. The repository now
-contains a **non-production pixel-art spike** for Kaelen and Torga:
+contains a deterministic generator for a **non-production pixel-art spike**
+for Kaelen and Torga. Running it creates the two atlas PNGs and animation JSON
+under `assets/fighters/`; CI also publishes the generated files as the
+`ember-clash-p5-art-spike` workflow artifact.
 
 - 384x256 transparent RGBA atlases, 64x64 cells, 23 frames per fighter.
 - Nine clips per fighter: idle, walk, run, jump, jab, ftilt, fsmash,
-  hit_light and ko.
+  hit_light and ko. The PNGs are generated at build/CI time rather than checked
+  in as binary assets.
 - Attack clip timings are checked against `assets/data/moves.json`:
   Jab 11 ticks, Forward Tilt 25 ticks and Forward Smash 46 ticks.
 - Animation JSON stores frame rectangles, durations, feet anchors and
