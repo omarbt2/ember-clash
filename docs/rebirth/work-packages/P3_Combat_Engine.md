@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (starter move catalog + hitbox runtime; remaining G3 systems and verification are open) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (starter move catalog + hitbox runtime + simultaneous-contact resolution; remaining G3 systems are open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-11-30 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -37,7 +37,11 @@ Anything owned by a later phase; changes to approved shared constants without a 
 
 ## Latest implementation evidence
 
-Runtime loader-to-Match integration and content fingerprint/snapshot compatibility: [P3 runtime integration evidence](../evidence/p3-runtime-hitbox-integration-2026-11-26.md).
+- Runtime loader-to-Match integration and content fingerprint/snapshot compatibility: [P3 runtime integration evidence](../evidence/p3-runtime-hitbox-integration-2026-11-26.md).
+- Simultaneous attack contacts are captured for both fighters before any hit is applied, preventing player-index order from deleting a valid trade. Regression coverage is in `tests/ember_test_combat_resolution.cpp` and the test is included in CTest.
+- Cross-platform acceptance run 46375937167 built Linux Release and Windows Release and passed 33/33 CTest cases on each. The P3 move-scenario and combat-resolution tests are included in those runs.
+
+These test results validate the current 33-suite regression set; they do **not** close the missing grab/throw, full projectile/trap, armor/staleness, and acceptance-matrix work.
 
 ## Expected changed areas / new files
 src/Gameplay, src/Data (new), tests/, assets/data/
