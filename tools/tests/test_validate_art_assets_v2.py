@@ -114,7 +114,7 @@ class ArtV2Tests(unittest.TestCase):
             "idle", "walk", "run", "turn", "jump", "double_jump", "fall",
             "fast_fall", "land", "ledge_hang", "ledge_getup", "jab", "ftilt",
             "utilt", "dtilt", "fsmash_charge", "fsmash", "usmash_charge",
-            "usmash", "dsmash", "nair", "fair", "bair", "uair", "dair",
+            "usmash", "dsmash_charge", "dsmash", "nair", "fair", "bair", "uair", "dair",
             "special_n", "special_s", "special_u", "special_d", "shield",
             "parry", "dodge", "grab", "pummel", "throw_f", "throw_b",
             "throw_u", "throw_d", "hit_light", "hit_heavy", "knockback",
