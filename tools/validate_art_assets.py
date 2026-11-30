@@ -216,9 +216,12 @@ def _validate_manifest_v2(root_data: dict[str, Any], manifest_path: Path,
         license_data = _object(atlas.get("license"), f"{ctx}.license")
         for field in ("creator", "license", "source"):
             _nonempty_string(license_data.get(field), f"{ctx}.license.{field}")
-        license_label = str(license_data["license"]).lower()
+        license_label = str(license_data["license"]).strip().lower()
+        if release and license_data.get("approved") is not True:
+            raise ValidationError(
+                f"{ctx}.license.approved: release requires explicit owner/legal approval (true)")
         if release and any(x in license_label for x in
-                           ("unlicensed", "pending", "owner approval", "unknown")):
+                           ("unlicensed", "pending", "owner approval", "unknown", "internal")):
             raise ValidationError(
                 f"{ctx}.license.license: release cannot ship unapproved license {license_label!r}")
 
