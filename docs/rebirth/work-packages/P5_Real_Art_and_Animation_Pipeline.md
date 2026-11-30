@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Purpose | Implementation plan for P5. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (manifest validation foundation only; no production atlases yet) |
+| Purpose | Scope, implementation record and acceptance plan for P5. This document does not itself prove phase completion. |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (two 9-clip prototype atlases and schema-v2 validator; no runtime integration or production art) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P1, P4 |
 | Related | 24, 26 |
@@ -18,7 +18,7 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 Real art/animation pipeline working end-to-end.
 
 ## Entry criteria
-Phases complete: P1, P4; owner approval of this phase; baseline commit and CI green (from P2 on). Starting baseline assumption: `dev/rebirth-continue` @ `2eeceae` plus approved prior phases; re-verify by running the build and tests before starting.
+P1 and P4 acceptance, owner approval, and a verified baseline/CI are still required for full P5 production. The current branch proceeds with an isolated, reversible art-pipeline spike while P3/P4 remain open; this does not waive the dependencies or authorize release integration.
 
 ## Scope
 Art spike (09 s3) and go/no-go, atlas loader, animation system, VFX system, 2 fighters' art, S1 audio.
@@ -27,14 +27,13 @@ Art spike (09 s3) and go/no-go, atlas loader, animation system, VFX system, 2 fi
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
 
 ## Ordered task breakdown
-1. Spike on Kaelen (methods A and B)
-2. Decision D-004
-3. Atlas/anim.json loader and renderer path
-4. Bake/validate scripts
-5. Produce Kaelen+Torga clips (47 each)
-6. VFX set
-7. Overlay alignment checks
-(each task is split into subtasks in the implementing session; list them in the PR description.)
+1. **Prototype spike (PARTIALLY DONE):** deterministic original pixel-art atlases for Kaelen and Torga, with 9 clips / 23 frames per fighter.
+2. **D-004 method comparison (OPEN):** the procedural prototype is a pipeline exercise, not the Blender-vs-layered-2D comparison. Try both A and B before selecting production.
+3. **Atlas/anim.json runtime loader (NOT STARTED):** PNG/JSON are generated and validated, but C++ Renderer still uses the procedural Sprite fallback.
+4. **Bake/validate scripts (PARTIALLY DONE):** schema-v2 validator and reproducible Pillow generator exist; export/premultiplied-alpha/frame-timing checks are automated.
+5. **Production clip set (NOT STARTED):** 9/47 clips exist; no complete 47-clip Kaelen/Torga set.
+6. **VFX set (NOT STARTED):** only static pose accents/event markers exist; no runtime particle system was added.
+7. **Overlay alignment checks (NOT STARTED):** needs runtime loader, debug overlay, display capture and manual review.
 
 ## Expected changed areas / new files
 src/Graphics (new SpriteSheet), tools/art, assets/, art_src/
@@ -46,12 +45,21 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 14-26 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: validate_assets.py, loader tests. Manual: visual review on a display, hitbox alignment on all clips. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+Automated: schema-v1/v2 manifest tests, PNG CRC/decode/premultiplied-alpha tests, bounds/anchor/clip/move-duration/event checks, and clean-directory generator/validator execution in CI. Manual: visual review on a display, sprite readability at 64 px, hitbox alignment across all attack clips, and Kaelen/Torga style approval. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
 
-## Acceptance checklist
-- [ ] real sprites in game; alignment <= 2 px; license rows complete
-- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
-- [ ] Docs updated if decisions changed
+## Current implementation evidence (2026-11-30)
+- [x] Deterministic Kaelen/Torga prototype atlases generated (9 clips, 23 frames each).
+- [x] Animation JSON includes fixed feet anchors and tick durations.
+- [x] Jab / FTilt / FSmash total clip durations match the current move catalog.
+- [x] Schema-v2 validator checks PNG CRCs, RGBA8 premultiplied alpha, atlas memory, frame bounds, anchors, empty cells, event markers and move timing.
+- [x] Python unit tests and clean-directory generator validation are wired into GitHub Actions.
+- [ ] Production art style approved; D-004 method A/B spike completed.
+- [ ] 47 clips per fighter; hitbox alignment <= 2 px; real sprites rendered in-game.
+- [ ] Runtime loader / renderer integration and display screenshots.
+- [ ] License rows reviewed and approved by the owner.
+- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`.
+
+These checked boxes cover structural/code deliverables only. They do not satisfy G5 or authorize a P5-done tag.
 
 ## Exit criteria / gate
 Gate G5 evidence (screenshots needing a display). Git checkpoint: tag `rebirth-phase-P5-done` only after the exit gate passes.
