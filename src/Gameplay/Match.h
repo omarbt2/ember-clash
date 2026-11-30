@@ -83,6 +83,7 @@ public:
     struct Snapshot {
         std::uint32_t version{14};
         std::uint64_t move_content_hash{0};
+        std::array<std::uint64_t, kFighterCount> fighter_move_content_hash{};
         Arena::Id arena_id{Arena::Id::TrainingRing};
         std::array<Fighter::Snapshot, kFighterCount> fighters{};
         std::array<TrapState, kMaxTraps> traps{};
@@ -131,6 +132,9 @@ public:
     // reconstructs that fighter at its arena spawn and persists through reset.
     bool set_fighter_id(int fighter_index, FighterId fighter_id);
     FighterId fighter_id(int fighter_index) const;
+    // Exposes the effective move definition for focused P4 data-overlay tests.
+    const data::MoveDefinition* move_definition_for_test(int fighter_index,
+                                                          AttackId move) const;
 
     // Spawn a value-owned, data-authored trap. Returns its slot or -1 when
     // the definition is invalid, the owner's limit is reached, or the pool is full.
@@ -300,6 +304,13 @@ private:
     training::Recorder training_recorder_{};
     data::MoveCatalog move_catalog_{};
     bool move_catalog_loaded_{false};
+    // Sparse fighter-specific move catalogs overlay the shared baseline.
+    // Their file hashes are part of Match Snapshot compatibility/state hash.
+    std::array<data::MoveCatalog, 2> fighter_move_overrides_{};
+    std::array<bool, 2> fighter_move_overrides_loaded_{};
+    const data::MoveDefinition* find_move_for_slot(int fighter_index,
+                                                   AttackId move) const;
+    std::uint64_t fighter_move_hash_for_slot(int fighter_index) const;
 
     // M5 match-flow timers are integer ticks. A negative respawn value means
     // the fighter is alive and no respawn is pending.
