@@ -81,7 +81,7 @@ public:
     // Complete, fixed-layout match state for deterministic rollback/replay.
     // Runtime ownership (textures/controllers) is recreated from these values.
     struct Snapshot {
-        std::uint32_t version{14};
+        std::uint32_t version{15};
         std::uint64_t move_content_hash{0};
         std::array<std::uint64_t, kFighterCount> fighter_move_content_hash{};
         Arena::Id arena_id{Arena::Id::TrainingRing};
@@ -310,6 +310,7 @@ private:
     std::array<bool, 2> fighter_move_overrides_loaded_{};
     const data::MoveDefinition* find_move_for_slot(int fighter_index,
                                                    AttackId move) const;
+    std::uint64_t fighter_move_hash_for_id(FighterId fighter_id) const;
     std::uint64_t fighter_move_hash_for_slot(int fighter_index) const;
 
     // M5 match-flow timers are integer ticks. A negative respawn value means
