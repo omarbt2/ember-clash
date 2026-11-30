@@ -34,6 +34,26 @@ struct CancelWindow {
     int to_tick = 0;
 };
 
+struct TrapDefinition {
+    int spawn_tick = 0;
+    int min_heat = 0;
+    float offset_x = 0.0f;
+    float offset_y = 0.0f;
+    float size_x = 0.0f;
+    float size_y = 0.0f;
+    int damage = 0;
+    int angle = 90;
+    int base_knockback = 0;
+    int knockback_scale = 0;
+    int hitstun = 0;
+    int lifetime_ticks = 0;
+    int arm_delay_ticks = 0;
+    int rehit_ticks = 0;
+    int max_per_owner = 1;
+    int target_mask = 3; // bit 0 = P1, bit 1 = P2
+    bool die_with_owner = false;
+};
+
 struct MoveDefinition {
     std::string id;
     std::string category;
@@ -43,6 +63,8 @@ struct MoveDefinition {
     std::vector<HitboxKeyframe> hitboxes;
     CancelWindow cancel;
     bool has_cancel = false;
+    TrapDefinition trap;
+    bool has_trap = false;
 };
 
 struct MoveCatalog {

@@ -172,7 +172,7 @@ bool parse_move(const Value& value, MoveDefinition& out,
                 ContentError& error, const std::string& source,
                 const std::string& path, std::vector<std::string>& warnings) {
     if (value.as_object() == nullptr) return fail(error, source, path + ": expected object");
-    collect_unknown_fields(value, {"id", "category", "startup", "active", "recovery", "hitboxes", "cancel"},
+    collect_unknown_fields(value, {"id", "category", "startup", "active", "recovery", "hitboxes", "cancel", "trap"},
                            path, warnings);
     if (!read_string(value, "id", out.id, error, source, path)) return false;
     if (!valid_id(out.id)) return fail(error, source, path + ".id: expected lowercase [a-z0-9_] id, 1..64 chars");
@@ -209,6 +209,45 @@ bool parse_move(const Value& value, MoveDefinition& out,
         }
         group_has_policy[group] = true;
         group_rehit_policy[group] = keyframe.rehit_ticks;
+    }
+
+    if (const Value* trap_value = value.find("trap")) {
+        const std::string trap_path = path + ".trap";
+        if (trap_value->as_object() == nullptr)
+            return fail(error, source, trap_path + ": expected object");
+        collect_unknown_fields(*trap_value,
+            {"spawn_tick", "min_heat", "off", "size", "damage", "angle",
+             "base_kb", "kb_scale", "hitstun", "lifetime_ticks",
+             "arm_delay_ticks", "rehit_ticks", "max_per_owner",
+             "target_mask", "die_with_owner"},
+            trap_path, warnings);
+        TrapDefinition& trap = out.trap;
+        if (!read_integer(*trap_value, "spawn_tick", out.startup,
+                          out.startup + out.active - 1, trap.spawn_tick, error, source, trap_path)
+            || !read_integer(*trap_value, "min_heat", 0, 3, trap.min_heat, error, source, trap_path)
+            || !read_number_pair(*trap_value, "off", trap.offset_x, trap.offset_y,
+                                 error, source, trap_path, -1024.0F, 1024.0F, false)
+            || !read_number_pair(*trap_value, "size", trap.size_x, trap.size_y,
+                                 error, source, trap_path, 0.0F, 1024.0F, true)
+            || !read_integer(*trap_value, "damage", 1, 60, trap.damage, error, source, trap_path)
+            || !read_integer(*trap_value, "angle", 0, 359, trap.angle, error, source, trap_path)
+            || !read_integer(*trap_value, "base_kb", 0, 300, trap.base_knockback, error, source, trap_path)
+            || !read_integer(*trap_value, "kb_scale", 0, 100, trap.knockback_scale, error, source, trap_path)
+            || !read_integer(*trap_value, "hitstun", 0, 180, trap.hitstun, error, source, trap_path)
+            || !read_integer(*trap_value, "lifetime_ticks", 1, 300, trap.lifetime_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "arm_delay_ticks", 0, 300, trap.arm_delay_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "rehit_ticks", 1, 300, trap.rehit_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "max_per_owner", 1, 4, trap.max_per_owner, error, source, trap_path)
+            || !read_integer(*trap_value, "target_mask", 1, 3, trap.target_mask, error, source, trap_path)) {
+            return false;
+        }
+        if (const Value* die = trap_value->find("die_with_owner")) {
+            const bool* flag = die->as_bool();
+            if (flag == nullptr)
+                return fail(error, source, trap_path + ".die_with_owner: expected boolean");
+            trap.die_with_owner = *flag;
+        }
+        out.has_trap = true;
     }
 
     if (const Value* cancel = value.find("cancel")) {
