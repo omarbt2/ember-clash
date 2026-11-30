@@ -1,5 +1,6 @@
 #include "Gameplay/Match.h"
 #include "Gameplay/CombatConfig.h"
+#include "Gameplay/InputMap.h"
 #include "Input/InputManager.h"
 
 #include <SDL3/SDL.h>
