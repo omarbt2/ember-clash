@@ -7,6 +7,7 @@ on:
       - 'rebirth/**'
       - 'reconstruction/**'
       - 'dev/**'
+      - 'work/**'
   pull_request:
   workflow_dispatch:
 
@@ -96,3 +97,24 @@ jobs:
             web/EmberClash.wasm
             web/index.html
           if-no-files-found: error
+
+  art-pipeline:
+    name: Fighter art pipeline validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Pillow for the deterministic art spike generator
+        run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+      - name: Run art manifest regression tests
+        run: python3 -m unittest discover -s tools/tests -p 'test_validate_art_assets*.py' -v
+      - name: Validate committed fighter atlases
+        run: python3 tools/validate_art_assets.py assets/manifest.json
+      - name: Regenerate the art spike in a clean temporary project
+        run: |
+          mkdir -p "$RUNNER_TEMP/ember-art-spike/assets/data"
+          cp assets/data/moves.json "$RUNNER_TEMP/ember-art-spike/assets/data/moves.json"
+          python3 tools/art/generate_pixel_art_spike.py --root "$RUNNER_TEMP/ember-art-spike"
+          python3 tools/validate_art_assets.py "$RUNNER_TEMP/ember-art-spike/assets/manifest.json"
