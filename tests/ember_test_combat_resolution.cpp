@@ -638,10 +638,11 @@ int main() {
         InputManager input;
         prepare_two_humans(match, input);
 
-        // P1 uses ForwardTilt+Shield to activate Reflector. It does not fall
-        // through into a normal Forward Tilt or Guard state.
-        input.set_held_for_test(SDLK_D, true);
-        input.set_held_for_test(SDLK_O, true);
+        // P1 uses the active Forward Tilt + Shield bindings to activate
+        // Reflector; do not confuse the D movement key with Forward Tilt.
+        const KeyBindings& p1_keys = InputMap::bindings(0);
+        input.set_held_for_test(p1_keys.ftilt, true);
+        input.set_held_for_test(p1_keys.shield, true);
         tick(match, input);
         assert(match.fighter(0).reflector_active());
         assert(match.fighter(0).current_attack_id() == AttackId::None);
