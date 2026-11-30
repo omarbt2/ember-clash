@@ -44,7 +44,13 @@ public:
         int base_knockback{0};
         int knockback_scale{0};
         int hitstun{0};
+        int angle{90};
         int ticks_remaining{0};
+        int arm_delay_ticks{0};
+        int rehit_cooldown_ticks{15};
+        int max_per_owner{1};
+        int target_mask{3};
+        bool die_with_owner{false};
         std::array<int, kFighterCount> rehit_ticks{};
     };
     static_assert(std::is_trivially_copyable_v<TrapState>);
@@ -125,6 +131,13 @@ public:
     // reconstructs that fighter at its arena spawn and persists through reset.
     bool set_fighter_id(int fighter_index, FighterId fighter_id);
     FighterId fighter_id(int fighter_index) const;
+
+    // Spawn a value-owned, data-authored trap. Returns its slot or -1 when
+    // the definition is invalid, the owner's limit is reached, or the pool is full.
+    int spawn_trap(int owner_index, Aabb bounds, int damage, int angle,
+                   int base_knockback, int knockback_scale, int hitstun,
+                   int lifetime_ticks, int arm_delay_ticks, int rehit_cooldown_ticks,
+                   int max_per_owner, int target_mask, bool die_with_owner);
 
     // Spawn a value-owned projectile in the bounded pool. Returns its slot or
     // -1 when the request is invalid or all slots are occupied.

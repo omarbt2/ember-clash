@@ -271,6 +271,56 @@ FighterId Match::fighter_id(int fighter_index) const {
     return fighter_ids_[static_cast<std::size_t>(fighter_index)];
 }
 
+int Match::spawn_trap(int owner_index, Aabb bounds, int damage, int angle,
+                      int base_knockback, int knockback_scale, int hitstun,
+                      int lifetime_ticks, int arm_delay_ticks, int rehit_cooldown_ticks,
+                      int max_per_owner, int target_mask, bool die_with_owner) {
+    if (owner_index < 0 || owner_index >= kFighterCount
+        || !std::isfinite(bounds.x) || !std::isfinite(bounds.y)
+        || !std::isfinite(bounds.w) || !std::isfinite(bounds.h)
+        || bounds.w <= 0.0f || bounds.h <= 0.0f
+        || damage <= 0 || damage > 60 || angle < 0 || angle >= 360
+        || base_knockback < 0 || base_knockback > 300
+        || knockback_scale < 0 || knockback_scale > 100
+        || hitstun < 0 || hitstun > 180
+        || lifetime_ticks <= 0 || lifetime_ticks > 300
+        || arm_delay_ticks < 0 || arm_delay_ticks > 300
+        || rehit_cooldown_ticks <= 0 || rehit_cooldown_ticks > 300
+        || max_per_owner < 1 || max_per_owner > static_cast<int>(kMaxTraps)
+        || target_mask < 1 || target_mask > ((1 << kFighterCount) - 1)) {
+        return -1;
+    }
+
+    int owned = 0;
+    for (const TrapState& trap : traps_) {
+        if (trap.active && trap.owner_index == owner_index) ++owned;
+    }
+    if (owned >= max_per_owner) return -1;
+
+    for (std::size_t i = 0; i < traps_.size(); ++i) {
+        TrapState& trap = traps_[i];
+        if (trap.active) continue;
+        trap = TrapState{};
+        trap.active = true;
+        trap.owner_index = owner_index;
+        trap.bounds = bounds;
+        trap.damage = damage;
+        trap.angle = angle;
+        trap.base_knockback = base_knockback;
+        trap.knockback_scale = knockback_scale;
+        trap.hitstun = hitstun;
+        trap.ticks_remaining = lifetime_ticks;
+        trap.arm_delay_ticks = arm_delay_ticks;
+        trap.rehit_cooldown_ticks = rehit_cooldown_ticks;
+        trap.max_per_owner = max_per_owner;
+        trap.target_mask = target_mask;
+        trap.die_with_owner = die_with_owner;
+        trap.rehit_ticks.fill(0);
+        return static_cast<int>(i);
+    }
+    return -1;
+}
+
 int Match::spawn_projectile(int owner_index, Aabb bounds, Vec2 velocity,
                             int damage, int angle, int base_knockback,
                             int knockback_scale, int hitstun, int lifetime_ticks,
