@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, all eight unique special behaviors, and two complete 19-move fighter catalogs have runtime code with focused tests; PR-head CI #46631540205 passes 39/39 Linux and Windows tests plus WASM/docs/art; current 100-match AI result is outside the balance target at 61–34–5; exhaustive real-input reachability and supervised human playtests remain open) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (all eight unique special behaviors and both 19-move fighter catalogs are implemented; PR-head CI #46633687198 passes 40/40 Linux and Windows CTest, WASM/docs/art; new real-input matrix passes 72/72 checks across both fighters and both player slots; 300-match AI sample is outside the 40–60% target at 188–104–8 with 283/300 timeouts; owner human playtesting remains blocked) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -35,7 +35,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
-`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, Kaelen's charged Ember Burst/Flame Ring, Flare Dash follow-up/trail, heat-gated Rising Phoenix follow-up, and Ground Slam dive/landing shockwave; Torga's Stone Guard charge/release, Boulder Charge, Rockfall Leap, and Quake Stomp; focused P4 tests; `tools/matchup_sim` is implemented and registered as a CTest smoke target. `assets/data/fighters/kaelen.json` and `torga.json` each contain all 19 non-sentinel move IDs. The runtime selects the appropriate catalog by fighter identity; Snapshot v15 includes the catalog hashes. Exhaustive real gameplay-input reachability for all 19 moves per fighter remains open.
+`src/Gameplay/FighterProfile.h`, `src/Gameplay/FighterHooks.h`, Fighter/Match runtime integration, Kaelen's charged Ember Burst/Flame Ring, Flare Dash follow-up/trail, heat-gated Rising Phoenix follow-up, and Ground Slam dive/landing shockwave; Torga's Stone Guard charge/release, Boulder Charge, Rockfall Leap, and Quake Stomp; focused P4 tests; `tools/matchup_sim` is implemented and registered as a CTest smoke target. `assets/data/fighters/kaelen.json` and `torga.json` each contain all 19 non-sentinel move IDs. The runtime selects the appropriate catalog by fighter identity; Snapshot v15 includes the catalog hashes. Automated real gameplay-input reachability now passes for all 19 moves per fighter in both P1 and P2 slots (72 checks in `ember_test_p4_fighter_reachability`); human playability/readability review remains separate and open.
 
 ## Technical references
 Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
@@ -44,10 +44,22 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. PR-head CI run #46631540205 passed Linux Release CTest 39/39, Windows Release CTest 39/39, WebAssembly Release, Production Bible consistency, and the art-pipeline job at commit `1a22d64`. Its fresh 100-match sample produced Kaelen 61 – Torga 34 – draws 5, a 64.2% Kaelen win rate among 95 decided matches, outside the 40–60% band; mean match duration was 88.7 seconds of a 90-second tick limit. This simulator version does not report explicit timeout counts or move usage. An instrumented multi-seed rerun is being added. The previous 57-41-2 sample is historical only. Source inspection shows the current HARD AI attack path issues only Jab, Forward Tilt, or Neutral Air; it does not exercise the complete per-fighter kit. A matchup result from this limited policy is not full fighter-balance proof. Both fighter-specific catalogs have focused lookup/hash tests. Real-input reachability and supervised human playtests remain open.
+Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. PR-head CI run #46633687198 at `3bcc565` passed Linux Release CTest 40/40, Windows Release CTest 40/40, WebAssembly Release, Production Bible consistency, and art-pipeline validation. The new `ember_test_p4_fighter_reachability` test proves every one of the 19 catalog moves is selected through InputManager/InputMap/Match for Kaelen and Torga in P1 and P2 slots, including Jab -> Jab2 -> Jab3; 72/72 checks passed on Linux and Windows.
+
+The three fresh deterministic 100-match batches produced:
+| Seed | Kaelen | Torga | Draws | Kaelen rate (decided) | Stock finishes | Timeouts |
+|---:|---:|---:|---:|---:|---:|---:|
+| 123456789 | 56 | 41 | 3 | 57.7% | 6 | 94 |
+| 987654321 | 66 | 33 | 1 | 66.7% | 5 | 95 |
+| 20261201 | 66 | 30 | 4 | 68.8% | 6 | 94 |
+| **Total** | **188** | **104** | **8** | **64.4%** | **17** | **283** |
+
+The aggregate remains outside the 40–60% target (292 decided matches) and 94.3% of matches time out. Actual attack-start telemetry shows only Jab, Forward Tilt and Neutral Air were used: Kaelen 12,623 / 1,780 / 33; Torga 16,241 / 1,814 / 66 respectively. The current HARD AI policy does not exercise smashes, grabs, throws, or the fighter-specific special kit, so this score is a limited-policy signal, not a valid full-kit balance verdict. Do not change damage values on this evidence alone. The instrumented report is in CI artifact `ember-clash-p4-matchup-3x100` from run #46633687198.
+
+Automated move reachability is now closed for the current keyboard input path. Supervised local 1v1 playtesting is still blocked pending owner participation; use the checklist in [2026-12-01 P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
 ## Latest implementation evidence
-[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md). The corrected assertions, Snapshot v15 catalog reconciliation, and current CI evidence are recorded in [2026-12-01 P3/P4 CI checkpoint](../evidence/2026-12-01-p3-p4-ci-checkpoint.md).
+[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md). The corrected assertions, Snapshot v15 catalog reconciliation, multi-platform CI evidence and current balance telemetry are recorded in [2026-12-01 P3/P4 CI checkpoint](../evidence/2026-12-01-p3-p4-ci-checkpoint.md). Manual 1v1 acceptance is tracked separately in the [P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
 ## Acceptance checklist
 - [ ] all moves reachable; 40-60% win rate band
