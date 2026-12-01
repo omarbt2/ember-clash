@@ -1,0 +1,66 @@
+# Strict G3 → G4 → G5 execution log
+
+Date: 2026-12-01  
+Repository: `omarbt2/ember-clash`  
+Pull request: [#2](https://github.com/omarbt2/ember-clash/pull/2)  
+Execution order: G3 → G4 → G5
+
+## Phase 0 — recovery and baseline
+
+| Check | Observed result |
+|---|---|
+| Default branch | `master` |
+| PR state | OPEN / DRAFT / NOT MERGED |
+| PR head branch | `work/p3-p4-combined-2026-11-30` |
+| PR head inspected | `413c97e2c53fa97af7d2bbf9e77560b6bbf0c86a` |
+| Latest CI for that commit | [Run #46706361680](https://github.com/omarbt2/ember-clash/actions/runs/46706361680), completed with FAILURE |
+| Linux | Release build succeeded; CTest failed in `ember_test_ai` (44/45 passed) |
+| Windows | Release build succeeded; CTest failed in `ember_test_ai` (44/45 passed) |
+| WebAssembly | Release build/package job succeeded |
+| Production Bible | Passed |
+| Art pipeline | Passed |
+| Local checkout | Not available in this execution environment; outbound GitHub DNS resolution failed. Remote source and Actions evidence were inspected instead. No local test result is claimed. |
+
+PR metadata was used as the authority for the current head. The PR body also contained older checkpoint references; those were not treated as current-head evidence.
+
+### Current-head failure evidence
+
+The Linux and Windows logs reported the same three failed assertions in `ember_test_ai`:
+- Kaelen AI uses Neutral Air.
+- Torga AI pummels after Grab.
+- Torga AI completes a Grab throw.
+
+The Release builds succeeded on both platforms. The remaining 44/45 CTest tests passed on each platform. WASM, Production Bible consistency and the art-pipeline job passed in the same run.
+
+### Root-cause inspection
+
+1. The grounded AI decision branch emitted `nair_pressed`, although Neutral Air is marked `requires_air`. `Fighter::try_start_attack` rejected the request while the AI had already transitioned into its Attack state and consumed its cooldown. The AI therefore failed to execute the move it had selected.
+2. The AI selected Grab anywhere inside the Jab-range threshold (14 px), but the authored Grab AABB extends only 8 px past the 48 px fighter body. A Grab commitment could therefore whiff at the outer part of that range, preventing the Torga path from reaching the grab-hold Pummel/Throw branch.
+
+### PHASE0-REGRESSION-01 — current-head AI regression repair
+
+| Field | Record |
+|---|---|
+| Existing implementation | Fighter-kit AI, Neutral Air decision, anti-armor/anti-guard Grab, and Match-level Pummel/Throw follow-ups existed |
+| Missing behavior | Air-only Neutral Air was not initiated from ground; Grab could be committed outside its authored collision range |
+| Files changed | `src/Gameplay/AiController.cpp`, `src/Gameplay/AiConfig.h` |
+| Tests | Existing deterministic full-kit integration assertions remain enabled and unchanged; no assertion was weakened or removed |
+| Linux command | `ctest --test-dir build --output-on-failure` |
+| Windows command | `ctest --test-dir build -C Release --output-on-failure` |
+| Pre-fix result | Linux and Windows: `ember_test_ai` failed with the three assertions above; 44/45 tests passed |
+| Repair behavior | Grounded NAir choice now requests a jump and retries from the airborne decision branch without entering Attack or consuming cooldown. Grab attempts now wait until the actual 7 px safe overlap threshold |
+| Commit | Pending remote CI verification |
+| Blocker | The repair is not accepted until the new commit has green Linux and Windows suites and the full current-head evidence is inspected |
+
+## Gate state at recovery
+
+### G3 — P3 Combat Engine
+OPEN. The P3 work package records open projectile/trap owner-death and piercing/KO interactions, fuller multi-branch replay coverage with simultaneous entities, and the complete move/defense interaction cross-product. The current-head regression above must be repaired before trusting the wider test suite.
+
+### G4 — P4 Two Fully Playable Fighters
+NOT STARTED under the strict gate lock. Historical 72/72 input-reachability evidence belongs to its recorded baseline, not automatically to a newer commit. Historical three-batch AI results were outside the 40–60% target. Owner-supervised human 1v1 playtesting remains pending.
+
+### G5 — P5 Art and Animation Pipeline
+NOT STARTED under the strict gate lock. The 47 clip entries per fighter are prototype metadata, not 94 production-reviewed clips. D-004, authored production art, hitbox alignment, full VFX/SFX, licensing evidence, hardware playback and owner visual approval remain open.
+
+No gate is closed. No completion tag is created by this recovery checkpoint.

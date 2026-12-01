@@ -289,11 +289,16 @@ void AiController::tick_approach(const Fighter& self,
                     m.jump_pressed = true;
                     return;
                 } else if (opp.armor_active()
-                           || opp.state() == Fighter::State::Guard) {
-                    // Grabs bypass both armor and shield. Prefer this
-                    // counter instead of repeatedly feeding armored hitboxes.
-                    c.grab_pressed = true;
-                } else if (choice < 12) {
+                           || opp.state() == Fighter::State::Guard
+                           || choice < 12) {
+                    // The authored Grab box extends only 8 px beyond the body.
+                    // Do not consume an attack/cooldown on a whiff: close the
+                    // final gap first, then retry from the real hitbox range.
+                    if (horizontal_gap(self, opp) > ai::kGrabRangePx) {
+                        if (my_cx < opp_cx) m.move_right = true;
+                        else if (my_cx > opp_cx) m.move_left = true;
+                        return;
+                    }
                     c.grab_pressed = true;
                 } else if (choice < 25) {
                     c.ftilt_pressed = true;
@@ -319,9 +324,12 @@ void AiController::tick_approach(const Fighter& self,
                     c.jab_pressed = true;
                     m.fast_fall_held = true;
                 } else if (choice < 89) {
-                    // Neutral Air is a separate authored move, not merely the
-                    // fallback used when a directional aerial is absent.
-                    c.nair_pressed = true;
+                    // Neutral Air requires an airborne fighter. From the
+                    // grounded approach, jump first without committing an
+                    // invalid attack or consuming the attack cooldown; the
+                    // airborne branch selects Neutral Air on a later tick.
+                    m.jump_pressed = true;
+                    return;
                 } else if (choice < 94) {
                     c.ftilt_pressed = true;
                 } else {
