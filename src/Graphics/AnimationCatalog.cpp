@@ -3,6 +3,7 @@
 #include "Data/Json.h"
 
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <limits>
 #include <set>
@@ -102,30 +103,6 @@ bool required_boolean(const data::json::Value& object, std::string_view key,
                            + ": expected boolean");
     }
     output = *boolean;
-    return true;
-}
-
-bool required_pair(const data::json::Value& object, std::string_view key,
-                   float& x, float& y, float minimum, float maximum,
-                   std::string_view context, std::string& error) {
-    const auto* value = member(object, key, context, error);
-    if (value == nullptr) return false;
-    const auto* array = value->as_array();
-    if (array == nullptr || array->size() != 2U) {
-        return fail(error, std::string(context) + "." + std::string(key)
-                           + ": expected a two-number array");
-    }
-    const double* first = (*array)[0].as_number();
-    const double* second = (*array)[1].as_number();
-    if (first == nullptr || second == nullptr
-        || !std::isfinite(*first) || !std::isfinite(*second)
-        || *first < minimum || *first > maximum
-        || *second < minimum || *second > maximum) {
-        return fail(error, std::string(context) + "." + std::string(key)
-                           + ": coordinates outside supported range");
-    }
-    x = static_cast<float>(*first);
-    y = static_cast<float>(*second);
     return true;
 }
 
@@ -363,7 +340,7 @@ const AnimationClip* AnimationCatalog::resolve_move(std::string_view move_id) co
 
 const AnimationFrame* AnimationCatalog::frame_at(std::string_view clip_id,
                                                  int tick) const noexcept {
-    const AnimationClip* clip = find_clip(clip_id);
+    const AnimationClip* clip = resolve_move(clip_id);
     return clip == nullptr ? nullptr : clip->frame_at(tick);
 }
 

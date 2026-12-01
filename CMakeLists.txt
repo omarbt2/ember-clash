@@ -153,6 +153,11 @@ endif()
 if(NOT TARGET SDL3_image::SDL3_image)
     message(FATAL_ERROR "SDL3_image 3.2.6 PNG target was not created")
 endif()
+# SDL_image builds disabled-format stubs alongside the stb PNG backend.
+# Silence their unused-parameter warnings without changing project warning policy.
+if(TARGET SDL3_image-shared AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(SDL3_image-shared PRIVATE -Wno-unused-parameter)
+endif()
 
 # Generate prototype atlases into the build tree; generated PNGs are not
 # committed. Without Python/Pillow the procedural fallback remains available.

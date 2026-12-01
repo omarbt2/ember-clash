@@ -65,6 +65,8 @@ int main() {
     assert(jab->frame_at(999)->x == 64); // One-shot clips clamp at the last frame.
     assert(jab->frame_at(2)->events.size() == 2);
     assert(catalog.resolve_move("missing") == nullptr);
+    assert(catalog.frame_at("jab2", 2)->x == 64);
+    assert(catalog.frame_at("jab3", 2)->x == 64);
     assert(catalog.frame_at("missing", 0) == nullptr);
 
     const auto rejects = [](std::string_view source) {
