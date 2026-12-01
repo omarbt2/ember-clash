@@ -89,8 +89,9 @@ if(EMBER_USE_SYSTEM_SDL3 AND NOT EMSCRIPTEN AND NOT EMBER_SDL3_SOURCE_DIR)
     find_package(SDL3 3.2.10 EXACT CONFIG QUIET)
 endif()
 
+include(FetchContent)
+
 if(NOT TARGET SDL3::SDL3)
-    include(FetchContent)
 
     # Disable SDL3 examples/tests/static analysis; we only need the runtime lib.
     set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -112,6 +113,96 @@ if(NOT TARGET SDL3::SDL3)
     message(FATAL_ERROR
         "SDL3::SDL3 was not defined. Install SDL3 3.2.10, set SDL3_DIR to its "
         "CMake package, or set EMBER_SDL3_SOURCE_DIR to the SDL 3.2.10 source tree.")
+endif()
+
+# Pinned SDL_image version compatible with the project's SDL3 3.2.x baseline.
+# The built-in stb decoder is used for PNG only; other codecs are disabled.
+if(NOT TARGET SDL3_image::SDL3_image)
+    find_package(SDL3_image 3.2.6 EXACT CONFIG QUIET)
+endif()
+if(NOT TARGET SDL3_image::SDL3_image)
+    set(SDLIMAGE_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_BACKEND_STB ON CACHE BOOL "" FORCE)
+    set(SDLIMAGE_AVIF OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_BMP OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_GIF OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_JPG OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_JXL OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_LBM OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_PCX OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_PNG ON CACHE BOOL "" FORCE)
+    set(SDLIMAGE_PNM OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_QOI OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_SVG OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_TGA OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_TIF OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_WEBP OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_XCF OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_XPM OFF CACHE BOOL "" FORCE)
+    set(SDLIMAGE_XV OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        SDL3_image
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_image.git
+        GIT_TAG release-3.2.6
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL3_image)
+endif()
+if(NOT TARGET SDL3_image::SDL3_image)
+    message(FATAL_ERROR "SDL3_image 3.2.6 PNG target was not created")
+endif()
+
+# Generate prototype atlases into the build tree; generated PNGs are not
+# committed. Without Python/Pillow the procedural fallback remains available.
+option(EMBER_GENERATE_FIGHTER_ATLASES "Generate prototype fighter atlases" ON)
+set(EMBER_ART_ASSETS_AVAILABLE OFF)
+if(EMBER_GENERATE_FIGHTER_ATLASES)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        execute_process(
+            COMMAND ${Python3_EXECUTABLE} -c "import PIL"
+            RESULT_VARIABLE EMBER_PILLOW_RESULT
+            OUTPUT_QUIET ERROR_QUIET
+        )
+        if(EMBER_PILLOW_RESULT EQUAL 0)
+            set(EMBER_ART_ROOT "${CMAKE_BINARY_DIR}/generated-art")
+            set(EMBER_KAELEN_ATLAS "${EMBER_ART_ROOT}/assets/fighters/kaelen/atlas.png")
+            set(EMBER_TORGA_ATLAS "${EMBER_ART_ROOT}/assets/fighters/torga/atlas.png")
+            add_custom_command(
+                OUTPUT
+                    "${EMBER_KAELEN_ATLAS}"
+                    "${EMBER_ART_ROOT}/assets/fighters/kaelen/anim.json"
+                    "${EMBER_TORGA_ATLAS}"
+                    "${EMBER_ART_ROOT}/assets/fighters/torga/anim.json"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${EMBER_ART_ROOT}/assets/data"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${CMAKE_SOURCE_DIR}/assets/data/moves.json"
+                    "${EMBER_ART_ROOT}/assets/data/moves.json"
+                COMMAND ${Python3_EXECUTABLE}
+                    "${CMAKE_SOURCE_DIR}/tools/art/generate_pixel_art_spike.py"
+                    --root "${EMBER_ART_ROOT}"
+                DEPENDS
+                    "${CMAKE_SOURCE_DIR}/tools/art/generate_pixel_art_spike.py"
+                    "${CMAKE_SOURCE_DIR}/tools/validate_art_assets.py"
+                    "${CMAKE_SOURCE_DIR}/assets/data/moves.json"
+                COMMENT "Generating deterministic Kaelen/Torga prototype atlases"
+                VERBATIM
+            )
+            add_custom_target(ember_fighter_assets DEPENDS
+                "${EMBER_KAELEN_ATLAS}"
+                "${EMBER_ART_ROOT}/assets/fighters/kaelen/anim.json"
+                "${EMBER_TORGA_ATLAS}"
+                "${EMBER_ART_ROOT}/assets/fighters/torga/anim.json"
+            )
+            set(EMBER_ART_ASSETS_AVAILABLE ON)
+        else()
+            message(WARNING "Pillow unavailable: using procedural fighter sprites")
+        endif()
+    else()
+        message(WARNING "Python3 unavailable: using procedural fighter sprites")
+    endif()
 endif()
 
 # -----------------------------------------------------------------------------
@@ -141,6 +232,7 @@ set(EMBER_SOURCES
 
     src/Audio/Audio.cpp
 
+    src/Graphics/AnimationCatalog.cpp
     src/Graphics/Renderer.cpp
     src/Graphics/Window.cpp
 
@@ -172,6 +264,10 @@ endif()
 
 add_executable(EmberClash ${EMBER_SOURCES})
 target_compile_definitions(EmberClash PRIVATE EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+target_link_libraries(EmberClash PRIVATE SDL3_image::SDL3_image)
+if(EMBER_ART_ASSETS_AVAILABLE)
+    add_dependencies(EmberClash ember_fighter_assets)
+endif()
 
 # -----------------------------------------------------------------------------
 # Platform-specific source and build configuration.
@@ -196,7 +292,7 @@ if(EMSCRIPTEN)
     # library. The Emscripten -sUSE_SDL=3 flag below is still required
     # for the JS <-> SDL event bridge glue (HTML5 keyboard, canvas,
     # audio, etc.), but we don't use its headers or its static lib.
-    target_link_libraries(EmberClash PRIVATE SDL3::SDL3)
+    target_link_libraries(EmberClash PRIVATE SDL3::SDL3 SDL3_image::SDL3_image)
     # Replace the desktop .exe output with the Emscripten triple
     # (EmberClash.html + EmberClash.js + EmberClash.wasm). The empty
     # SUFFIX is what tells CMake to use the Emscripten output layout
@@ -224,6 +320,7 @@ if(EMSCRIPTEN)
         "-sALLOW_MEMORY_GROWTH=1"
         "-sEXIT_RUNTIME=1"
         "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
+        $<$<BOOL:${EMBER_ART_ASSETS_AVAILABLE}>:--embed-file=${EMBER_ART_ROOT}/assets/fighters@/assets/fighters>
     )
     # The deploy bundle is the source-tree web/ directory: hand-maintained
     # web/index.html (the player-facing page) plus the emcc-built
@@ -252,6 +349,15 @@ if(EMSCRIPTEN)
             -P ${CMAKE_SOURCE_DIR}/cmake/CopyMoveCatalog.cmake
         COMMENT "Copying move content to web/assets/data/"
     )
+    if(EMBER_ART_ASSETS_AVAILABLE)
+        add_custom_command(
+            TARGET EmberClash POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${EMBER_ART_ROOT}/assets/fighters"
+                "${CMAKE_SOURCE_DIR}/web/assets/fighters"
+            COMMENT "Copying prototype fighter atlases into web/"
+        )
+    endif()
     # Note: nothing in src/Core/Time.cpp needs an Emscripten-specific clock.
     # SDL_GetPerformanceCounter maps to emscripten_get_now() under the hood.
 else()
@@ -259,7 +365,7 @@ else()
         ${CMAKE_SOURCE_DIR}/src
     )
     target_link_libraries(EmberClash PRIVATE
-        SDL3::SDL3
+        SDL3::SDL3 SDL3_image::SDL3_image
     )
     # Place runtime artifacts in a dedicated directory so we can ship the DLL
     # alongside the executable.
@@ -275,6 +381,15 @@ else()
             -P ${CMAKE_SOURCE_DIR}/cmake/CopyMoveCatalog.cmake
         COMMENT "Copying move content beside EmberClash executable"
     )
+    if(EMBER_ART_ASSETS_AVAILABLE)
+        add_custom_command(
+            TARGET EmberClash POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${EMBER_ART_ROOT}/assets/fighters"
+                "$<TARGET_FILE_DIR:EmberClash>/assets/fighters"
+            COMMENT "Copying generated fighter atlases beside EmberClash"
+        )
+    endif()
 
     # On Windows, copy SDL3.dll next to the executable after every successful
     # link of the main target (Debug and Release configurations both need it).
@@ -304,7 +419,7 @@ if(NOT EMSCRIPTEN)
         add_library(ember_lib STATIC ${EMBER_LIB_SOURCES})
         target_include_directories(ember_lib PUBLIC ${CMAKE_SOURCE_DIR}/src)
         target_compile_definitions(ember_lib PRIVATE EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-        target_link_libraries(ember_lib PUBLIC SDL3::SDL3)
+        target_link_libraries(ember_lib PUBLIC SDL3::SDL3 SDL3_image::SDL3_image)
         file(GLOB EMBER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/ember_test_*.cpp)
         foreach(test_src ${EMBER_TEST_SOURCES})
             get_filename_component(test_name ${test_src} NAME_WE)
@@ -318,6 +433,12 @@ if(NOT EMSCRIPTEN)
             if(test_name STREQUAL "ember_test_move_content" OR
                test_name STREQUAL "ember_test_p3_move_scenarios")
                 target_compile_definitions(${test_name} PRIVATE EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+            endif()
+            if(test_name STREQUAL "ember_test_p5_animation_catalog"
+               AND EMBER_ART_ASSETS_AVAILABLE)
+                add_dependencies(${test_name} ember_fighter_assets)
+                target_compile_definitions(${test_name} PRIVATE
+                    EMBER_GENERATED_ART_DIR="${EMBER_ART_ROOT}/assets/fighters")
             endif()
             set_target_properties(${test_name} PROPERTIES
                 RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
@@ -350,3 +471,7 @@ install(TARGETS EmberClash
 install(FILES assets/data/moves.json
     DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/data
 )
+if(EMBER_ART_ASSETS_AVAILABLE)
+    install(DIRECTORY "${EMBER_ART_ROOT}/assets/fighters/"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}/assets/fighters")
+endif()

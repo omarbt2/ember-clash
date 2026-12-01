@@ -11,6 +11,7 @@
 #include "Gameplay/InputMap.h"
 #include "Gameplay/Match.h"
 #include "Gameplay/Fighter.h"
+#include "Gameplay/FighterProfile.h"
 #include "Graphics/Renderer.h"
 #include "Graphics/Window.h"
 #include "Input/Gamepad.h"
@@ -27,6 +28,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 namespace ember {
 
