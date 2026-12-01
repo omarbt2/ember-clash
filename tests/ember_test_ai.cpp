@@ -13,6 +13,7 @@
 #include "Physics/Motion.h"
 #include "World/Arena.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -216,6 +217,60 @@ int main() {
             }
         }
         check("Bot entered Recover when knocked off-stage", saw_recover);
+    }
+
+     
+    // --- Test 7: HARD AI uses more than the three basic attack intents -------
+    std::printf("\n[7] Fighter-kit attack variety\n");
+    {
+        ai::Difficulty policy{};
+        policy.reaction_delay_ticks = 1;
+        policy.attack_frequency = 100;
+        policy.recovery_priority = 100;
+        policy.defensive_threshold_percent = 999;
+        policy.jump_aggression = 35;
+        policy.seed = 0x13579BDFu;
+
+        Match m;
+        m.force_live_state_for_test();
+        m.set_ai(0, std::make_unique<AiController>(policy));
+        policy.seed ^= 0xA5A5A5A5u;
+        m.set_ai(1, std::make_unique<AiController>(policy));
+        InputManager input;
+
+        std::array<std::array<int, static_cast<std::size_t>(AttackId::Count)>, 2> starts{};
+        std::array<AttackId, 2> previous{AttackId::None, AttackId::None};
+        for (int tick = 0; tick < 9000 && m.phase() == Match::Phase::Fighting; ++tick) {
+            drive(m, input, 1);
+            for (int slot = 0; slot < Match::kFighterCount; ++slot) {
+                const Fighter& fighter = m.fighter(slot);
+                const AttackId current = fighter.state() == Fighter::State::Attacking
+                    ? fighter.current_attack_id() : AttackId::None;
+                if (current != AttackId::None && current != previous[static_cast<std::size_t>(slot)]) {
+                    ++starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(current)];
+                }
+                previous[static_cast<std::size_t>(slot)] = current;
+            }
+        }
+
+        for (int slot = 0; slot < Match::kFighterCount; ++slot) {
+            int distinct = 0;
+            for (int raw = static_cast<int>(AttackId::Jab);
+                 raw < static_cast<int>(AttackId::Count); ++raw) {
+                if (starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(raw)] > 0) {
+                    ++distinct;
+                }
+            }
+            std::printf("    [debug] P%d distinct attacks=%d side-special=%d neutral-special=%d smash=%d grab=%d\n",
+                        slot + 1, distinct,
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::SideSpecial)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::NeutralSpecial)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::ForwardSmash)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::Grab)]);
+            check(slot == 0 ? "Kaelen AI used more than three move IDs"
+                            : "Torga AI used more than three move IDs",
+                  distinct > 3);
+        }
     }
 
     // --- Summary -------------------------------------------------------------

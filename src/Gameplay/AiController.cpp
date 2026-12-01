@@ -268,26 +268,93 @@ void AiController::tick_approach(const Fighter& self,
     const bool in_cooldown = (live_ticks - last_attack_tick_)
                            <  combat::kAiAttackCooldownTicks;
     if (!in_cooldown) {
-        // In jab range: commit to a jab (most of the time) or ftilt if slightly
-        // further. attack_frequency is the probability of committing once in
-        // range; the rest of the time the bot keeps approaching.
+        const float my_cx = self.body().x + self.body().w * 0.5f;
+        const float opp_cx = opp.body().x + opp.body().w * 0.5f;
+        const float my_cy = self.body().y + self.body().h * 0.5f;
+        const float opp_cy = opp.body().y + opp.body().h * 0.5f;
+        const bool opponent_above = opp_cy < my_cy - 12.0f;
+        const bool opponent_below = opp_cy > my_cy + 12.0f;
+        const bool move_forward = my_cx < opp_cx
+            ? self.facing() > 0 : self.facing() < 0;
+
         if (in_jab_range(self, opp) && self.is_grounded()) {
             if (rand_percent() < difficulty_.attack_frequency) {
-                c.jab_pressed = true;
+                // Use the complete grounded input vocabulary, not only Jab.
+                // The seeded branch choice keeps the policy reproducible.
+                const int choice = rand_percent();
+                if (!opp.is_grounded()) {
+                    c.nair_pressed = true;
+                    if (opponent_above) m.up_held = true;
+                    else if (opponent_below) m.fast_fall_held = true;
+                    else if (move_forward) m.move_left = self.facing() < 0, m.move_right = self.facing() > 0;
+                    else m.move_left = self.facing() > 0, m.move_right = self.facing() < 0;
+                } else if (choice < 12) {
+                    c.grab_pressed = true;
+                } else if (choice < 25) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                } else if (choice < 32) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                    m.up_held = true;
+                } else if (choice < 39) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                    m.fast_fall_held = true;
+                } else if (choice < 49) {
+                    c.special_pressed = true;
+                    m.fast_fall_held = true;
+                } else if (choice < 60) {
+                    c.special_pressed = true;
+                    c.special_held = true;
+                } else if (choice < 72) {
+                    c.jab_pressed = true;
+                    m.up_held = true;
+                } else if (choice < 84) {
+                    c.jab_pressed = true;
+                    m.fast_fall_held = true;
+                } else if (choice < 94) {
+                    c.ftilt_pressed = true;
+                } else {
+                    c.jab_pressed = true;
+                }
+
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
             }
         } else if (in_ftilt_range(self, opp) && self.is_grounded()) {
             if (rand_percent() < difficulty_.attack_frequency) {
-                c.ftilt_pressed = true;
+                if (rand_percent() < 55) {
+                    c.ftilt_pressed = true;
+                } else {
+                    // Fighter-specific Side Special: Flare Dash / Boulder Charge.
+                    c.special_pressed = true;
+                    if (move_forward) {
+                        m.move_left = self.facing() < 0;
+                        m.move_right = self.facing() > 0;
+                    } else {
+                        m.move_left = self.facing() > 0;
+                        m.move_right = self.facing() < 0;
+                    }
+                }
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
             }
-        } else if (in_nair_range(self, opp)) {
+        } else if (in_nair_range(self, opp)
+                   || (!self.is_grounded() && in_jab_range(self, opp))) {
             if (rand_percent() < difficulty_.attack_frequency) {
                 c.nair_pressed = true;
+                if (opponent_above) m.up_held = true;
+                else if (opponent_below) m.fast_fall_held = true;
+                else if (move_forward) {
+                    m.move_left = self.facing() < 0;
+                    m.move_right = self.facing() > 0;
+                } else {
+                    m.move_left = self.facing() > 0;
+                    m.move_right = self.facing() < 0;
+                }
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
@@ -322,13 +389,29 @@ void AiController::tick_approach(const Fighter& self,
 void AiController::tick_attack(const Fighter& self,
                                const Fighter& opp,
                                const Arena& arena,
-                               PlayerIntent& m, CombatIntent& /*c*/) {
+                               PlayerIntent& m, CombatIntent& c) {
     // Stay in Attack state for the full swing. While a swing is in progress
     // the Fighter ignores new combat intents, so we just stop issuing them.
     // (The CombatIntent fields stay false from the previous tick; the
     // Fighter won't see them as a new rising edge.)
     if (self.state() == Fighter::State::Attacking) {
-        return;  // let the swing finish
+        // Follow the authored Jab string cancel windows, so AI and human play
+        // exercise the same Jab -> Jab2 -> Jab3 path.
+        if (self.current_attack_id() == AttackId::Jab
+            && self.attack_frame() >= 5 && self.attack_frame() <= 8) {
+            c.jab_pressed = true;
+        } else if (self.current_attack_id() == AttackId::Jab2
+                   && self.attack_frame() >= 6 && self.attack_frame() <= 10) {
+            c.jab_pressed = true;
+        }
+
+        // Hold charge specials for the authored resource window, then release.
+        if (self.current_attack_id() == AttackId::NeutralSpecial) {
+            const int charge_ticks = self.fighter_id() == FighterId::KaelenAshforge
+                ? 40 : 20;
+            c.special_held = self.attack_frame() < charge_ticks;
+        }
+        return;  // let the swing / special finish
     }
 
     // Off-stage after a swing (we were launched) -> Recover.
@@ -392,7 +475,7 @@ void AiController::tick_retreat(const Fighter& self,
 void AiController::tick_recover(const Fighter& self,
                                 const Fighter& opp,
                                 const Arena& arena,
-                                PlayerIntent& m, CombatIntent& /*c*/) {
+                                PlayerIntent& m, CombatIntent& c) {
     // Aim at the nearest platform centre. recovery_priority gates the
     // jump: at 100% we always jump the first frame we're airborne; at 0%
     // we never jump and the fighter SDs. Default 80.
@@ -424,6 +507,13 @@ void AiController::tick_recover(const Fighter& self,
     // Steer horizontally toward the platform.
     if (best_dx > 1.0f) m.move_right = true;
     else if (best_dx < -1.0f) m.move_left = true;
+
+    // Use the fighter-specific up special when available while airborne.
+    // Fighter runtime enforces once-per-airtime rules and owns the actual hook.
+    if (!self.is_grounded() && self.state() == Fighter::State::Idle) {
+        m.up_held = true;
+        c.special_pressed = true;
+    }
 
     // If we're below the platform and falling, jump to clear the edge.
     // recovery_priority is the per-tick probability of issuing the jump.
