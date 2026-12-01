@@ -1,17 +1,10 @@
-#include "Core/Settings.h"
-#include "Gameplay/InputMap.h"
-#include "Gameplay/Match.h"
-#include "Input/InputManager.h"
+#include "CombatScenario.h"
 
 #include <cassert>
 
 using namespace ember;
 
 namespace {
-void tick(Match& match, InputManager& input) {
-    match.update(input);
-    input.begin_frame_for_test();
-}
 
 const Match::ProjectileState* find_owned_projectile(
     const Match::Snapshot& snapshot, int owner) {
@@ -20,82 +13,79 @@ const Match::ProjectileState* find_owned_projectile(
     }
     return nullptr;
 }
+
+const Match::TrapState* find_owned_trap(const Match::Snapshot& snapshot, int owner) {
+    for (const Match::TrapState& trap : snapshot.traps) {
+        if (trap.active && trap.owner_index == owner) return &trap;
+    }
+    return nullptr;
 }
 
+} // namespace
+
 int main() {
-    Settings defaults;
-    defaults.reset_to_defaults();
-    InputMap::apply_p1_from_ints(defaults.p1_bindings.data(),
-                                 defaults.p1_bindings.size());
-    InputMap::apply_p2_from_ints(defaults.p2_bindings.data(),
-                                 defaults.p2_bindings.size());
+    test::CombatScenario scenario;
+    scenario.fighter(0, FighterId::KaelenAshforge)
+            .fighter(1, FighterId::TorgaStonehide)
+            .position(0, 180.0f, 300.0f)
+            .position(1, 350.0f, 300.0f)
+            .grounded(0, true)
+            .grounded(1, true)
+            .velocity(0, Vec2{0.0, 0.0})
+            .velocity(1, Vec2{0.0, 0.0});
 
-    Match match;
-    assert(match.set_fighter_id(0, FighterId::KaelenAshforge));
-    assert(match.set_fighter_id(1, FighterId::TorgaStonehide));
-    match.set_ai(0, nullptr);
-    match.set_ai(1, nullptr);
-    match.force_live_state_for_test();
-
-    // Leave enough space that the melee hitbox cannot connect. The authored
-    // Quake Stomp shockwave must travel to the opponent as a separate entity.
-    Fighter& kaelen = match.fighter(0);
-    Fighter& torga = match.fighter(1);
-    kaelen.body().x = 180.0f;
-    torga.body().x = 350.0f;
-    kaelen.body().y = torga.body().y;
-    kaelen.set_grounded_for_test(true);
-    torga.set_grounded_for_test(true);
-    kaelen.velocity() = Vec2{0.0, 0.0};
-    torga.velocity() = Vec2{0.0, 0.0};
-
+    // The shared Quake Stomp hitbox cannot reach P1 from this spacing. Its
+    // fighter-specific JSON recipe must spawn a separate moving projectile.
     const data::MoveDefinition* quake =
-        match.move_definition_for_test(1, AttackId::DownSpecial);
+        scenario.match().move_definition_for_test(1, AttackId::DownSpecial);
     assert(quake != nullptr && quake->has_projectile);
     assert(quake->projectile.spawn_tick == 18);
 
-    InputManager input;
-    const KeyBindings p2 = InputMap::bindings(1);
-    input.set_held_for_test(p2.special, true);
-    input.set_held_for_test(p2.fast_fall, true);
-
-    Match::Snapshot active_snapshot{};
+    scenario.hold(1, test::Button::Special).hold(1, test::Button::Down);
     bool captured_active_projectile = false;
     for (int i = 0; i < 40; ++i) {
-        tick(match, input);
-        const Match::Snapshot current = match.capture_state();
+        scenario.step();
+        const Match::Snapshot current = scenario.match().capture_state();
         if (const auto* projectile = find_owned_projectile(current, 1)) {
             assert(projectile->damage == 4);
-            assert(projectile->velocity.x < 0.0);
+            assert(projectile->velocity.x < 0.0); // P2 faces left toward P1.
             assert(projectile->ticks_remaining > 0);
-            active_snapshot = current;
             captured_active_projectile = true;
             break;
         }
     }
     assert(captured_active_projectile);
 
-    Match restored;
-    assert(restored.restore_state(active_snapshot));
-    assert(restored.state_hash() == match.state_hash());
+    // Keep a second authoritative entity alive in the same checkpoint.
+    // This exercises the shared snapshot/replay boundary for both entity pools.
+    assert(scenario.match().spawn_trap(
+        0, Aabb{900.0f, 500.0f, 24.0f, 12.0f},
+        2, 90, 2, 2, 8, 300, 0, 15, 1, 2, false) == 0);
 
-    input.set_held_for_test(p2.special, false);
-    input.set_held_for_test(p2.fast_fall, false);
-    InputManager restored_input;
+    const Match::Snapshot checkpoint = scenario.match().capture_state();
+    assert(find_owned_projectile(checkpoint, 1) != nullptr);
+    assert(find_owned_trap(checkpoint, 0) != nullptr);
+    const std::uint64_t checkpoint_hash = scenario.match().state_hash();
+
+    auto branch = scenario.fork();
+    assert(branch->match.state_hash() == checkpoint_hash);
+
+    scenario.release(1, test::Button::Special).release(1, test::Button::Down);
     bool projectile_hit = false;
     for (int i = 0; i < 40; ++i) {
-        tick(match, input);
-        tick(restored, restored_input);
-        assert(match.state_hash() == restored.state_hash());
-        assert(match.fighter(0).damage_percent() ==
-               restored.fighter(0).damage_percent());
-        if (match.fighter(0).damage_percent() >= 4) {
+        scenario.step_in_lockstep(*branch, 1);
+        const int live_damage = scenario.match().fighter(0).damage_percent();
+        const int branch_damage = branch->match.fighter(0).damage_percent();
+        assert(live_damage == branch_damage);
+        if (live_damage >= 4) {
             projectile_hit = true;
             break;
         }
     }
+
     assert(projectile_hit);
-    assert(match.fighter(0).damage_percent() == 4);
-    assert(restored.fighter(0).damage_percent() == 4);
+    assert(scenario.match().fighter(0).damage_percent() == 4);
+    assert(branch->match.fighter(0).damage_percent() == 4);
+    assert(scenario.elapsed_ticks() > 18);
     return 0;
 }
