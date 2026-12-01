@@ -318,6 +318,10 @@ void AiController::tick_approach(const Fighter& self,
                 } else if (choice < 84) {
                     c.jab_pressed = true;
                     m.fast_fall_held = true;
+                } else if (choice < 89) {
+                    // Neutral Air is a separate authored move, not merely the
+                    // fallback used when a directional aerial is absent.
+                    c.nair_pressed = true;
                 } else if (choice < 94) {
                     c.ftilt_pressed = true;
                 } else {

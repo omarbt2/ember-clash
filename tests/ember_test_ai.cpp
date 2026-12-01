@@ -318,6 +318,10 @@ int main() {
             check(slot == 0 ? "Kaelen AI used more than three move IDs"
                             : "Torga AI used more than three move IDs",
                   distinct > 3);
+            check(slot == 0 ? "Kaelen AI uses Neutral Air"
+                            : "Torga AI uses Neutral Air",
+                  starts[static_cast<std::size_t>(slot)]
+                        [static_cast<std::size_t>(AttackId::NeutralAir)] > 0);
             check(slot == 0 ? "Kaelen Ember Burst charge was released"
                             : "Torga Stone Guard charge was released",
                   slot == 0 ? burst_releases[static_cast<std::size_t>(slot)] > 0
