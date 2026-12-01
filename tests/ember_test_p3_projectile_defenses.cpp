@@ -51,7 +51,8 @@ int main() {
         tick(m,in); assert(m.fighter(1).reflector_active());
         in.set_held_for_test(p2.ftilt,false); in.set_held_for_test(p2.shield,false);
         assert(spawn(m)==0); tick(m,in);
-        const auto* p=active(m.capture_state());
+        const auto reflected_state=m.capture_state();
+        const auto* p=active(reflected_state);
         assert(p && p->owner_index==1 && p->reflect_count==1 && p->velocity.x<0.0);
         assert(m.fighter(1).damage_percent()==0);
         bool hit=false;
