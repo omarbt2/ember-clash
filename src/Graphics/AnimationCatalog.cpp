@@ -219,7 +219,12 @@ bool AnimationCatalog::load_json(std::string_view source, std::string& error) {
         return fail(error, "$.clips: expected 1..96 clips");
     }
 
-    std::set<std::string, std::less<>> names_and_moves;
+    std::set<std::string, std::less<>> clip_names;
+    for (const auto& [clip_name, unused] : *clips_object) {
+        (void)unused;
+        clip_names.insert(clip_name);
+    }
+    std::set<std::string, std::less<>> move_aliases;
     for (const auto& [clip_name, clip_value] : *clips_object) {
         if (clip_name.empty() || clip_name.size() > 128U) {
             return fail(error, "$.clips: invalid clip name");
@@ -273,26 +278,20 @@ bool AnimationCatalog::load_json(std::string_view source, std::string& error) {
 
             const auto* anchor_value = member(frame_value, "anchor", frame_context, error);
             if (anchor_value == nullptr) return false;
-            if (!required_pair(*anchor_value, "point", frame.anchor_x, frame.anchor_y,
-                               -1024.0f, 1024.0f, frame_context + ".anchor", error)) {
-                // Schema-v1 stores the anchor directly as {x,y}, not as a pair.
-                const auto* anchor_x = member(*anchor_value, "x",
-                                              frame_context + ".anchor", error);
-                if (anchor_x == nullptr) return false;
-                const auto* anchor_y = member(*anchor_value, "y",
-                                              frame_context + ".anchor", error);
-                if (anchor_y == nullptr) return false;
-                const double* x = anchor_x->as_number();
-                const double* y = anchor_y->as_number();
-                if (x == nullptr || y == nullptr || !std::isfinite(*x)
-                    || !std::isfinite(*y) || *x < -1024.0 || *x > 1024.0
-                    || *y < -1024.0 || *y > 1024.0) {
-                    return fail(error, frame_context + ".anchor: invalid x/y values");
-                }
-                frame.anchor_x = static_cast<float>(*x);
-                frame.anchor_y = static_cast<float>(*y);
-                error.clear();
+            const auto* anchor_x = member(*anchor_value, "x",
+                                          frame_context + ".anchor", error);
+            const auto* anchor_y = member(*anchor_value, "y",
+                                          frame_context + ".anchor", error);
+            if (anchor_x == nullptr || anchor_y == nullptr) return false;
+            const double* x = anchor_x->as_number();
+            const double* y = anchor_y->as_number();
+            if (x == nullptr || y == nullptr || !std::isfinite(*x)
+                || !std::isfinite(*y) || *x < -1024.0 || *x > 1024.0
+                || *y < -1024.0 || *y > 1024.0) {
+                return fail(error, frame_context + ".anchor: invalid x/y values");
             }
+            frame.anchor_x = static_cast<float>(*x);
+            frame.anchor_y = static_cast<float>(*y);
 
             if (const auto* events = frame_value.find("events")) {
                 if (!read_string_array(*events, frame.events,
@@ -306,18 +305,17 @@ bool AnimationCatalog::load_json(std::string_view source, std::string& error) {
             clip.frames.push_back(std::move(frame));
         }
         clip.duration_ticks = total_duration;
-        if (!names_and_moves.insert(clip.id).second) {
-            return fail(error, context + ": duplicate clip identifier");
-        }
-        if (!clip.move_id.empty()) {
-            if (!names_and_moves.insert(clip.move_id).second) {
-                return fail(error, context + ": duplicate move_id alias");
-            }
-        }
+        const auto register_alias = [&](const std::string& alias) {
+            if (alias.empty()) return true;
+            if (alias != clip_name && clip_names.find(alias) != clip_names.end())
+                return false;
+            return move_aliases.insert(alias).second;
+        };
+        if (!clip.move_id.empty() && !register_alias(clip.move_id))
+            return fail(error, context + ": duplicate move_id alias");
         for (const std::string& alias : clip.move_aliases) {
-            if (!names_and_moves.insert(alias).second) {
+            if (!register_alias(alias))
                 return fail(error, context + ": duplicate move alias " + alias);
-            }
         }
         candidate.clips_.emplace(clip.id, std::move(clip));
     }

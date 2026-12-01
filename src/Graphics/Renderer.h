@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Core/Config.h"
+#include "Gameplay/FighterProfile.h"
+#include "Graphics/AnimationCatalog.h"
 
 #include <array>
 #include <cstdint>
@@ -55,6 +57,14 @@ public:
                      int pixel_size,
                      bool flip_horizontal);
 
+    // Loads one fighter's PNG atlas and schema-v1 anim.json. A failed load
+    // leaves the procedural sprite path available as a fallback.
+    bool load_fighter_atlas(FighterId fighter, const std::string& png_path,
+                            const std::string& metadata_path, std::string& error);
+    bool draw_fighter_animation(FighterId fighter, std::string_view clip,
+                                int tick, const Rect& body, int pixel_size,
+                                bool flip_horizontal);
+
     // Fills the back buffer with a vertical gradient (top -> bottom).
     // M6-A: used by Arena::render() to give the background a soft
     // depth tint without an asset.
@@ -101,6 +111,11 @@ private:
     int           out_w_{0};
     int           out_h_{0};
     std::array<SpriteCacheSlot, kSpriteCacheSlots> sprite_cache_{};
+    struct FighterAtlas {
+        SDL_Texture* texture{nullptr};
+        gfx::AnimationCatalog catalog;
+    };
+    std::array<FighterAtlas, 2> fighter_atlases_{};
     // M6-C: per-frame view offset. Defaults to (0, 0) so callers that
     // never touch it (e.g. the test harnesses) get the unmodified output.
     float         view_offset_x_{0.0f};

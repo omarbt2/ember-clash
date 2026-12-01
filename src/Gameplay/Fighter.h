@@ -315,7 +315,7 @@ public:
     // active attack frame, also draws the active hitbox outline in red so
     // combat is visible during M3 development. The hitbox overlay is a
     // debug aid; remove it when M6 ships real sprites.
-    void render(Renderer& renderer) const;
+    void render(Renderer& renderer, int match_tick) const;
 
 private:
     int   player_index_{0};

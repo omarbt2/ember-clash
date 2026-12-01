@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_render.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <array>
 #include <algorithm>
@@ -99,6 +100,12 @@ Renderer::~Renderer() {
         }
         entry.key       = nullptr;
         entry.last_frame = -1;
+    }
+    for (auto& atlas : fighter_atlases_) {
+        if (atlas.texture) {
+            SDL_DestroyTexture(atlas.texture);
+            atlas.texture = nullptr;
+        }
     }
     if (renderer_) {
         SDL_DestroyRenderer(renderer_);
@@ -224,6 +231,85 @@ void Renderer::draw_sprite(const Sprite& sprite,
     } else {
         SDL_RenderTexture(renderer_, slot->texture, nullptr, &dst_rect);
     }
+}
+
+bool Renderer::load_fighter_atlas(FighterId fighter,
+                                  const std::string& png_path,
+                                  const std::string& metadata_path,
+                                  std::string& error) {
+    const std::size_t index = static_cast<std::size_t>(fighter);
+    if (!renderer_ || index >= fighter_atlases_.size()) {
+        error = "renderer or fighter identity is invalid";
+        return false;
+    }
+
+    gfx::AnimationCatalog candidate;
+    if (!candidate.load_file(metadata_path, error)) return false;
+    const std::string_view expected_id = fighter == FighterId::KaelenAshforge
+        ? "kaelen" : "torga";
+    if (candidate.atlas_id() != expected_id) {
+        error = "atlas metadata identity does not match selected fighter";
+        return false;
+    }
+
+    SDL_Texture* texture = IMG_LoadTexture(renderer_, png_path.c_str());
+    if (!texture) {
+        error = std::string{"IMG_LoadTexture failed: "} + SDL_GetError();
+        return false;
+    }
+    int width = 0;
+    int height = 0;
+    if (!SDL_QueryTexture(texture, nullptr, nullptr, &width, &height)
+        || width != candidate.texture_width()
+        || height != candidate.texture_height()) {
+        error = "PNG dimensions do not match the animation metadata";
+        SDL_DestroyTexture(texture);
+        return false;
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+    FighterAtlas& atlas = fighter_atlases_[index];
+    if (atlas.texture) SDL_DestroyTexture(atlas.texture);
+    atlas.texture = texture;
+    atlas.catalog = std::move(candidate);
+    error.clear();
+    return true;
+}
+
+bool Renderer::draw_fighter_animation(FighterId fighter, std::string_view clip,
+                                      int tick, const Rect& body, int pixel_size,
+                                      bool flip_horizontal) {
+    if (!renderer_ || pixel_size <= 0) return false;
+    const std::size_t index = static_cast<std::size_t>(fighter);
+    if (index >= fighter_atlases_.size()) return false;
+    FighterAtlas& atlas = fighter_atlases_[index];
+    if (!atlas.texture) return false;
+
+    const gfx::AnimationFrame* frame = atlas.catalog.frame_at(clip, tick);
+    if (frame == nullptr) return false;
+
+    const float scale = static_cast<float>(pixel_size);
+    const float anchor_x = flip_horizontal
+        ? static_cast<float>(frame->width) - frame->anchor_x
+        : frame->anchor_x;
+    SDL_FRect source{
+        static_cast<float>(frame->x), static_cast<float>(frame->y),
+        static_cast<float>(frame->width), static_cast<float>(frame->height)
+    };
+    SDL_FRect destination{
+        body.x + body.w * 0.5f - anchor_x * scale - view_offset_x_,
+        body.y + body.h - frame->anchor_y * scale - view_offset_y_,
+        static_cast<float>(frame->width) * scale,
+        static_cast<float>(frame->height) * scale
+    };
+    if (flip_horizontal) {
+        SDL_RenderTextureRotated(renderer_, atlas.texture, &source, &destination,
+                                 0.0, nullptr, SDL_FLIP_HORIZONTAL);
+    } else {
+        SDL_RenderTexture(renderer_, atlas.texture, &source, &destination);
+    }
+    return true;
 }
 
 void Renderer::draw_vertical_gradient(const Rect& rect,

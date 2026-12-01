@@ -1333,7 +1333,7 @@ void Match::update(const InputManager& input) {
 void Match::render(Renderer& renderer) const {
     arena_.render(renderer);
     for (int i = 0; i < kFighterCount; ++i) {
-        fighters_[i]->render(renderer);
+        fighters_[i]->render(renderer, live_ticks_);
     }
     // M6-C: M3's hurtbox debug outline is gone - the hit-spark at the
     // last_hit_ position now communicates the same info at the moment

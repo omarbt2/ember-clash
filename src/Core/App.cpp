@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 
 namespace ember {
@@ -68,6 +69,29 @@ bool App::initialize() {
     renderer_ = std::make_unique<Renderer>(*window_);
     if (!renderer_->native()) {
         return false;
+    }
+
+    // Load the generated PNG/JSON atlases from beside the executable (or
+    // from Emscripten's embedded /assets directory). The procedural sprite
+    // remains the fallback if files are missing or fail metadata validation.
+    char* base_path = SDL_GetBasePath();
+    const std::filesystem::path asset_root = base_path != nullptr
+        ? std::filesystem::path{base_path} : std::filesystem::path{};
+    if (base_path != nullptr) SDL_free(base_path);
+    const std::filesystem::path fighter_root = asset_root / "assets" / "fighters";
+    for (const auto& [id, name] : {
+             std::pair{FighterId::KaelenAshforge, "kaelen"},
+             std::pair{FighterId::TorgaStonehide, "torga"}}) {
+        const std::filesystem::path folder = fighter_root / name;
+        std::string atlas_error;
+        if (!renderer_->load_fighter_atlas(
+                id, (folder / "atlas.png").string(),
+                (folder / "anim.json").string(), atlas_error)) {
+            Logger::warn(std::string{"Fighter atlas unavailable for "} + name
+                         + ": " + atlas_error + " (procedural fallback active)");
+        } else {
+            Logger::info(std::string{"Loaded fighter atlas: "} + name);
+        }
     }
 
     // Apply the saved render scale on boot. Settings stores an

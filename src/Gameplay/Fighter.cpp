@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace ember {
 
@@ -1207,32 +1208,95 @@ Aabb Fighter::active_hitbox() const {
     };
 }
 
-void Fighter::render(Renderer& renderer) const {
-    if (dead_) {
-        return;
+namespace {
+
+std::string_view animation_clip_for_attack(AttackId id) {
+    switch (id) {
+        case AttackId::Jab: return "jab";
+        case AttackId::Jab2: return "jab2";
+        case AttackId::Jab3: return "jab3";
+        case AttackId::ForwardTilt: return "ftilt";
+        case AttackId::UpTilt: return "utilt";
+        case AttackId::DownTilt: return "dtilt";
+        case AttackId::ForwardSmash: return "fsmash";
+        case AttackId::UpSmash: return "usmash";
+        case AttackId::DownSmash: return "dsmash";
+        case AttackId::NeutralAir: return "nair";
+        case AttackId::ForwardAir: return "fair";
+        case AttackId::BackAir: return "bair";
+        case AttackId::UpAir: return "uair";
+        case AttackId::DownAir: return "dair";
+        case AttackId::NeutralSpecial: return "special_n";
+        case AttackId::SideSpecial: return "special_s";
+        case AttackId::UpSpecial: return "special_u";
+        case AttackId::DownSpecial: return "special_d";
+        case AttackId::Grab: return "grab";
+        case AttackId::None:
+        case AttackId::Count: return "idle";
+    }
+    return "idle";
+}
+
+} // namespace
+
+void Fighter::render(Renderer& renderer, int match_tick) const {
+    if (dead_) return;
+
+    std::string_view clip = "idle";
+    int clip_tick = match_tick < 0 ? 0 : match_tick;
+    if (state_ == State::Attacking) {
+        clip = animation_clip_for_attack(current_attack_id_);
+        clip_tick = attack_frame_;
+    } else if (state_ == State::Hitstun) {
+        clip = damage_percent_ >= 30 ? "hit_heavy" : "hit_light";
+        clip_tick = 12 - (hitstun_frames_ < 12 ? hitstun_frames_ : 12);
+    } else if (state_ == State::Guard) {
+        clip = in_parry_window() ? "parry" : "shield";
+        clip_tick = match_tick;
+    } else if (state_ == State::Dodge) {
+        clip = "dodge";
+        clip_tick = dodge_frame_;
+    } else if (state_ == State::Tech) {
+        clip = "land";
+        clip_tick = tech_frames_;
+    } else if (state_ == State::LedgeHang) {
+        clip = "ledge_hang";
+        clip_tick = ledge_hang_ticks_;
+    } else if (state_ == State::Grabbed) {
+        clip = "grab";
+        clip_tick = grab_hold_ticks_;
+    } else if (!grounded_) {
+        if (velocity_.y < -0.1) {
+            clip = jumps_remaining_ == 0 ? "double_jump" : "jump";
+        } else if (velocity_.y > 5.0) {
+            clip = "fast_fall";
+        } else {
+            clip = "fall";
+        }
+    } else if (std::abs(velocity_.x) > 2.5) {
+        clip = "run";
+    } else if (std::abs(velocity_.x) > 0.05) {
+        clip = "walk";
     }
 
-    // M6-A: blit the procedural sprite. The sprite is drawn centered on
-    // the body box (which is 48x64 source pixels), with the extra 8 px of
-    // margin on each side giving room for the silhouette to extend (e.g.
-    // attack frames in M6-B). The flip parameter mirrors the sprite so the
-    // fighter faces the opponent without needing a second texture.
-    if (sprite_) {
-        const float sprite_w = static_cast<float>(
-            Sprite::kSize * art::kRenderPixelSize);
-        const float sprite_h = static_cast<float>(
-            Sprite::kSize * art::kRenderPixelSize);
-        // Anchor: place the sprite so its 48x64 body region lines up with
-        // body_. The body_ is 48x64 in render-space; we offset the sprite
-        // by half the (sprite - body) width to keep the body region
-        // centered inside the sprite.
+    const bool atlas_drawn = !art::color_blind_enabled()
+        && renderer.draw_fighter_animation(
+            fighter_id_, clip, clip_tick,
+            {body_.x, body_.y, body_.w, body_.h},
+            art::kRenderPixelSize, facing_ < 0);
+
+    // Keep the procedural palette sprite as the guaranteed fallback for
+    // missing assets, unsupported clips, color-blind palette mode and tests.
+    if (!atlas_drawn && sprite_) {
+        const float sprite_w = static_cast<float>(Sprite::kSize * art::kRenderPixelSize);
+        const float sprite_h = static_cast<float>(Sprite::kSize * art::kRenderPixelSize);
         const float dx = (sprite_w - body_.w) * 0.5f;
         const float dy = (sprite_h - body_.h) * 0.5f;
         renderer.draw_sprite(
             *sprite_,
             { body_.x - dx, body_.y - dy, sprite_w, sprite_h },
             art::kRenderPixelSize,
-            /*flip_horizontal=*/facing_ < 0);
+            facing_ < 0);
     }
 
     // M5: flashing outline during post-respawn invulnerability. The exact
