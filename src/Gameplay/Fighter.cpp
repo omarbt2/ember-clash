@@ -1281,7 +1281,7 @@ void Fighter::render(Renderer& renderer, int match_tick) const {
 
     const bool atlas_drawn = !art::color_blind_enabled()
         && renderer.draw_fighter_animation(
-            fighter_id_, clip, clip_tick,
+            fighter_id_, player_index_, clip, clip_tick, match_tick,
             {body_.x, body_.y, body_.w, body_.h},
             art::kRenderPixelSize, facing_ < 0);
 

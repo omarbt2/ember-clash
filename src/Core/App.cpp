@@ -443,6 +443,20 @@ void App::render() {
             static_cast<float>(settings_.render_scale));
     }
 
+    const auto flush_animation_events = [this]() {
+        if (!renderer_ || !match_) return;
+        for (const Renderer::AnimationEvent& event : renderer_->take_animation_events()) {
+            if (event.name == "sfx_attack" && audio_) {
+                audio_->play(SfxId::HitLight);
+            } else if (event.name == "vfx_impact") {
+                renderer_->spawn_impact_vfx(event.x, event.y, event.simulation_tick);
+            }
+            // hit_active_start remains an authored timing marker. The
+            // combat engine's authoritative hitboxes still come from JSON.
+        }
+        renderer_->render_animation_vfx(match_->live_ticks());
+    };
+
     // Decide what to draw: in kPlay we just draw the match. In
     // every other state we draw the match behind a translucent
     // menu overlay so the screen does not jump to a flat panel.
@@ -453,6 +467,7 @@ void App::render() {
             // all of them. The menu (which is screen-space and
             // would look wrong at 1.3x) is reset to 1.0 below.
             match_->render(*renderer_);
+            flush_animation_events();
         }
         // P17: reset the render scale BEFORE the menu so the
         // menu UI is drawn at the user's selected render_scale
@@ -462,6 +477,7 @@ void App::render() {
         menu_->render(*renderer_);
     } else if (match_) {
         match_->render(*renderer_);
+        flush_animation_events();
         if (free_training_) {
             char status[96]{};
             const char* state = match_->training_is_recording() ? "REC"

@@ -278,17 +278,35 @@ bool Renderer::load_fighter_atlas(FighterId fighter,
     return true;
 }
 
-bool Renderer::draw_fighter_animation(FighterId fighter, std::string_view clip,
-                                      int tick, const Rect& body, int pixel_size,
-                                      bool flip_horizontal) {
-    if (!renderer_ || pixel_size <= 0) return false;
+bool Renderer::draw_fighter_animation(FighterId fighter, int player_index,
+                                      std::string_view clip, int clip_tick,
+                                      int simulation_tick, const Rect& body,
+                                      int pixel_size, bool flip_horizontal) {
+    if (!renderer_ || pixel_size <= 0 || player_index < 0 || player_index >= 2)
+        return false;
     const std::size_t index = static_cast<std::size_t>(fighter);
     if (index >= fighter_atlases_.size()) return false;
     FighterAtlas& atlas = fighter_atlases_[index];
     if (!atlas.texture) return false;
 
-    const gfx::AnimationFrame* frame = atlas.catalog.frame_at(clip, tick);
+    const gfx::AnimationFrame* frame = atlas.catalog.frame_at(clip, clip_tick);
     if (frame == nullptr) return false;
+
+    // Display-rate rendering may call this several times for one fixed tick.
+    // Emit all authored frame events at most once per player/simulation tick.
+    if (!frame->events.empty()
+        && last_animation_event_tick_[static_cast<std::size_t>(player_index)]
+            != simulation_tick) {
+        const float event_x = body.x + body.w
+            * (flip_horizontal ? 0.25f : 0.75f);
+        const float event_y = body.y + body.h * 0.42f;
+        for (const std::string& event_name : frame->events) {
+            animation_events_.push_back(AnimationEvent{
+                player_index, simulation_tick, event_name, event_x, event_y});
+        }
+        last_animation_event_tick_[static_cast<std::size_t>(player_index)]
+            = simulation_tick;
+    }
 
     const float scale = static_cast<float>(pixel_size);
     const float anchor_x = flip_horizontal
@@ -311,6 +329,61 @@ bool Renderer::draw_fighter_animation(FighterId fighter, std::string_view clip,
         SDL_RenderTexture(renderer_, atlas.texture, &source, &destination);
     }
     return true;
+}
+
+std::vector<Renderer::AnimationEvent> Renderer::take_animation_events() {
+    std::vector<AnimationEvent> result;
+    result.swap(animation_events_);
+    return result;
+}
+
+void Renderer::spawn_impact_vfx(float x, float y, int simulation_tick) {
+    ImpactVfx* slot = nullptr;
+    for (ImpactVfx& candidate : impact_vfx_) {
+        if (!candidate.active) {
+            slot = &candidate;
+            break;
+        }
+    }
+    if (slot == nullptr) {
+        slot = &*std::min_element(impact_vfx_.begin(), impact_vfx_.end(),
+            [](const ImpactVfx& a, const ImpactVfx& b) {
+                return a.spawn_tick < b.spawn_tick;
+            });
+    }
+    *slot = ImpactVfx{true, x, y, simulation_tick};
+}
+
+void Renderer::render_animation_vfx(int simulation_tick) {
+    if (!renderer_) return;
+    for (ImpactVfx& effect : impact_vfx_) {
+        if (!effect.active) continue;
+        const int age = simulation_tick - effect.spawn_tick;
+        if (age < 0) continue;
+        if (age > 5) {
+            effect.active = false;
+            continue;
+        }
+
+        // Lightweight procedural four-point impact burst. It is intentionally
+        // independent of fighter textures so it also works in fallback mode.
+        const float radius = 3.0f + static_cast<float>(age) * 2.5f;
+        const float size = age < 2 ? 5.0f : 3.0f;
+        const config::Color color{
+            255,
+            static_cast<std::uint8_t>(age < 3 ? 220 - age * 28 : 140),
+            static_cast<std::uint8_t>(age < 3 ? 120 - age * 24 : 64),
+            static_cast<std::uint8_t>(255 - age * 34)
+        };
+        draw_filled_rect({effect.x - radius - size * 0.5f,
+                          effect.y - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x + radius - size * 0.5f,
+                          effect.y - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x - size * 0.5f,
+                          effect.y - radius - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x - size * 0.5f,
+                          effect.y + radius - size * 0.5f, size, size}, color);
+    }
 }
 
 void Renderer::draw_vertical_gradient(const Rect& rect,
