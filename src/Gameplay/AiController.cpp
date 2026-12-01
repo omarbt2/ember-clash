@@ -282,10 +282,10 @@ void AiController::tick_approach(const Fighter& self,
                 // Use the complete grounded input vocabulary, not only Jab.
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
-                if (!opp.is_grounded()) {
-                    // NAir requires the attacker to be airborne. Do not feed
-                    // an air-attack intent while still grounded; jump first,
-                    // then let the airborne decision below choose the move.
+                if (!opp.is_grounded() && choice < 28) {
+                    // NAir requires the attacker to be airborne. Use a bounded
+                    // portion of grounded attack decisions to jump first;
+                    // keep the remaining choices available for ground moves.
                     m.jump_pressed = true;
                     return;
                 } else if (opp.armor_active()
@@ -355,9 +355,11 @@ void AiController::tick_approach(const Fighter& self,
                    || (!self.is_grounded() && in_jab_range(self, opp))) {
             if (rand_percent() < difficulty_.attack_frequency) {
                 c.nair_pressed = true;
-                // No direction means a true Neutral Air. Directional air
-                // attacks remain available on the other half of decisions.
-                if (rand_percent() >= 50) {
+                // No direction means a true Neutral Air. Alternate the
+                // selection by deterministic match-time attack windows so
+                // air choice does not consume an extra PRNG value or perturb
+                // later Grab/special decisions for the same seed.
+                if (((live_ticks / combat::kAiAttackCooldownTicks) & 1) != 0) {
                     if (opponent_above) m.up_held = true;
                     else if (opponent_below) m.fast_fall_held = true;
                     else if (move_forward) {
