@@ -26,9 +26,13 @@ const Match::TrapState* find_owned_trap(const Match::Snapshot& snapshot, int own
 int main() {
     test::CombatScenario scenario;
     scenario.fighter(0, FighterId::KaelenAshforge)
-            .fighter(1, FighterId::TorgaStonehide)
-            .position(0, 180.0f, 300.0f)
-            .position(1, 350.0f, 300.0f)
+            .fighter(1, FighterId::TorgaStonehide);
+    // Preserve the arena's real spawn height. Placing the fighters at an
+    // arbitrary y coordinate above the floor made P1 fall out of the
+    // projectile's path before the authored spawn tick.
+    const float floor_spawn_y = scenario.match().fighter(1).body().y;
+    scenario.position(0, 180.0f, floor_spawn_y)
+            .position(1, 350.0f, floor_spawn_y)
             .grounded(0, true)
             .grounded(1, true)
             .velocity(0, Vec2{0.0, 0.0})
