@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, all eight unique special behaviors, and two complete 19-move fighter catalogs have runtime code with focused tests; exhaustive real-input reachability and supervised human playtests remain open; the latest PR-head CI still needs stale test assertions corrected and rerun) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (profiles, Forge Heat/armor hooks, all eight unique special behaviors, and two complete 19-move fighter catalogs have runtime code with focused tests; PR-head CI #46631540205 passes 39/39 Linux and Windows tests plus WASM/docs/art; current 100-match AI result is outside the balance target at 61–34–5; exhaustive real-input reachability and supervised human playtests remain open) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -44,10 +44,10 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. Combined-branch CI run #46474377250 passed 37/37 Linux and Windows CTest, WebAssembly, documentation, and art-pipeline validation at snapshot v13. The 100-match deterministic AI sample produced 57 Kaelen wins, 41 Torga wins, 2 draws (58.2% of decided matches), inside the 40–60% target band. Both fighter-specific catalogs are implemented and have focused lookup/hash coverage. Exhaustive reachability through the real input path and supervised human 1v1 playtests remain open. The 57-41-2 matchup sample is historical tuning evidence only; the latest PR-head run skipped matchup simulation because CTest failed on the two stale assertions.
+Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. PR-head CI run #46631540205 passed Linux Release CTest 39/39, Windows Release CTest 39/39, WebAssembly Release, Production Bible consistency, and the art-pipeline job at commit `1a22d64`. Its fresh 100-match sample produced Kaelen 61 – Torga 34 – draws 5, a 64.2% Kaelen win rate among 95 decided matches, outside the 40–60% band; mean match duration was 88.7 seconds of a 90-second tick limit. This simulator version does not report explicit timeout counts or move usage. An instrumented multi-seed rerun is being added. The previous 57-41-2 sample is historical only. Source inspection shows the current HARD AI attack path issues only Jab, Forward Tilt, or Neutral Air; it does not exercise the complete per-fighter kit. A matchup result from this limited policy is not full fighter-balance proof. Both fighter-specific catalogs have focused lookup/hash tests. Real-input reachability and supervised human playtests remain open.
 
 ## Latest implementation evidence
-[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md).
+[P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md). The corrected assertions, Snapshot v15 catalog reconciliation, and current CI evidence are recorded in [2026-12-01 P3/P4 CI checkpoint](../evidence/2026-12-01-p3-p4-ci-checkpoint.md).
 
 ## Acceptance checklist
 - [ ] all moves reachable; 40-60% win rate band

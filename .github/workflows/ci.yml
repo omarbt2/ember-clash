@@ -57,18 +57,21 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: ctest --test-dir build --output-on-failure
 
-      - name: Run deterministic P4 matchup balance sample
+      - name: Run three independent P4 matchup balance batches
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: |
           mkdir -p build/reports
-          ./build/bin/ember_matchup_sim --matches 100 --max-ticks 5400 | tee build/reports/p4-matchup-100.txt
+          for seed in 123456789 987654321 20261201; do
+            echo "===== P4 MATCHUP SEED: $seed =====" | tee -a build/reports/p4-matchup-3x100.txt
+            ./build/bin/ember_matchup_sim --matches 100 --max-ticks 5400 --seed "$seed" | tee -a build/reports/p4-matchup-3x100.txt
+          done
       - name: Upload P4 matchup balance evidence
         uses: actions/upload-artifact@v4
         with:
-          name: ember-clash-p4-matchup-100
-          path: build/reports/p4-matchup-100.txt
+          name: ember-clash-p4-matchup-3x100
+          path: build/reports/p4-matchup-3x100.txt
           if-no-files-found: error
 
   windows-msvc:

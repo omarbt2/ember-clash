@@ -334,7 +334,7 @@ if(NOT EMSCRIPTEN)
             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
         )
         add_test(NAME ember_matchup_smoke
-            COMMAND ember_matchup_sim --matches 2 --max-ticks 1200)
+            COMMAND ember_matchup_sim --matches 2 --max-ticks 1200 --seed 123456789)
         set_tests_properties(ember_matchup_smoke PROPERTIES
             ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     endif()
