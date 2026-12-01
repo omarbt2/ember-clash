@@ -8,11 +8,11 @@
 | Revision date | 2026-12-01 |
 
 ## Test setup
-- Build / commit: `3bcc565dc2b4cefb2b31641cf86725a7e6f8855c`
+- Build / commit: `0fcb0a8b9ddb3dfc0a66acf06f71cd01465c5458` (latest fully green platform baseline); re-run using the current PR HEAD after CI passes.
 - Mode: local 1v1, same device.
 - Input devices: record keyboard/gamepad and the exact player-slot mapping.
 - Run at 60 Hz; capture at least one complete match with sides swapped.
-- Automated evidence: `ember_test_p4_fighter_reachability` passed 72/72 keyboard input checks on Linux and Windows CI. This does not replace any checklist item below.
+- Automated evidence: `ember_test_p4_fighter_reachability` passed 72/72 keyboard input checks on Linux and Windows CI at baseline `0fcb0a8`. The newer AI Grab/Pummel/Throw/Neutral Air assertions are pending CI run #46652061737. This does not replace any checklist item below.
 
 ## Session A — Kaelen vs Torga
 - [ ] Kaelen as P1 vs Torga as P2.

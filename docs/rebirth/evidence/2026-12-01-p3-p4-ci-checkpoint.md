@@ -1,73 +1,59 @@
-# P3/P4 integration checkpoint — 2026-12-01
+# P3/P4/P5 integration checkpoint — 2026-12-01
 
 | Field | Value |
 |---|---|
-| Purpose | Record verified P3/P4 CI recovery, the all-move real-input reachability result, matchup telemetry, and open phase-gate blockers. |
-| Status | CI VERIFIED — P3/P4 GATES NOT CLOSED |
+| Purpose | Record the latest verified platform baseline, P3 defense coverage added, P4 AI-kit/imbalance findings, and P5 runtime integration with outstanding validation and owner blockers. |
+| Status | P3/P4/P5 IN PROGRESS — phase gates not closed |
 | Owner | Project owner (omarbt2). |
 | Revision date | 2026-12-01 |
 
-## Source and CI
+## Source and PR
 - Repository: `omarbt2/ember-clash`
-- PR: [#2](https://github.com/omarbt2/ember-clash/pull/2) — OPEN / DRAFT / NOT MERGED
-- Commit: `3bcc565dc2b4cefb2b31641cf86725a7e6f8855c`
 - Branch: `work/p3-p4-combined-2026-11-30`
-- CI run: [#46633687198](https://github.com/omarbt2/ember-clash/actions/runs/46633687198) — SUCCESS
+- PR: [#2](https://github.com/omarbt2/ember-clash/pull/2) — OPEN / DRAFT / NOT MERGED
+- Current branch HEAD at this checkpoint update: `6d5034e751f256730c205643515853486f88b713`
+- Latest fully green baseline: `0fcb0a8b9ddb3dfc0a66acf06f71cd01465c5458`, CI run [#46643674987](https://github.com/omarbt2/ember-clash/actions/runs/46643674987) — SUCCESS.
 
-Required CI jobs all completed successfully:
-- Linux Release CTest: 40/40.
-- Windows Release CTest: 40/40.
-- WebAssembly Release: PASS.
-- Production Bible consistency: PASS.
-- Fighter art-pipeline validation: PASS.
+## Verified platform baseline at 0fcb0a8
+| Job | Result |
+|---|---|
+| Linux Release CTest | PASS, 43/43 |
+| Windows Release CTest | PASS, 43/43 |
+| WebAssembly Release | PASS; atlas build/packaging completed |
+| Production Bible consistency | PASS |
+| Fighter art pipeline | PASS |
 
-The previous two CTest failures on `eddb2a9` were stale assertions, not runtime failures:
-- Torga Jab is 3% in its selected fighter JSON catalog, not 4%.
-- Torga Up Air is 5% in its selected fighter JSON catalog, not 6%.
-The corrected assertions pass on Linux and Windows.
+This baseline includes SDL_image 3.2.6 atlas loading, deterministic build-tree atlases, AnimationCatalog, Jab2/Jab3 alias resolution and fighter-state animation clip selection. It does not include the later new projectile-defense suite, P5 event queue tests or P4 AI Grab follow-up/Neutral Air changes.
 
-## P4 real-input reachability
-Added `tests/ember_test_p4_fighter_reachability.cpp`. It drives the normal keyboard path:
-`InputManager -> InputMap -> Match::update -> Fighter`.
-It verifies all 19 catalog moves for both Kaelen and Torga in both player slots:
-- Jab, Jab2, Jab3 (including authored Jab cancel timing).
-- Grab.
-- Forward/Up/Down Tilt.
-- Forward/Up/Down Smash.
-- Neutral/Forward/Back/Up/Down Air.
-- Neutral/Side/Up/Down Special.
+## P3 changes added after the green baseline
+- `tests/ember_test_p3_projectile_defenses.cpp` exercises Counter, Reflector ownership transfer and return hit, Guard, trap-vs-Guard re-hit state, and opposing projectile priority.
+- This regression file is committed; execution awaits CI run [#46652061737](https://github.com/omarbt2/ember-clash/actions/runs/46652061737). Do not count these cases as passed until Linux and Windows CTest logs show the test.
+- Earlier verified coverage includes Quake Stomp's JSON-authored projectile travel/hit through P2 keyboard input, snapshot branching with active projectile+trap and per-tick hashes, CombatScenario DSL and exact 8/9-point priority boundary.
 
-Result: 72/72 checks pass on Linux and Windows under CTest. This establishes automated keyboard reachability, not human playability, visual readability or gamepad coverage.
+## P4 reachability and AI
+- `ember_test_p4_fighter_reachability` passed 72/72 checks on Linux and Windows at the green baseline. It drives `InputManager -> InputMap -> Match::update -> Fighter` for all 19 catalog moves on both fighters in both player slots, including Jab -> Jab2 -> Jab3.
+- Three deterministic HARD-vs-HARD batches in `ember-clash-p4-matchup-3x100` from run #46643674987:
 
-## Fresh P4 matchup report
-CI ran three deterministic batches of 100 matches each. All batches alternate starting slots/sides, rotate the three configured arenas, and use independent seeded AI controllers. Maximum duration is 5,400 simulation ticks (90 seconds).
-
-| Seed | Kaelen wins | Torga wins | Draws | Kaelen win rate among decided | Stock finishes | Timeouts |
+| Seed | Kaelen | Torga | Draw | Kaelen win rate (decided) | Finished | Timeouts |
 |---:|---:|---:|---:|---:|---:|---:|
-| 123456789 | 56 | 41 | 3 | 57.7% | 6 | 94 |
-| 987654321 | 66 | 33 | 1 | 66.7% | 5 | 95 |
-| 20261201 | 66 | 30 | 4 | 68.8% | 6 | 94 |
-| **Total** | **188** | **104** | **8** | **64.4%** | **17** | **283** |
+| 123456789 | 36 | 64 | 0 | 36.0% | 93 | 7 |
+| 987654321 | 33 | 66 | 1 | 33.3% | 88 | 12 |
+| 20261201 | 39 | 61 | 0 | 39.0% | 93 | 7 |
+| **Total** | **108** | **191** | **1** | **36.1%** | **274** | **26** |
 
-- Decided matches: 292.
-- Aggregate Kaelen win rate: 188 / 292 = 64.4%.
-- Timeout rate: 283 / 300 = 94.3%.
-- Stock-finish rate: 17 / 300 = 5.7%.
-- Artifact: `ember-clash-p4-matchup-3x100`, run #46633687198.
+- Both AIs used Smashes, Grab, Jab2/Jab3 and most directional/special moves. Neutral Air was absent from these three batches; Forward/Back Air were rare. Kaelen's 36.1% rate is outside the target, and 26/300 matches timed out. Do not tune damage from this AI metric alone.
+- New code adds AI Pummel/Throw after Grab, anti-armor/anti-guard Grab selection, and Neutral Air selection; tests assert both AI players perform Pummel/Throw and use Neutral Air. This policy/test update awaits CI run #46652061737.
+- Owner local 1v1 human playtest remains blocked; use [2026-12-01 P4 human playtest sheet](2026-12-01-p4-human-playtest-checklist.md).
 
-Actual Fighter state-transition telemetry:
-- Kaelen: Jab 12,623; Forward Tilt 1,780; Neutral Air 33.
-- Torga: Jab 16,241; Forward Tilt 1,814; Neutral Air 66.
-- No other AttackId was started by the current HARD AI policy in these batches.
+## P5 runtime and art
+- At `0fcb0a8`, the runtime loads generated PNG atlas/anim.json via SDL_image 3.2.6, validates metadata identity and texture dimensions, resolves aliases, and draws Fighter state clips. Native and WebAssembly assets are packaged; procedural sprites remain fallback.
+- New branch code adds per-player/per-fixed-tick event de-duplication, maps `sfx_attack` to `HitLight`, and draws a small procedural burst for `vfx_impact`. Combat JSON hitboxes remain authoritative; `hit_active_start` is a visual timeline marker only.
+- `ember_test_p5_animation_events` covers tick deduplication/two-player delivery; `ember_test_p5_animation_catalog` checks generated event markers. Both are committed after the green baseline and await CI run #46652061737.
+- Asset inventory lists both PNG atlases as `UNLICENSED - owner approval required`; the atlases remain prototype art with reused poses. D-004, release licensing, hitbox overlay, display QA and owner visual sign-off remain open.
 
-The current AI attack policy only commits Jab, Forward Tilt or Neutral Air. It does not exercise smashes, grabs, throws, or the fighter-specific special kits. Therefore the aggregate is outside the target band, but it is not a valid full-kit balance verdict. The 94.3% timeout rate also means most outcomes are score-by-damage at the time limit rather than stocks. Do not tune character damage from this sample alone. Expand the AI policy/coverage and rerun before considering final balance changes.
+## Gate status
+- P3/G3: OPEN — new defense matrix pending CI; owner-death/piercing/KO and broader replay branches remain.
+- P4/G4: OPEN — new AI follow-up policy pending CI; balance outside the band; owner human playtest required.
+- P5/G5: OPEN — event bridge pending CI; production art method, licenses, hitbox overlay and owner visual approval required.
 
-## Manual playtest status
-Automated reachability is verified. Supervised local 1v1 playtesting has not been performed in this environment and is **BLOCKED — OWNER PLAYTEST REQUIRED**. The checklist and recording template are in [2026-12-01 P4 human playtest sheet](2026-12-01-p4-human-playtest-checklist.md).
-
-## Phase status
-- P3: IN PROGRESS — PARTIALLY VERIFIED. G3 remains open.
-- P4: IN PROGRESS — PARTIALLY VERIFIED. All 19 moves are automatically keyboard-reachable in both slots; full-kit AI balance validation and owner human playtesting remain open.
-- P5: IN PROGRESS — PARTIALLY VERIFIED. Current prototype generator/validator CI is green, but D-004, production art, native sprite runtime, animation integration, VFX/audio, licensing and visual QA remain open.
-
-No completion tags were created. PR #2 remains a draft and was not merged.
+No completion tags were created. PR #2 remains a draft and has not been merged.

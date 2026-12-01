@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 25, 26, work-packages/ |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-01 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -35,6 +35,12 @@ Effort in weeks for ONE full-time developer (about 40 h/week) including engineer
 | P13 | Ranked and Competitive Features | 10-18 | post-launch | P12 |
 | P14 | Optimization and Release Preparation | 8-14 | 6-10 | P9, P10 |
 | Sum | | 115-196 | 68-114 | |
+
+## 1.1 Current verified state — 2026-12-01
+- **P3 — IN PROGRESS / G3 OPEN:** authored JSON trap/projectile moves, hit groups/re-hit, trades/clank/priority, grabs/throws, Snapshot v15 and a reusable scenario/replay DSL are integrated. Baseline CI at `0fcb0a8` passed 43/43 Linux and Windows CTest plus WebAssembly. A projectile defense matrix (Counter, Reflector, Guard, trap-vs-Guard, projectile clash) is committed; latest CI is pending. Owner-death/piercing/KO and broader replay coverage remain.
+- **P4 — IN PROGRESS / G4 OPEN:** both 19-move fighter catalogs and 72/72 keyboard reachability checks are verified. Latest verified pre-follow-up AI sample is 108–191–1 (Kaelen 36.1% of decided matches) across 300 matches with 26 timeouts. AI Grab Pummel/Throw, armor/guard counterplay and Neutral Air policy have been added after that sample and await CI. Owner human playtest remains blocked.
+- **P5 — IN PROGRESS / G5 OPEN:** SDL_image 3.2.6 atlas loading, schema-v1 metadata, state-driven clips and native/WASM packaging are build-verified at `0fcb0a8`. Fixed-tick event dispatch and its tests are committed; latest CI is pending. Production art, asset licensing, D-004 method selection, hitbox overlays and display QA remain open.
+- PR #2 remains OPEN / DRAFT / NOT MERGED. No phase completion tags have been created.
 
 ## 2. Calendar estimate and arithmetic
 - Serial sum: 115-196 weeks. Parallel work (art alongside code, AI alongside art, arenas alongside fighters) is modelled as a 15% reduction; contingency 25% (unknowns: art pipeline, determinism gate, platform issues).

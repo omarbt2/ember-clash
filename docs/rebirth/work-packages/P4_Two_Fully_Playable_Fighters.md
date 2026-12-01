@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (all eight unique special behaviors and both 19-move fighter catalogs are implemented; PR-head CI #46633687198 passes 40/40 Linux and Windows CTest, WASM/docs/art; new real-input matrix passes 72/72 checks across both fighters and both player slots; 300-match AI sample is outside the 40–60% target at 188–104–8 with 283/300 timeouts; owner human playtesting remains blocked) |
+| Status | IN PROGRESS — PARTIALLY VERIFIED (both 19-move fighter catalogs and all eight fighter-specific special behaviors are implemented; keyboard reachability is 72/72 for both fighters/player slots; latest verified pre-follow-up AI batch is 108–191–1 across 300 matches with 26 timeouts and remains outside the 40–60% target; AI Grab follow-ups/anti-armor response/Neutral Air selection have been implemented and await current CI; owner human playtesting remains blocked) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
-| Revision date | 2026-11-30 |
+| Revision date | 2026-12-01 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -46,15 +46,18 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 ## Tests
 Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. PR-head CI run #46633687198 at `3bcc565` passed Linux Release CTest 40/40, Windows Release CTest 40/40, WebAssembly Release, Production Bible consistency, and art-pipeline validation. The new `ember_test_p4_fighter_reachability` test proves every one of the 19 catalog moves is selected through InputManager/InputMap/Match for Kaelen and Torga in P1 and P2 slots, including Jab -> Jab2 -> Jab3; 72/72 checks passed on Linux and Windows.
 
-The three fresh deterministic 100-match batches produced:
-| Seed | Kaelen | Torga | Draws | Kaelen rate (decided) | Stock finishes | Timeouts |
-|---:|---:|---:|---:|---:|---:|---:|
-| 123456789 | 56 | 41 | 3 | 57.7% | 6 | 94 |
-| 987654321 | 66 | 33 | 1 | 66.7% | 5 | 95 |
-| 20261201 | 66 | 30 | 4 | 68.8% | 6 | 94 |
-| **Total** | **188** | **104** | **8** | **64.4%** | **17** | **283** |
+The latest verified deterministic AI-vs-AI baseline consists of three independent 100-match HARD-vs-HARD batches generated at commit `0fcb0a8`, before the newest Grab follow-up and Neutral Air policy changes:
 
-The aggregate remains outside the 40–60% target (292 decided matches) and 94.3% of matches time out. Actual attack-start telemetry shows only Jab, Forward Tilt and Neutral Air were used: Kaelen 12,623 / 1,780 / 33; Torga 16,241 / 1,814 / 66 respectively. The current HARD AI policy does not exercise smashes, grabs, throws, or the fighter-specific special kit, so this score is a limited-policy signal, not a valid full-kit balance verdict. Do not change damage values on this evidence alone. The instrumented report is in CI artifact `ember-clash-p4-matchup-3x100` from run #46633687198.
+| Seed | Kaelen | Torga | Draws | Kaelen win rate (decided) | Finished | Timeouts |
+|---:|---:|---:|---:|---:|---:|---:|
+| 123456789 | 36 | 64 | 0 | 36.0% | 93 | 7 |
+| 987654321 | 33 | 66 | 1 | 33.3% | 88 | 12 |
+| 20261201 | 39 | 61 | 0 | 39.0% | 93 | 7 |
+| **Total** | **108** | **191** | **1** | **36.1%** | **274** | **26** |
+
+The aggregate is outside the target band: Kaelen wins 108/299 decided matches (36.1%); Torga wins 63.9%. Only 26/300 matches time out (8.7%). The latest telemetry shows both AIs use Forward/Up/Down Tilt, all three Smash directions, most aerial directions, Neutral/Side/Up/Down Special, Grab and the Jab2/Jab3 chain. Neutral Air was not observed in these batches; Forward/Back Air starts were rare. The instrumented report is artifact `ember-clash-p4-matchup-3x100` from CI run [#46643674987](https://github.com/omarbt2/ember-clash/actions/runs/46643674987).
+
+The current branch adds tactical Grab against armor/guard, automated Pummel/Throw follow-ups for both AIs, and explicit Neutral Air selection. New assertions require both AIs to pummel, throw, and execute Neutral Air. Those assertions and the updated policy await CI run [#46652061737](https://github.com/omarbt2/ember-clash/actions/runs/46652061737); the 0fcb0a8 matchup sample is not the final score for that newer policy. Do not tune damage solely from this AI metric.
 
 Automated move reachability is now closed for the current keyboard input path. Supervised local 1v1 playtesting is still blocked pending owner participation; use the checklist in [2026-12-01 P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
@@ -62,7 +65,9 @@ Automated move reachability is now closed for the current keyboard input path. S
 [P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md). The corrected assertions, Snapshot v15 catalog reconciliation, multi-platform CI evidence and current balance telemetry are recorded in [2026-12-01 P3/P4 CI checkpoint](../evidence/2026-12-01-p3-p4-ci-checkpoint.md). Manual 1v1 acceptance is tracked separately in the [P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
 ## Acceptance checklist
-- [ ] all moves reachable; 40-60% win rate band
+- [x] all 19 moves keyboard-reachable in both player slots (72/72 checks)
+- [ ] AI-vs-AI balance target 40–60% on multiple independent seeds after full-kit usage
+- [ ] owner-supervised local 1v1 playtest and human fairness approval
 - [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
 - [ ] Docs updated if decisions changed
 

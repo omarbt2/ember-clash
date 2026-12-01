@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 00_PLAN_REVIEW_CORRECTIONS.md |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-01 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -37,3 +37,5 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 | D-018 | Monetization: cosmetics only | CONFIRMED principle (owner) | prompt | - | no P2W | - | - | confirmed |
 | D-019 | No push to GitHub in this task | CONFIRMED (owner) | - | - | - | - | - | - |
 | D-020 | Git LFS for art | PROPOSED | 09 | external storage | LFS | simple | quota check | N |
+| D-021 | SDL_image PNG atlas runtime | PROPOSED (implemented on PR #2 branch) | P5 runtime spike | SDL_image / custom decoder / procedural-only | Pin SDL_image 3.2.6 with PNG-only stb backend; keep generated atlases in build tree | Matches SDL3 3.2.x; no platform codec package; procedural fallback remains for missing assets/color-blind mode; no generated binary atlas is checked into source | Linux, Windows and WebAssembly CI plus decoded-size/metadata checks | Y |
+| D-022 | Production atlas licensing and art method | OPEN | D-004 / asset inventory | approve original authored art / choose A or B / replace prototype | no production choice until owner review | current atlas PNG inventory is explicitly `UNLICENSED - owner approval required`; D-004 comparison and visual review remain required | approved art method, asset licenses, 720p/1080p captures and hitbox overlay sign-off | Y |
