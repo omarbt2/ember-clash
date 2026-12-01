@@ -1138,34 +1138,33 @@ void Match::update(const InputManager& input) {
     PendingAttack& p0 = pending_attacks[0];
     PendingAttack& p1 = pending_attacks[1];
     if (p0.active && p1.active) {
-        const data::ActiveHitbox* clash0 = nullptr;
-        const data::ActiveHitbox* clash1 = nullptr;
+        data::ClashOutcome clash = data::ClashOutcome::NoClash;
         for (const data::ActiveHitbox& h0 : p0.hitboxes) {
             for (const data::ActiveHitbox& h1 : p1.hitboxes) {
-                if (data::hitboxes_overlap(h0, h1)) {
-                    clash0 = &h0;
-                    clash1 = &h1;
-                    break;
-                }
+                clash = data::resolve_hitbox_clash(
+                    h0, h1, combat::kClankPriorityThreshold);
+                if (clash != data::ClashOutcome::NoClash) break;
             }
-            if (clash0 != nullptr) break;
+            if (clash != data::ClashOutcome::NoClash) break;
         }
 
-        if (clash0 != nullptr && clash1 != nullptr) {
-            const int damage0 = clash0->damage;
-            const int damage1 = clash1->damage;
-            const int difference = damage0 > damage1
-                ? damage0 - damage1 : damage1 - damage0;
-            if (difference >= combat::kClankPriorityThreshold) {
-                const int loser = damage0 > damage1 ? 1 : 0;
-                fighters_[loser]->stun_for(combat::kClankRecoveryTicks);
-                pending_attacks[static_cast<std::size_t>(loser)].active = false;
-            } else {
+        switch (clash) {
+            case data::ClashOutcome::FighterAWins:
+                fighters_[1]->stun_for(combat::kClankRecoveryTicks);
+                p1.active = false;
+                break;
+            case data::ClashOutcome::FighterBWins:
+                fighters_[0]->stun_for(combat::kClankRecoveryTicks);
+                p0.active = false;
+                break;
+            case data::ClashOutcome::MutualClank:
                 fighters_[0]->stun_for(combat::kClankRecoveryTicks);
                 fighters_[1]->stun_for(combat::kClankRecoveryTicks);
                 p0.active = false;
                 p1.active = false;
-            }
+                break;
+            case data::ClashOutcome::NoClash:
+                break;
         }
     }
 

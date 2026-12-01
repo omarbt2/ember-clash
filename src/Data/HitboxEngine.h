@@ -35,4 +35,17 @@ bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox);
 // Tests contact between two active hitboxes for P3 priority/clank resolution.
 bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b);
 
+enum class ClashOutcome {
+    NoClash,
+    MutualClank,
+    FighterAWins,
+    FighterBWins
+};
+
+// Resolves the current two-fighter damage-priority rule. A difference exactly
+// equal to priority_margin is a win; smaller differences cause mutual clank.
+ClashOutcome resolve_hitbox_clash(const ActiveHitbox& a,
+                                  const ActiveHitbox& b,
+                                  int priority_margin);
+
 } // namespace ember::data

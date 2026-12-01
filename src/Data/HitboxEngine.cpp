@@ -81,6 +81,18 @@ bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox) {
 }
 
 
+ClashOutcome resolve_hitbox_clash(const ActiveHitbox& a,
+                                  const ActiveHitbox& b,
+                                  int priority_margin) {
+    if (!hitboxes_overlap(a, b)) return ClashOutcome::NoClash;
+    if (priority_margin <= 0) return ClashOutcome::MutualClank;
+
+    const int difference = std::abs(a.damage - b.damage);
+    if (difference < priority_margin) return ClashOutcome::MutualClank;
+    return a.damage > b.damage
+        ? ClashOutcome::FighterAWins : ClashOutcome::FighterBWins;
+}
+
 bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b) {
     if (!valid_bounds(a.bounds) || !valid_bounds(b.bounds)) return false;
     if (a.shape == HitboxShape::Aabb && b.shape == HitboxShape::Aabb)
