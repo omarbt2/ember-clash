@@ -288,6 +288,11 @@ void AiController::tick_approach(const Fighter& self,
                     else if (opponent_below) m.fast_fall_held = true;
                     else if (move_forward) m.move_left = self.facing() < 0, m.move_right = self.facing() > 0;
                     else m.move_left = self.facing() > 0, m.move_right = self.facing() < 0;
+                } else if (opp.armor_active()
+                           || opp.state() == Fighter::State::Guard) {
+                    // Grabs bypass both armor and shield. Prefer this
+                    // counter instead of repeatedly feeding armored hitboxes.
+                    c.grab_pressed = true;
                 } else if (choice < 12) {
                     c.grab_pressed = true;
                 } else if (choice < 25) {
@@ -395,6 +400,31 @@ void AiController::tick_attack(const Fighter& self,
     // (The CombatIntent fields stay false from the previous tick; the
     // Fighter won't see them as a new rising edge.)
     if (self.state() == Fighter::State::Attacking) {
+        // Grab follow-ups are Match-level intents, not new Fighter attacks.
+        // Pummel when its cooldown permits, then choose a directional throw
+        // before the victim's deterministic escape timer expires.
+        if (self.current_attack_id() == AttackId::Grab && self.attack_has_hit()
+            && opp.is_grabbed()
+            && opp.grabbed_by_player() == self.player_index()) {
+            if (opp.grab_hold_ticks() > 15
+                && opp.grab_pummel_cooldown_ticks() == 0) {
+                c.jab_pressed = true;
+            } else if (opp.grab_hold_ticks() <= 15) {
+                const int throw_choice = rand_percent();
+                c.ftilt_pressed = true;
+                if (throw_choice < 25) {
+                    m.up_held = true;
+                } else if (throw_choice < 50) {
+                    m.fast_fall_held = true;
+                } else if (throw_choice < 75) {
+                    m.move_left = self.facing() > 0;
+                    m.move_right = self.facing() < 0;
+                }
+                // Remaining quarter intentionally selects a forward throw.
+            }
+            return;
+        }
+
         // Follow the authored Jab string cancel windows, so AI and human play
         // exercise the same Jab -> Jab2 -> Jab3 path.
         if (self.current_attack_id() == AttackId::Jab

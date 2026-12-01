@@ -173,6 +173,7 @@ public:
     bool cancel_attack_into(AttackId requested);
     int grabbed_by_player() const { return grabbed_by_player_; }
     int grab_hold_ticks() const { return grab_hold_ticks_; }
+    int grab_pummel_cooldown_ticks() const { return grab_pummel_cooldown_ticks_; }
     bool has_hit_group(int group) const {
         if (group < 0 || group > 255) return true;
         const auto index = static_cast<std::size_t>(group);
