@@ -1,5 +1,12 @@
 # P3/P4 integration checkpoint — 2026-12-01
 
+| Field | Value |
+|---|---|
+| Purpose | Record the verified P3/P4 CI recovery, current balance evidence, and remaining phase-gate blockers. |
+| Status | CI VERIFIED — P3/P4 GATES NOT CLOSED |
+| Owner | Project owner (omarbt2). |
+| Revision date | 2026-12-01 |
+
 ## Source and commit
 - Repository: `omarbt2/ember-clash`
 - PR: [#2](https://github.com/omarbt2/ember-clash/pull/2) — OPEN / DRAFT / NOT MERGED
@@ -33,7 +40,7 @@ This binary did not print explicit timeout counts or per-move usage, so neither 
 ## Important simulator limitation found in source
 The current HARD AI's attack path issues only Jab, Forward Tilt, or Neutral Air attack intents. It does not test all fighter specials, smash attacks, grabs, throws, or defensive character hooks as a complete matchup policy. The current 100-match score therefore does not prove that the two complete fighter kits are balanced.
 
-The simulator instrumentation in the next commit will report independent deterministic seed families, matches ended by stocks vs timed out, and actual attack starts grouped by fighter and AttackId. No gameplay damage values were changed in this checkpoint.
+The simulator instrumentation was added in commit `59392c4f583efb786abc908aada8ac3b5c6f6fd4` and is being checked by CI run #46632617809. It adds independent deterministic seed families, explicit stock-finish/timeout counts, and actual attack starts grouped by fighter and AttackId. No gameplay damage values were changed.
 
 ## Phase status
 - P3: IN PROGRESS — PARTIALLY VERIFIED. G3 remains open.
