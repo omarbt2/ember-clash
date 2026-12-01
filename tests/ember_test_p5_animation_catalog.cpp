@@ -64,6 +64,8 @@ int main() {
     assert(jab->frame_at(2)->x == 64);
     assert(jab->frame_at(999)->x == 64); // One-shot clips clamp at the last frame.
     assert(jab->frame_at(2)->events.size() == 2);
+    assert(jab->frame_at(2)->events[0] == "hit_active_start");
+    assert(jab->frame_at(2)->events[1] == "sfx_attack");
     assert(catalog.resolve_move("missing") == nullptr);
     assert(catalog.frame_at("jab2", 2)->x == 64);
     assert(catalog.frame_at("jab3", 2)->x == 64);
@@ -91,6 +93,23 @@ int main() {
         assert(generated.resolve_move("jab2") != nullptr);
         assert(generated.resolve_move("jab3") != nullptr);
         assert(generated.resolve_move("special_d") != nullptr);
+
+        bool saw_active_marker = false;
+        bool saw_attack_sfx = false;
+        bool saw_impact_vfx = false;
+        for (const char* clip_id : {"jab", "ftilt", "fsmash", "special_n", "special_s",
+                                    "special_u", "special_d", "grab"}) {
+            const AnimationClip* clip = generated.find_clip(clip_id);
+            if (clip == nullptr) continue;
+            for (const AnimationFrame& frame : clip->frames) {
+                for (const std::string& event : frame.events) {
+                    saw_active_marker = saw_active_marker || event == "hit_active_start";
+                    saw_attack_sfx = saw_attack_sfx || event == "sfx_attack";
+                    saw_impact_vfx = saw_impact_vfx || event == "vfx_impact";
+                }
+            }
+        }
+        assert(saw_active_marker && saw_attack_sfx && saw_impact_vfx);
     }
 #endif
     return 0;
