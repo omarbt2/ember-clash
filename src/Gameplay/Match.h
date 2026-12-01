@@ -305,7 +305,7 @@ private:
     training::Recorder training_recorder_{};
     data::MoveCatalog move_catalog_{};
     bool move_catalog_loaded_{false};
-    // Sparse fighter-specific move catalogs overlay the shared baseline.
+    // Fighter-specific move catalogs overlay the shared baseline.
     // Their file hashes are part of Match Snapshot compatibility/state hash.
     std::array<data::MoveCatalog, 2> fighter_move_overrides_{};
     std::array<bool, 2> fighter_move_overrides_loaded_{};

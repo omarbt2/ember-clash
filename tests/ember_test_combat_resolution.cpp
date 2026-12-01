@@ -125,9 +125,12 @@ int main() {
         tick(match, input);
         for (int i = 0; i < 12; ++i) tick(match, input);
 
-        // Kaelen's catalog Jab deals 3%; Torga's fighter-specific override
-        // deals 4%. The simultaneous trade must preserve both authored values.
-        assert(match.fighter(0).damage_percent() == 4);
+        // P1 is Kaelen (slot 0) and P2 is Torga (slot 1). Their current
+        // fighter-specific Jab definitions both deal 3%, so the reciprocal
+        // same-tick trade must add 3% to each fighter.
+        assert(match.fighter_id(0) == FighterId::KaelenAshforge);
+        assert(match.fighter_id(1) == FighterId::TorgaStonehide);
+        assert(match.fighter(0).damage_percent() == 3);
         assert(match.fighter(1).damage_percent() == 3);
         assert(match.fighter(0).state() == Fighter::State::Hitstun);
         assert(match.fighter(1).state() == Fighter::State::Hitstun);

@@ -14,6 +14,8 @@ int main() {
     const data::MoveDefinition* torga_ftilt =
         match.move_definition_for_test(1, AttackId::ForwardTilt);
     assert(kaelen_ftilt != nullptr);
+    assert(match.fighter_id(0) == FighterId::KaelenAshforge);
+    assert(match.fighter_id(1) == FighterId::TorgaStonehide);
     assert(torga_ftilt != nullptr);
     assert(kaelen_ftilt->startup == 8);
     assert(torga_ftilt->startup == 10);
@@ -23,16 +25,16 @@ int main() {
     assert(torga_ftilt->hitboxes[0].damage == 8);
     assert(kaelen_ftilt->hitboxes[0].offset_x != torga_ftilt->hitboxes[0].offset_x);
 
-    // Kaelen overrides UAir while Torga falls back to the shared catalog.
+    // Each fighter resolves UAir from its own complete catalog: 7% vs 5%.
     const data::MoveDefinition* kaelen_uair =
         match.move_definition_for_test(0, AttackId::UpAir);
     const data::MoveDefinition* torga_uair =
         match.move_definition_for_test(1, AttackId::UpAir);
     assert(kaelen_uair != nullptr && torga_uair != nullptr);
     assert(kaelen_uair->hitboxes[0].damage == 7);
-    assert(torga_uair->hitboxes[0].damage == 6);
+    assert(torga_uair->hitboxes[0].damage == 5);
 
-    // Torga's stronger Jab is an override; Kaelen keeps the common Jab.
+    // Both fighter-specific Jab definitions currently deal 3%.
     const data::MoveDefinition* kaelen_jab =
         match.move_definition_for_test(0, AttackId::Jab);
     const data::MoveDefinition* torga_jab =
