@@ -1,5 +1,12 @@
 # Strict G3 → G4 → G5 execution log
 
+| Field | Value |
+|---|---|
+| Purpose | Persistent task-by-task execution evidence for strict G3 → G4 → G5 gate closure. |
+| Status | IN PROGRESS — Phase 0 and regression recovery underway; all gates remain open. |
+| Revision date | 2026-12-01 |
+
+
 Date: 2026-12-01  
 Repository: `omarbt2/ember-clash`  
 Pull request: [#2](https://github.com/omarbt2/ember-clash/pull/2)  
@@ -49,7 +56,7 @@ The Release builds succeeded on both platforms. The remaining 44/45 CTest tests 
 | Windows command | `ctest --test-dir build -C Release --output-on-failure` |
 | Pre-fix result | Linux and Windows: `ember_test_ai` failed with the three assertions above; 44/45 tests passed |
 | Repair behavior | Grounded NAir choice now requests a jump and retries from the airborne decision branch without entering Attack or consuming cooldown. Grab attempts now wait until the actual 7 px safe overlap threshold |
-| Commit | Pending remote CI verification |
+| Commit | `99a12e7f7f53538c4d722f00d6eb15a147f6d253` (source repair; CI verification pending) |
 | Blocker | The repair is not accepted until the new commit has green Linux and Windows suites and the full current-head evidence is inspected |
 
 ## Gate state at recovery
