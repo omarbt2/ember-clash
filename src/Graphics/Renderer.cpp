@@ -257,11 +257,11 @@ bool Renderer::load_fighter_atlas(FighterId fighter,
         error = std::string{"IMG_LoadTexture failed: "} + SDL_GetError();
         return false;
     }
-    int width = 0;
-    int height = 0;
-    if (!SDL_QueryTexture(texture, nullptr, nullptr, &width, &height)
-        || width != candidate.texture_width()
-        || height != candidate.texture_height()) {
+    float width = 0.0f;
+    float height = 0.0f;
+    if (!SDL_GetTextureSize(texture, &width, &height)
+        || width != static_cast<float>(candidate.texture_width())
+        || height != static_cast<float>(candidate.texture_height())) {
         error = "PNG dimensions do not match the animation metadata";
         SDL_DestroyTexture(texture);
         return false;

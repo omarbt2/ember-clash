@@ -76,10 +76,9 @@ bool App::initialize() {
     // Load the generated PNG/JSON atlases from beside the executable (or
     // from Emscripten's embedded /assets directory). The procedural sprite
     // remains the fallback if files are missing or fail metadata validation.
-    char* base_path = SDL_GetBasePath();
+    const char* base_path = SDL_GetBasePath();
     const std::filesystem::path asset_root = base_path != nullptr
         ? std::filesystem::path{base_path} : std::filesystem::path{};
-    if (base_path != nullptr) SDL_free(base_path);
     const std::filesystem::path fighter_root = asset_root / "assets" / "fighters";
     for (const auto& [id, name] : {
              std::pair{FighterId::KaelenAshforge, "kaelen"},
