@@ -156,14 +156,9 @@ int main() {
     assert(ember_burst->trap.arm_delay_ticks == 0 && ember_burst->trap.rehit_ticks == 15);
     assert(ember_burst->trap.max_per_owner == 1 && ember_burst->trap.target_mask == 3);
 
-    const auto quake_move = std::find_if(starter.moves.begin(), starter.moves.end(),
-        [](const data::MoveDefinition& move) { return move.id == "special_d"; });
-    assert(quake_move != starter.moves.end());
-    assert(quake_move->has_projectile);
-    assert(quake_move->projectile.spawn_tick == 18);
-    assert(quake_move->projectile.velocity_x == 5.0F);
-    assert(quake_move->projectile.damage == 4 && quake_move->projectile.lifetime_ticks == 40);
-    assert(!quake_move->projectile.die_with_owner && !quake_move->projectile.piercing);
+    // Torga's fighter-specific projectile recipe is tested through Match's
+    // selected per-fighter catalog in ember_test_p3_projectile_moves. The
+    // shared starter catalog intentionally remains generic.
 
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;
