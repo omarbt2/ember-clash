@@ -240,6 +240,12 @@ int main() {
 
         std::array<std::array<int, static_cast<std::size_t>(AttackId::Count)>, 2> starts{};
         std::array<AttackId, 2> previous{AttackId::None, AttackId::None};
+        std::array<int, 2> burst_releases{};
+        std::array<int, 2> stone_guard_releases{};
+        std::array<int, 2> flare_followups{};
+        std::array<bool, 2> was_burst_released{};
+        std::array<bool, 2> was_stone_guard_released{};
+        std::array<int, 2> previous_flare_active{};
         for (int tick = 0; tick < 9000 && m.phase() == Match::Phase::Fighting; ++tick) {
             drive(m, input, 1);
             for (int slot = 0; slot < Match::kFighterCount; ++slot) {
@@ -250,6 +256,19 @@ int main() {
                     ++starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(current)];
                 }
                 previous[static_cast<std::size_t>(slot)] = current;
+
+                const std::size_t index = static_cast<std::size_t>(slot);
+                const bool burst_released = fighter.ember_burst_released();
+                if (burst_released && !was_burst_released[index]) ++burst_releases[index];
+                was_burst_released[index] = burst_released;
+                const bool guard_released = fighter.stone_guard_released();
+                if (guard_released && !was_stone_guard_released[index]) ++stone_guard_releases[index];
+                was_stone_guard_released[index] = guard_released;
+                if (fighter.flare_followup_active_ticks() > 0
+                    && previous_flare_active[index] == 0) {
+                    ++flare_followups[index];
+                }
+                previous_flare_active[index] = fighter.flare_followup_active_ticks();
             }
         }
 
@@ -261,15 +280,26 @@ int main() {
                     ++distinct;
                 }
             }
-            std::printf("    [debug] P%d distinct attacks=%d side-special=%d neutral-special=%d smash=%d grab=%d\n",
+            std::printf("    [debug] P%d distinct=%d side=%d neutral=%d smash=%d grab=%d burstRelease=%d guardRelease=%d flareFollowup=%d\n",
                         slot + 1, distinct,
                         starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::SideSpecial)],
                         starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::NeutralSpecial)],
                         starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::ForwardSmash)],
-                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::Grab)]);
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::Grab)],
+                        burst_releases[static_cast<std::size_t>(slot)],
+                        stone_guard_releases[static_cast<std::size_t>(slot)],
+                        flare_followups[static_cast<std::size_t>(slot)]);
             check(slot == 0 ? "Kaelen AI used more than three move IDs"
                             : "Torga AI used more than three move IDs",
                   distinct > 3);
+            check(slot == 0 ? "Kaelen Ember Burst charge was released"
+                            : "Torga Stone Guard charge was released",
+                  slot == 0 ? burst_releases[static_cast<std::size_t>(slot)] > 0
+                            : stone_guard_releases[static_cast<std::size_t>(slot)] > 0);
+            if (slot == 0) {
+                check("Kaelen Flare Dash follow-up was executed",
+                      flare_followups[static_cast<std::size_t>(slot)] > 0);
+            }
         }
     }
 

@@ -405,11 +405,23 @@ void AiController::tick_attack(const Fighter& self,
             c.jab_pressed = true;
         }
 
-        // Hold charge specials for the authored resource window, then release.
+        // Charge attacks freeze attack_frame while held. Use the actual
+        // snapshot-backed hook counters or the AI would never release them.
         if (self.current_attack_id() == AttackId::NeutralSpecial) {
-            const int charge_ticks = self.fighter_id() == FighterId::KaelenAshforge
-                ? 40 : 20;
-            c.special_held = self.attack_frame() < charge_ticks;
+            if (self.fighter_id() == FighterId::KaelenAshforge
+                && self.ember_burst_charging()) {
+                c.special_held = self.ember_burst_charge_ticks() < 40;
+                c.special_released = !c.special_held;
+            } else if (self.fighter_id() == FighterId::TorgaStonehide
+                       && self.stone_guard_charging()) {
+                c.special_held = self.stone_guard_charge_ticks() < 60;
+                c.special_released = !c.special_held;
+            }
+        } else if (self.fighter_id() == FighterId::KaelenAshforge
+                   && self.current_attack_id() == AttackId::SideSpecial
+                   && self.flare_followup_available()) {
+            // Flare Dash permits one re-press during its 10-tick follow-up window.
+            c.special_pressed = true;
         }
         return;  // let the swing / special finish
     }
