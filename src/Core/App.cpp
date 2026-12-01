@@ -445,7 +445,7 @@ void App::render() {
 
     const auto flush_animation_events = [this]() {
         if (!renderer_ || !match_) return;
-        for (const Renderer::AnimationEvent& event : renderer_->take_animation_events()) {
+        for (const gfx::RuntimeAnimationEvent& event : renderer_->take_animation_events()) {
             if (event.name == "sfx_attack" && audio_) {
                 audio_->play(SfxId::HitLight);
             } else if (event.name == "vfx_impact") {

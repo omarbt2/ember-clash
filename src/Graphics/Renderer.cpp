@@ -293,20 +293,12 @@ bool Renderer::draw_fighter_animation(FighterId fighter, int player_index,
     if (frame == nullptr) return false;
 
     // Display-rate rendering may call this several times for one fixed tick.
-    // Emit all authored frame events at most once per player/simulation tick.
-    if (!frame->events.empty()
-        && last_animation_event_tick_[static_cast<std::size_t>(player_index)]
-            != simulation_tick) {
-        const float event_x = body.x + body.w
-            * (flip_horizontal ? 0.25f : 0.75f);
-        const float event_y = body.y + body.h * 0.42f;
-        for (const std::string& event_name : frame->events) {
-            animation_events_.push_back(AnimationEvent{
-                player_index, simulation_tick, event_name, event_x, event_y});
-        }
-        last_animation_event_tick_[static_cast<std::size_t>(player_index)]
-            = simulation_tick;
-    }
+    // The pure queue enforces one authored event emission per player/tick.
+    const float event_x = body.x + body.w
+        * (flip_horizontal ? 0.25f : 0.75f);
+    const float event_y = body.y + body.h * 0.42f;
+    (void)animation_event_queue_.append_frame_events(
+        player_index, simulation_tick, *frame, event_x, event_y);
 
     const float scale = static_cast<float>(pixel_size);
     const float anchor_x = flip_horizontal
@@ -331,10 +323,8 @@ bool Renderer::draw_fighter_animation(FighterId fighter, int player_index,
     return true;
 }
 
-std::vector<Renderer::AnimationEvent> Renderer::take_animation_events() {
-    std::vector<AnimationEvent> result;
-    result.swap(animation_events_);
-    return result;
+std::vector<gfx::RuntimeAnimationEvent> Renderer::take_animation_events() {
+    return animation_event_queue_.take();
 }
 
 void Renderer::spawn_impact_vfx(float x, float y, int simulation_tick) {

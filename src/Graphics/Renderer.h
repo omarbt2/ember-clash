@@ -3,6 +3,7 @@
 #include "Core/Config.h"
 #include "Gameplay/FighterProfile.h"
 #include "Graphics/AnimationCatalog.h"
+#include "Graphics/AnimationEventQueue.h"
 
 #include <array>
 #include <cstdint>
@@ -59,14 +60,6 @@ public:
                      int pixel_size,
                      bool flip_horizontal);
 
-    struct AnimationEvent {
-        int player_index{0};
-        int simulation_tick{0};
-        std::string name;
-        float x{0.0f};
-        float y{0.0f};
-    };
-
     // Loads one fighter's PNG atlas and schema-v1 anim.json. A failed load
     // leaves the procedural sprite path available as a fallback.
     bool load_fighter_atlas(FighterId fighter, const std::string& png_path,
@@ -78,7 +71,7 @@ public:
 
     // Animation metadata emits one-shot events on simulation ticks, never
     // once per render frame. App consumes the queue after Match::render().
-    std::vector<AnimationEvent> take_animation_events();
+    std::vector<gfx::RuntimeAnimationEvent> take_animation_events();
     void spawn_impact_vfx(float x, float y, int simulation_tick);
     void render_animation_vfx(int simulation_tick);
 
@@ -133,8 +126,7 @@ private:
         gfx::AnimationCatalog catalog;
     };
     std::array<FighterAtlas, 2> fighter_atlases_{};
-    std::array<int, 2> last_animation_event_tick_{{-1, -1}};
-    std::vector<AnimationEvent> animation_events_;
+    gfx::AnimationEventQueue animation_event_queue_;
     struct ImpactVfx {
         bool active{false};
         float x{0.0f};
