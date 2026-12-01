@@ -605,7 +605,33 @@
           "group": 0,
           "fx": "ground_slam"
         }
-      ]
+      ],
+      "projectile": {
+        "spawn_tick": 18,
+        "min_heat": 0,
+        "off": [
+          14,
+          48
+        ],
+        "size": [
+          32,
+          18
+        ],
+        "velocity": [
+          5,
+          0
+        ],
+        "damage": 4,
+        "angle": 30,
+        "base_kb": 5,
+        "kb_scale": 5,
+        "hitstun": 12,
+        "lifetime_ticks": 40,
+        "priority": 2,
+        "hp": 1,
+        "die_with_owner": false,
+        "piercing": false
+      }
     }
   ]
 }

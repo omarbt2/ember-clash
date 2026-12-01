@@ -54,6 +54,27 @@ struct TrapDefinition {
     bool die_with_owner = false;
 };
 
+struct ProjectileDefinition {
+    int spawn_tick = 0;
+    int min_heat = 0;
+    float offset_x = 0.0f;
+    float offset_y = 0.0f;
+    float size_x = 0.0f;
+    float size_y = 0.0f;
+    float velocity_x = 0.0f;
+    float velocity_y = 0.0f;
+    int damage = 0;
+    int angle = 0;
+    int base_knockback = 0;
+    int knockback_scale = 0;
+    int hitstun = 0;
+    int lifetime_ticks = 0;
+    int priority = 0;
+    int hp = 1;
+    bool die_with_owner = false;
+    bool piercing = false;
+};
+
 struct MoveDefinition {
     std::string id;
     std::string category;
@@ -65,6 +86,8 @@ struct MoveDefinition {
     bool has_cancel = false;
     TrapDefinition trap;
     bool has_trap = false;
+    ProjectileDefinition projectile;
+    bool has_projectile = false;
 };
 
 struct MoveCatalog {

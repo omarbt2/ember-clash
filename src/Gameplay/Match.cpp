@@ -880,6 +880,33 @@ void Match::update(const InputManager& input) {
                 }
             }
         }
+        // Move data may author one moving projectile. Spawn it at the exact
+        // authored attack tick; its value-only state is handled by the normal
+        // bounded pool, collision, ownership, snapshot and replay paths.
+        if (move_catalog_loaded_) {
+            const data::MoveDefinition* authored =
+                find_move_for_slot(a, pending.move);
+            if (authored != nullptr && authored->has_projectile
+                && attacker.attack_frame() == authored->projectile.spawn_tick
+                && pending.heat_stacks >= authored->projectile.min_heat) {
+                const data::ProjectileDefinition& recipe = authored->projectile;
+                const Aabb& body = attacker.body();
+                const Aabb bounds{
+                    body.x + (pending.facing > 0 ? recipe.offset_x
+                        : body.w - recipe.offset_x - recipe.size_x),
+                    body.y + recipe.offset_y, recipe.size_x, recipe.size_y
+                };
+                const Vec2 velocity{
+                    static_cast<double>(recipe.velocity_x * pending.facing),
+                    static_cast<double>(recipe.velocity_y)
+                };
+                (void)spawn_projectile(a, bounds, velocity, recipe.damage,
+                    recipe.angle, recipe.base_knockback, recipe.knockback_scale,
+                    recipe.hitstun, recipe.lifetime_ticks, recipe.priority,
+                    recipe.hp, recipe.die_with_owner, recipe.piercing);
+            }
+        }
+
         if (attacker.fighter_id() == FighterId::TorgaStonehide
             && pending.move == AttackId::SideSpecial) {
             // Boulder Charge is a heavy armored shoulder rush. Its own

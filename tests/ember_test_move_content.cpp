@@ -156,6 +156,15 @@ int main() {
     assert(ember_burst->trap.arm_delay_ticks == 0 && ember_burst->trap.rehit_ticks == 15);
     assert(ember_burst->trap.max_per_owner == 1 && ember_burst->trap.target_mask == 3);
 
+    const auto quake_move = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_d"; });
+    assert(quake_move != starter.moves.end());
+    assert(quake_move->has_projectile);
+    assert(quake_move->projectile.spawn_tick == 18);
+    assert(quake_move->projectile.velocity_x == 5.0F);
+    assert(quake_move->projectile.damage == 4 && quake_move->projectile.lifetime_ticks == 40);
+    assert(!quake_move->projectile.die_with_owner && !quake_move->projectile.piercing);
+
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;
     assert(!data::parse_move_catalog("{", starter, error, "broken.json"));
@@ -195,6 +204,25 @@ int main() {
        "hitboxes":[{"t0":2,"t1":3,"shape":"aabb","off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"group":0}],
        "trap":{"spawn_tick":2,"min_heat":3,"off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"lifetime_ticks":30,"arm_delay_ticks":0,"rehit_ticks":15,"max_per_owner":1,"target_mask":4}}
     ]})")); // target mask may only address P1/P2
+
+    const std::string projectile_base = R"json({"schema":1,"moves":[
+      {"id":"special_d","category":"special","startup":2,"active":2,"recovery":2,
+       "hitboxes":[{"t0":2,"t1":3,"shape":"aabb","off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"group":0}],
+       "projectile":{"spawn_tick":2,"min_heat":0,"off":[8,8],"size":[16,16],"velocity":[5,0],"damage":4,"angle":30,"base_kb":5,"kb_scale":5,"hitstun":12,"lifetime_ticks":40,"priority":2,"hp":1}}
+    ]})json";
+    assert(!parse_fails(projectile_base));
+    std::string invalid_projectile = projectile_base;
+    const std::string valid_velocity = R"("velocity":[5,0])";
+    const auto velocity_pos = invalid_projectile.find(valid_velocity);
+    assert(velocity_pos != std::string::npos);
+    invalid_projectile.replace(velocity_pos, valid_velocity.size(), R"("velocity":[0,0])");
+    assert(parse_fails(invalid_projectile));
+    invalid_projectile = projectile_base;
+    const std::string valid_spawn = R"("spawn_tick":2)";
+    const auto spawn_pos = invalid_projectile.find(valid_spawn);
+    assert(spawn_pos != std::string::npos);
+    invalid_projectile.replace(spawn_pos, valid_spawn.size(), R"("spawn_tick":10)");
+    assert(parse_fails(invalid_projectile));
 
     // Strict JSON grammar: duplicate keys, trailing comma, and incomplete exponent fail.
     data::json::Value ignored;
