@@ -283,11 +283,11 @@ void AiController::tick_approach(const Fighter& self,
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
                 if (!opp.is_grounded()) {
-                    c.nair_pressed = true;
-                    if (opponent_above) m.up_held = true;
-                    else if (opponent_below) m.fast_fall_held = true;
-                    else if (move_forward) m.move_left = self.facing() < 0, m.move_right = self.facing() > 0;
-                    else m.move_left = self.facing() > 0, m.move_right = self.facing() < 0;
+                    // NAir requires the attacker to be airborne. Do not feed
+                    // an air-attack intent while still grounded; jump first,
+                    // then let the airborne decision below choose the move.
+                    m.jump_pressed = true;
+                    return;
                 } else if (opp.armor_active()
                            || opp.state() == Fighter::State::Guard) {
                     // Grabs bypass both armor and shield. Prefer this
@@ -355,14 +355,18 @@ void AiController::tick_approach(const Fighter& self,
                    || (!self.is_grounded() && in_jab_range(self, opp))) {
             if (rand_percent() < difficulty_.attack_frequency) {
                 c.nair_pressed = true;
-                if (opponent_above) m.up_held = true;
-                else if (opponent_below) m.fast_fall_held = true;
-                else if (move_forward) {
-                    m.move_left = self.facing() < 0;
-                    m.move_right = self.facing() > 0;
-                } else {
-                    m.move_left = self.facing() > 0;
-                    m.move_right = self.facing() < 0;
+                // No direction means a true Neutral Air. Directional air
+                // attacks remain available on the other half of decisions.
+                if (rand_percent() >= 50) {
+                    if (opponent_above) m.up_held = true;
+                    else if (opponent_below) m.fast_fall_held = true;
+                    else if (move_forward) {
+                        m.move_left = self.facing() < 0;
+                        m.move_right = self.facing() > 0;
+                    } else {
+                        m.move_left = self.facing() > 0;
+                        m.move_right = self.facing() < 0;
+                    }
                 }
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
