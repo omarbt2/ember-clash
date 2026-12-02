@@ -81,5 +81,6 @@ No gate is closed. No completion tag is created by this recovery checkpoint.
 | Cases added | Piercing contact decrements HP while preserving entity/owner; `die_with_owner=true` removes projectile on owner KO before it can hit |
 | Existing assertions | Preserved; no test weakened or removed |
 | Local verification | Not available in this execution session; CI compile and CTest required |
-| Commit | Pending |
+| CI run | [#46825873040](https://github.com/omarbt2/ember-clash/actions/runs/46825873040) — queued/pending at log revision |
+| Commit | `79f23ae38f72a99e984830bc3b14cc47846ac0b5` (test source) |
 | Gate status | G3 remains OPEN pending full interaction matrix, replay branches and deterministic evidence |
