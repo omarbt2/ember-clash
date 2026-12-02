@@ -118,5 +118,26 @@ int main() {
         assert(m.fighter(1).damage_percent()==0);
     }
 
+    // The reflector cap is inclusive: a projectile at the configured maximum
+    // reflection count is consumed, not reflected a third time.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.ftilt,true);
+        in.set_held_for_test(p2.shield,true);
+        tick(m,in);
+        assert(m.fighter(1).reflector_active());
+        in.set_held_for_test(p2.ftilt,false);
+        in.set_held_for_test(p2.shield,false);
+        assert(m.spawn_projectile(0,
+            Aabb{320.0f,m.fighter(1).body().y+20.0f,24.0f,16.0f},
+            Vec2{5.0,0.0},4,30,5,5,12,80,5,1,false,false)==0);
+        auto checkpoint=m.capture_state();
+        checkpoint.projectiles[0].reflect_count=combat::kMaxProjectileReflects;
+        assert(m.restore_state(checkpoint));
+        tick(m,in);
+        assert(active(m.capture_state())==nullptr);
+        assert(m.fighter(1).damage_percent()==0);
+    }
+
     return 0;
 }

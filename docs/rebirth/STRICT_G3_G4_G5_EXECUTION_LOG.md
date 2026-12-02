@@ -78,9 +78,9 @@ No gate is closed. No completion tag is created by this recovery checkpoint.
 |---|---|
 | Scope | Projectile piercing HP and owner-KO lifecycle regression tests |
 | Files changed | `tests/ember_test_p3_projectile_defenses.cpp` |
-| Cases added | Piercing contact decrements HP while preserving entity/owner; `die_with_owner=true` removes projectile on owner KO before it can hit |
+| Cases added | Piercing contact decrements HP while preserving entity/owner; `die_with_owner=true` removes projectile on owner KO; projectile at max reflect count is consumed rather than reflected again |
 | Existing assertions | Preserved; no test weakened or removed |
 | Local verification | Not available in this execution session; CI compile and CTest required |
-| CI run | [#46825873040](https://github.com/omarbt2/ember-clash/actions/runs/46825873040) — queued/pending at log revision |
-| Commit | `79f23ae38f72a99e984830bc3b14cc47846ac0b5` (test source) |
+| CI run | CI runs #46825873040 and #46825881008 were cancelled by a subsequent branch push before completion; final batch will receive a fresh run |
+| Commit | Pending final CI-bound test batch |
 | Gate status | G3 remains OPEN pending full interaction matrix, replay branches and deterministic evidence |
