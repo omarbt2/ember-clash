@@ -71,3 +71,15 @@ NOT STARTED under the strict gate lock. Historical 72/72 input-reachability evid
 NOT STARTED under the strict gate lock. The 47 clip entries per fighter are prototype metadata, not 94 production-reviewed clips. D-004, authored production art, hitbox alignment, full VFX/SFX, licensing evidence, hardware playback and owner visual approval remain open.
 
 No gate is closed. No completion tag is created by this recovery checkpoint.
+
+### G3.1 — PHASE1-PROJECTILE-LIFECYCLE-01
+
+| Field | Record |
+|---|---|
+| Scope | Projectile piercing HP and owner-KO lifecycle regression tests |
+| Files changed | `tests/ember_test_p3_projectile_defenses.cpp` |
+| Cases added | Piercing contact decrements HP while preserving entity/owner; `die_with_owner=true` removes projectile on owner KO before it can hit |
+| Existing assertions | Preserved; no test weakened or removed |
+| Local verification | Not available in this execution session; CI compile and CTest required |
+| Commit | Pending |
+| Gate status | G3 remains OPEN pending full interaction matrix, replay branches and deterministic evidence |
