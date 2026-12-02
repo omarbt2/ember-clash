@@ -90,5 +90,33 @@ int main() {
         tick(m,in); const auto s=m.capture_state();
         assert(s.projectiles[0].active && !s.projectiles[1].active);
     }
+    // Piercing projectiles spend one HP on contact but remain authoritative
+    // until their remaining HP reaches zero.
+    {
+        Match m; InputManager in; configure(m);
+        assert(spawn(m,0,5,2)==0);
+        auto initial=m.capture_state();
+        assert(initial.projectiles[0].piercing && initial.projectiles[0].hp==2);
+        tick(m,in);
+        auto after=m.capture_state();
+        assert(m.fighter(1).damage_percent()==4);
+        assert(after.projectiles[0].active);
+        assert(after.projectiles[0].hp==1);
+        assert(after.projectiles[0].owner_index==0);
+        assert(after.projectiles[0].rehit_ticks[1]>0);
+    }
+    // die_with_owner removes a projectile on the owner's KO tick before it
+    // can damage the opponent.
+    {
+        Match m; InputManager in; configure(m);
+        assert(m.spawn_projectile(0,
+            Aabb{320.0f,m.fighter(1).body().y+20.0f,24.0f,16.0f},
+            Vec2{5.0,0.0},4,30,5,5,12,80,5,1,true,false)==0);
+        m.fighter(0).set_dead_for_test(true);
+        tick(m,in);
+        assert(active(m.capture_state())==nullptr);
+        assert(m.fighter(1).damage_percent()==0);
+    }
+
     return 0;
 }
