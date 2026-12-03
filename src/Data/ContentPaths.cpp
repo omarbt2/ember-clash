@@ -8,12 +8,11 @@
 namespace ember::data {
 
 std::string executable_directory() {
-    char* base_path = SDL_GetBasePath();
+    const char* base_path = SDL_GetBasePath();
     if (base_path == nullptr) return {};
 
-    std::string result{base_path};
-    SDL_free(base_path);
-    return result;
+    // SDL3 caches this const string internally; do not free or retain it.
+    return std::string{base_path};
 }
 
 } // namespace ember::data
