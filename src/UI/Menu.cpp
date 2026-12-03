@@ -242,7 +242,7 @@ void Menu::rebuild_controls_entries() {
     const auto& p2 = settings_ ? settings_->p2_bindings : defaults.p2_bindings;
 
     controls_entries_.clear();
-    controls_entries_.reserve(33);
+    controls_entries_.reserve(34);
     for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P1 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
@@ -257,6 +257,7 @@ void Menu::rebuild_controls_entries() {
     controls_entries_.push_back(mkv("CONFIRM (MENU)", "ENTER / GAMEPAD A", Action::kNone));
     controls_entries_.push_back(mkv("CANCEL (MENU)", "ESC / GAMEPAD B", Action::kNone));
     controls_entries_.push_back(mkv("F3 HITBOX DEBUG", "SHOW HIT / HURT BOXES", Action::kNone));
+    controls_entries_.push_back(mkv("GAMEPAD RUN", "LEFT STICK CLICK", Action::kNone));
     controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
 }
 
@@ -933,7 +934,7 @@ void Menu::render_controls(Renderer& r) const {
                                 static_cast<float>(y + 6), 8.0f, 8.0f},
                                kFocusColor);
         }
-        y += is_meta ? 20 : 24;
+        y += is_meta ? 18 : 24;
         if (is_meta) {
             y_p1 = y;
             y_p2 = y;
