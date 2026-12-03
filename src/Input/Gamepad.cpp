@@ -81,14 +81,20 @@ void Gamepad::update(const InputManager& input) {
     if (refresh_devices) {
         int count = 0;
         SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        if (ids || count == 0) {
+        if (ids) {
+            const bool slot_available = player_slot_ < count;
             if (gamepad_
-                && (player_slot_ >= count || ids[player_slot_] != instance_id_)) {
+                && (!slot_available || ids[player_slot_] != instance_id_)) {
                 close();
             }
-            if (!gamepad_ && ids && player_slot_ < count) {
+            if (!gamepad_ && slot_available) {
                 open_device(static_cast<std::int32_t>(ids[player_slot_]));
             }
+            device_list_initialized_ = true;
+        } else if (count == 0) {
+            // No devices are present. A null list with a positive count is
+            // treated as a transient enumeration failure and retried later.
+            if (gamepad_) close();
             device_list_initialized_ = true;
         }
         if (ids) SDL_free(ids);
