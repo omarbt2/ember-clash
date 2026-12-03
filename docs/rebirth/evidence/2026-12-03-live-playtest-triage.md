@@ -6,6 +6,7 @@
 | Observed build | `30888d5eeb26a27a2ecc12ed5a340adf6306f09a` |
 | Baseline CI | [Run #47150069267](https://github.com/omarbt2/ember-clash/actions/runs/47150069267): Linux 49/49, Windows 49/49, WebAssembly PASS, D-002 9/9 traces x 100,000 ticks. |
 | Status | TRIAGED — one confirmed UI defect being fixed now; P2 manual acceptance remains open; presentation items are deferred to owning phases. |
+| Revision date | 2026-12-03 |
 
 ## Observed reports and disposition
 
