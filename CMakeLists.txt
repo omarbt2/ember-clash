@@ -13,6 +13,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Keep the simulation's floating-point operation order stable across targets.
+# D-002 still requires cross-platform replay evidence; this flag is a constraint,
+# not a claim that constrained floats are already deterministic everywhere.
+if(MSVC)
+    add_compile_options(/fp:strict)
+else()
+    add_compile_options(-ffp-contract=off)
+endif()
+
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(MSVC)
@@ -464,6 +473,37 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(ember_matchup_smoke PROPERTIES
             ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     endif()
+endif()
+
+# The native D-002 replay test is part of the normal CTest glob above. Build the
+# exact same 100,000-tick harness for Node so the CI jobs can compare the
+# authoritative simulation digest across Linux, Windows and WebAssembly.
+if(EMSCRIPTEN)
+    set(EMBER_D002_REPLAY_SOURCES ${EMBER_SOURCES})
+    list(REMOVE_ITEM EMBER_D002_REPLAY_SOURCES ${EMBER_WEB_ENTRY})
+    add_executable(ember_test_d002_float_replay
+        ${EMBER_D002_REPLAY_SOURCES}
+        tests/ember_test_d002_float_replay.cpp
+    )
+    target_include_directories(ember_test_d002_float_replay PRIVATE
+        ${CMAKE_SOURCE_DIR}/src
+    )
+    target_compile_definitions(ember_test_d002_float_replay PRIVATE
+        EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    )
+    target_link_libraries(ember_test_d002_float_replay PRIVATE
+        SDL3::SDL3 SDL3_image::SDL3_image
+    )
+    target_link_options(ember_test_d002_float_replay PRIVATE
+        "-sENVIRONMENT=node"
+        "-sEXIT_RUNTIME=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sUSE_SDL=3"
+    )
+    set_target_properties(ember_test_d002_float_replay PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        SUFFIX ".js"
+    )
 endif()
 
 # -----------------------------------------------------------------------------
