@@ -80,7 +80,7 @@ void Gamepad::update(const InputManager& input) {
     SDL_JoystickID* ids = SDL_GetGamepads(&count);
     bool current_device_present = false;
     if (gamepad_) {
-        for (int i = 0; i < count; ++i) {
+        for (int i = 0; ids && i < count; ++i) {
             if (ids[i] == instance_id_) {
                 current_device_present = true;
                 break;
