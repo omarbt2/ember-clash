@@ -118,15 +118,15 @@ int main() {
         bool ok2 = true;
         for (int i = 0; i < KeyBindings::kActionCount; ++i)
             ok2 = ok2 && (static_cast<std::int32_t>(*p2.slot(i)) == d.p2_bindings[i]);
-        check(ok2, "live P2 bindings == Settings P2 defaults (all 13)");
+        check(ok2, "live P2 bindings == Settings P2 defaults (all 14)");
         bool unique = true;
-        for (int i = 0; i < KeyBindings::kActionCount; ++i) for (int j = i + 1; j < 13; ++j) {
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) for (int j = i + 1; j < KeyBindings::kActionCount; ++j) {
             if (d.p1_bindings[i] == d.p1_bindings[j]) unique = false;
             if (d.p2_bindings[i] == d.p2_bindings[j]) unique = false;
         }
         check(unique, "no duplicate keys within a player's 14 defaults");
         bool disjoint = true;
-        for (int i = 0; i < 13; ++i) for (int j = 0; j < 13; ++j)
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) for (int j = 0; j < KeyBindings::kActionCount; ++j)
             if (d.p1_bindings[i] == d.p2_bindings[j]) disjoint = false;
         check(disjoint, "P1 and P2 default keys are disjoint");
     }
