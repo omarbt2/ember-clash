@@ -384,9 +384,15 @@ void App::render() {
         // shows below and the sky above.
         focus_y += 120.0;
 
-        // 2) Smooth toward the focus. A 1.0 factor would snap;
-        //    0.18 feels responsive but not jittery at 60Hz.
-        const double kFollowStrength = 0.18;
+        // 2) Smooth toward the focus with a time-based exponential
+        //    response. A fixed per-render-frame factor made the camera
+        //    follow differently on 60Hz and 144Hz displays.
+        const double frame_dt = clock_
+            ? std::clamp(clock_->delta_seconds(), 0.0, 0.1)
+            : (1.0 / 60.0);
+        constexpr double kFollowTimeConstant = 0.084; // ~0.18 at 60Hz
+        const double kFollowStrength =
+            1.0 - std::exp(-frame_dt / kFollowTimeConstant);
         // P17: the render scale is settings_.render_scale (1 by
         // default) times the match-zoom 1.3x. The visible viewport
         // in world space is therefore (kRenderWidth / world_scale)
