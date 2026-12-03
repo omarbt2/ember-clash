@@ -242,7 +242,7 @@ void Menu::rebuild_controls_entries() {
     const auto& p2 = settings_ ? settings_->p2_bindings : defaults.p2_bindings;
 
     controls_entries_.clear();
-    controls_entries_.reserve(34);
+    controls_entries_.reserve(37);
     for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P1 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
@@ -253,11 +253,16 @@ void Menu::rebuild_controls_entries() {
         const std::string key = fmt_key_label(p2[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
     }
-    controls_entries_.push_back(mkv("PAUSE", "ESC / GAMEPAD START", Action::kNone));
-    controls_entries_.push_back(mkv("CONFIRM (MENU)", "ENTER / GAMEPAD A", Action::kNone));
-    controls_entries_.push_back(mkv("CANCEL (MENU)", "ESC / GAMEPAD B", Action::kNone));
+    // This screen doubles as the two-player gamepad setup guide. SDL
+    // assigns the first connected controller to P1 and the second to P2.
+    controls_entries_.push_back(mkv("GAMEPAD SETUP", "PAD 1 = P1 / PAD 2 = P2", Action::kNone));
+    controls_entries_.push_back(mkv("MOVE / AIM", "LEFT STICK OR D-PAD", Action::kNone));
+    controls_entries_.push_back(mkv("JUMP / FAST FALL", "A / DOWN", Action::kNone));
+    controls_entries_.push_back(mkv("JAB / TILT / NAIR", "X / BACK / Y", Action::kNone));
+    controls_entries_.push_back(mkv("SPECIAL / SHIELD", "RB / LB OR LT", Action::kNone));
+    controls_entries_.push_back(mkv("SMASH / DODGE / RUN / SURGE", "RT / B / L3 / R3", Action::kNone));
+    controls_entries_.push_back(mkv("PAUSE / MENU", "START / A / B", Action::kNone));
     controls_entries_.push_back(mkv("F3 HITBOX DEBUG", "SHOW HIT / HURT BOXES", Action::kNone));
-    controls_entries_.push_back(mkv("GAMEPAD RUN", "LEFT STICK CLICK", Action::kNone));
     controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
 }
 
@@ -905,7 +910,7 @@ void Menu::render_settings(Renderer& r) const {
 void Menu::render_controls(Renderer& r) const {
     r.draw_filled_rect({0, 0, static_cast<float>(kScreenW),
                         static_cast<float>(kScreenH)}, kBgColor);
-    draw_text_centered(r, 120, "CONTROLS", kTitleColor);
+    draw_text_centered(r, 120, "CONTROLS & GAMEPAD SETUP", kTitleColor);
 
     // Two columns side by side: P1 on the left, P2 on the right.
     // Each column is half-width. We render labels only (values
@@ -934,7 +939,7 @@ void Menu::render_controls(Renderer& r) const {
                                 static_cast<float>(y + 6), 8.0f, 8.0f},
                                kFocusColor);
         }
-        y += is_meta ? 18 : 24;
+        y += is_meta ? 16 : 20;
         if (is_meta) {
             y_p1 = y;
             y_p2 = y;
