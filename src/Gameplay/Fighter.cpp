@@ -818,6 +818,22 @@ void Fighter::update(const PlayerIntent& motion_intent,
         velocity_.x = combat::kDodgeSpeed * dodge_dir_;
         if (grounded_) velocity_ = apply_gravity_only(velocity_, false);
         else velocity_.y = 0.0;
+    } else if (state_ == State::Attacking) {
+        // Ground attacks are committed actions, but they must not preserve
+        // stale run momentum indefinitely. Without directional input, bleed
+        // horizontal speed using the same per-tick ground-friction rule as
+        // normal movement. Side Special is the one authored horizontal
+        // lunge in the starter kit (Kaelen's Flare Dash / Torga's Boulder
+        // Charge), so its designed propulsion remains untouched.
+        const bool committed_lunge = current_attack_id_ == AttackId::SideSpecial;
+        if (grounded_ && !committed_lunge
+            && !motion_intent.move_left && !motion_intent.move_right) {
+            const double speed = std::abs(velocity_.x);
+            velocity_.x = speed <= physics::kGroundFriction
+                ? 0.0
+                : std::copysign(speed - physics::kGroundFriction, velocity_.x);
+        }
+        velocity_ = apply_gravity_only(velocity_, motion_intent.fast_fall_held);
     } else {
         // Directional influence is applied only in airborne hitstun. It is
         // clamped to the original knockback angle and cannot steer further
