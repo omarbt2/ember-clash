@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | ENGINEERING COMPLETE — OWNER MOVEMENT-FEEL ACCEPTANCE PENDING. Candidate 30888d5 passes 49/49 native tests on Linux and Windows plus the full D-002 parity matrix. Manual acceptance is not complete; keep P2 OPEN and do not create the phase-done tag. |
+| Status | ENGINEERING COMPLETE — OWNER MOVEMENT-FEEL ACCEPTANCE PENDING. Branch head `880beff` passes CI #502: Linux 50/50, Windows Release build and regression suites PASS, WebAssembly Release PASS, and D-002 parity PASS across 9 traces (100,000 ticks each). Manual acceptance is not complete; keep P2 OPEN and do not create the phase-done tag. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
@@ -41,10 +41,10 @@ This list describes source implementation, not proof that every platform or ever
 
 ## G2 verification evidence
 
-- Latest verified candidate before the current menu-navigation patch: `30888d5eeb26a27a2ecc12ed5a340adf6306f09a`.
+- Latest verified branch head: `880beff6ac9ce9ccb91301bcf3e498c84c9a0832` (CI #502 SUCCESS).
 - CI run [#47150069267](https://github.com/omarbt2/ember-clash/actions/runs/47150069267) completed successfully:
-  - Linux Release CTest: 49/49.
-  - Windows Release CTest: 49/49.
+  - Linux Release CTest: 50/50 (CI #502).
+  - Windows Release build and regression suites: PASS (CI #502).
   - WebAssembly Release build: PASS.
   - Production Bible consistency and fighter art pipeline: PASS.
   - D-002 parity: `D002_CROSS_PLATFORM=PASS TICKS=100000 TRACES=9 PLATFORMS=3 OPTIMIZATIONS=3`.
@@ -98,7 +98,7 @@ The session is rejected, not accepted. Tester 1's partial results are documented
 
 ## Exit gate
 
-G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 remains OPEN: the first manual record exposes unresolved issues and source-audit gaps, and the second tester has not completed the session. P2 may receive the rebirth-phase-P2-done tag only after implementation/scope gaps are resolved, both testers complete every applicable case, and the owner records acceptance.
+G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 remains OPEN only for human acceptance: Tester 1 must retest the current build with reproducible metadata, Tester 2 must complete the same session independently, and the owner must sign off. CI #502 confirms the menu fix and current Linux/Windows/WASM builds; it does not resolve human movement-feel issues. P2 may receive the rebirth-phase-P2-done tag only after implementation/scope gaps are resolved, both testers complete every applicable case, and the owner records acceptance.
 
 ## Rollback / recovery
 
