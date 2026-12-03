@@ -33,3 +33,40 @@
 - No P2 phase-done tag until current drop-through/movement reports are retested and both testers sign off.
 - No AI acceptance while a reproducible ledge/edge stall remains.
 - The gamepad menu fix is a focused P9 correction and must not alter gameplay InputMap or simulation determinism.
+
+## Owner follow-up playtest — 2026-12-03 (expanded game-feel report)
+
+The owner reports the following additional problems on the playable build:
+- Movement feels heavier/slower than expected.
+- After an attack, the human-controlled fighter appears to move or slide without deliberate input.
+- Human attack animations and impact feedback are difficult to read; CPU attacks appear clearer than human attacks.
+- Fighter sprites are too small/underdeveloped to read comfortably.
+- The current arena/map and camera framing feel uncomfortable.
+- Circular effects and other animations do not communicate their gameplay meaning clearly.
+- Some controls, including speed-related buttons, are unclear; some screen elements appear clipped or outside the visible area.
+
+Tracking issue: [#3 — Movement feel, attack readability, arena framing and clipped UI](https://github.com/omarbt2/ember-clash/issues/3).
+
+### Updated disposition
+
+| Report | Owning phase | Immediate rule |
+|---|---|---|
+| Heavy movement / post-attack autonomous drift | **P2 + P3** | Treat as a gameplay regression candidate now. Capture input/state/tick trace; inspect buffered input, attack lockout, knockback, friction, air control and state transitions. Do not apply blind global speed changes. |
+| Human attack poses/impact unclear; AI appears clearer | **P3 + P5** | Combat feedback is not accepted until startup/active/recovery and hit-confirm are readable for both human and CPU. Verify the same authored combat/visual rules are used. |
+| Characters too small / weak silhouettes | **P5**, with P7 camera-scale review | Production art is not accepted; establish target on-screen height, silhouette and attack-pose readability. |
+| Arena/map feels uncomfortable | **P7**, with immediate camera/framing fixes if combat is obscured | Review camera bounds/zoom, platform contrast, visual noise and simultaneous fighter visibility. Do not defer a gameplay-obscuring camera defect. |
+| Unexplained circles/effects | **P3 + P5**, explainability in **P6 Training** | Each gameplay-critical effect needs a consistent visual meaning; training mode should provide a legend/labels or a clear toggle. |
+| Speed controls unclear / UI clipped | **P9** | Audit supported resolutions/window sizes; label each control, verify its behavior and prevent off-screen/clipped UI. This is not optional polish if it hides controls or information. |
+
+### New acceptance gate
+
+These reports are **OPEN / UNVERIFIED**, not completed by CI. The next gameplay-quality pass must:
+1. Reproduce post-attack drift with a recorded input/tick/state trace and add a regression test for the identified cause.
+2. Demonstrate that attack startup, active frames, hit confirmation, recovery, hitstun and knockback are visually distinguishable.
+3. Confirm human and CPU attacks follow the same combat and presentation rules.
+4. Confirm fighter silhouettes and active effects are readable at the target gameplay resolution.
+5. Keep both fighters and relevant platforms visible with comfortable camera framing.
+6. Explain every speed/control button and eliminate clipped/off-screen UI at supported resolutions.
+7. Obtain owner retest on the corrected Windows build; CI cannot replace visual/game-feel acceptance.
+
+This is a focused quality correction across existing phases, not a restart and not permission to add unrelated scope. P2/P3 engineering closure records remain historical implementation evidence, but a reproducible gameplay regression must be fixed before the affected acceptance gate can be signed off. P5/P7/P9 work must not be used to excuse current P2/P3 gameplay defects.
