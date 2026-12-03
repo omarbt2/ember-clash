@@ -269,6 +269,7 @@ public:
     // within the same build/configuration should hash identically. This is a
     // desync diagnostic, not a promise of cross-platform FP determinism.
     std::uint64_t state_hash() const;
+    std::array<std::uint64_t, 8> state_hash_sections() const;
 
     // Test-only convenience: respawn a specific fighter immediately and
     // grant the standard post-respawn invuln window. Production code uses
@@ -300,6 +301,7 @@ public:
     }
 
 private:
+    std::uint64_t state_hash_impl(std::array<std::uint64_t, 8>* checkpoints) const;
     static constexpr std::uint32_t kDefaultShakeRngSeed = 0x6D2B79F5u;
 
     Arena arena_;

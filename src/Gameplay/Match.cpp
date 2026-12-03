@@ -1604,6 +1604,17 @@ bool Match::restore_state(const Snapshot& snapshot) {
 }
 
 std::uint64_t Match::state_hash() const {
+    return state_hash_impl(nullptr);
+}
+
+std::array<std::uint64_t, 8> Match::state_hash_sections() const {
+    std::array<std::uint64_t, 8> sections{};
+    (void)state_hash_impl(&sections);
+    return sections;
+}
+
+std::uint64_t Match::state_hash_impl(
+    std::array<std::uint64_t, 8>* checkpoints) const {
     static_assert(sizeof(float) == sizeof(std::uint32_t));
     static_assert(sizeof(double) == sizeof(std::uint64_t));
     static_assert(std::numeric_limits<float>::is_iec559);
@@ -1640,6 +1651,8 @@ std::uint64_t Match::state_hash() const {
     for (int slot = 0; slot < kFighterCount; ++slot)
         mix64(fighter_move_hash_for_slot(slot));
 
+    if (checkpoints != nullptr) (*checkpoints)[0] = h;
+
     // --- Arena data ---
     mix32(static_cast<std::uint32_t>(arena_.id()));
     for (const Platform& platform : arena_.platforms()) {
@@ -1657,6 +1670,8 @@ std::uint64_t Match::state_hash() const {
     mix_f32(arena_.spawn_x(0));
     mix_f32(arena_.spawn_x(1));
     mix_f32(arena_.spawn_y());
+
+    if (checkpoints != nullptr) (*checkpoints)[1] = h;
 
     // --- Persistent trap entities ---
     for (const TrapState& trap : traps_) {
@@ -1680,6 +1695,8 @@ std::uint64_t Match::state_hash() const {
         for (int rehit : trap.rehit_ticks)
             mix32(static_cast<std::uint32_t>(rehit));
     }
+
+    if (checkpoints != nullptr) (*checkpoints)[2] = h;
 
     // --- Projectile pool ---
     for (const ProjectileState& projectile : projectiles_) {
@@ -1705,6 +1722,8 @@ std::uint64_t Match::state_hash() const {
         for (int rehit : projectile.rehit_ticks)
             mix32(static_cast<std::uint32_t>(rehit));
     }
+
+    if (checkpoints != nullptr) (*checkpoints)[3] = h;
 
     // --- All fighter state that can affect a later simulation tick ---
     for (int i = 0; i < kFighterCount; ++i) {
@@ -1801,6 +1820,8 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(fighter_state.animation.timing.hitstun_ticks_per_frame));
     }
 
+    if (checkpoints != nullptr) (*checkpoints)[4] = h;
+
     // --- AI controller state and tuning ---
     for (int i = 0; i < kFighterCount; ++i) {
         const AiController* controller = ai_[i].get();
@@ -1821,6 +1842,8 @@ std::uint64_t Match::state_hash() const {
         mix32(static_cast<std::uint32_t>(difficulty.jump_aggression));
         mix32(difficulty.seed);
     }
+
+    if (checkpoints != nullptr) (*checkpoints)[5] = h;
 
     // --- Training recording / playback state ---
     mix32(static_cast<std::uint32_t>(training_recorder_.size()));
@@ -1858,6 +1881,8 @@ std::uint64_t Match::state_hash() const {
         mix_bool(combat.surge_pressed);
     }
 
+    if (checkpoints != nullptr) (*checkpoints)[6] = h;
+
     // --- Match flow, timers, hit feedback and simulation-age counters ---
     mix32(static_cast<std::uint32_t>(phase_));
     mix32(static_cast<std::uint32_t>(ko_banner_ticks_));
@@ -1874,6 +1899,8 @@ std::uint64_t Match::state_hash() const {
     mix32(shake_rng_state_);
     mix_f32(ko_shake_offset_x_);
     mix_f32(ko_shake_offset_y_);
+
+    if (checkpoints != nullptr) (*checkpoints)[7] = h;
 
     return h;
 }

@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
     if (trace) {
         trace_output.reserve(static_cast<std::size_t>(kReplayTicks) * 38u);
         std::printf("D002_INITIAL_STATE_HASH=%016llx\n",
-            static_cast<unsigned long long>(match.state_hash()));
+            static_cast<unsigned long long>(match->state_hash()));
     }
     for (int tick = 0; tick < kReplayTicks; ++tick) {
         const std::uint32_t a = next_random(rng);
@@ -135,6 +135,26 @@ int main(int argc, char** argv) {
                 return 4;
             }
             trace_output.append(line, static_cast<std::size_t>(length));
+            if (tick == 0 || tick == 157) {
+                static constexpr std::array<const char*, 8> kSections{
+                    "content", "arena", "traps", "projectiles",
+                    "fighters", "ai", "training", "match_flow"
+                };
+                const auto sections = match->state_hash_sections();
+                for (std::size_t i = 0; i < sections.size(); ++i) {
+                    char section_line[96]{};
+                    const int section_length = std::snprintf(section_line,
+                        sizeof(section_line), "D002_SECTION_HASH=%d:%s:%016llx\n",
+                        tick + 1, kSections[i],
+                        static_cast<unsigned long long>(sections[i]));
+                    if (section_length <= 0
+                        || static_cast<std::size_t>(section_length) >= sizeof(section_line)) {
+                        std::fprintf(stderr, "failed to format D-002 section at tick %d\n", tick + 1);
+                        return 6;
+                    }
+                    trace_output.append(section_line, static_cast<std::size_t>(section_length));
+                }
+            }
         }
         fold_hash(digest, state);
     }
