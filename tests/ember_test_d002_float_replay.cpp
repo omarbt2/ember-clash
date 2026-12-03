@@ -4,7 +4,7 @@
 // itself and does not substitute for Windows/MSVC or Emscripten evidence.
 #include "Gameplay/AiController.h"
 #include "Gameplay/Match.h"
-#include "Input/InputManager.h"
+#include "Gameplay/InputFrame.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -34,7 +34,7 @@ void fold_hash(std::uint64_t& digest, std::uint64_t state) {
 int main(int argc, char** argv) {
     const bool trace = argc == 2 && std::string_view{argv[1]} == "--trace";
     if (argc > 2 || (argc == 2 && !trace)) {
-        std::fprintf(stderr, "usage: ember_test_d002_float_replay [--trace]\\n");
+        std::fprintf(stderr, "usage: ember_test_d002_float_replay [--trace]\n");
         return 2;
     }
     using namespace ember;
@@ -44,30 +44,76 @@ int main(int argc, char** argv) {
     difficulty.seed = 0xD0022026u;
     match.set_ai(1, std::make_unique<AiController>(difficulty));
 
-    InputManager input;
     std::uint32_t rng = 0xA341316Cu;
+    bool previous_jump = false;
+    bool previous_jab = false;
+    bool previous_ftilt = false;
+    bool previous_nair = false;
+    bool previous_special = false;
+    bool previous_shield = false;
+    bool previous_dodge = false;
+    bool previous_surge = false;
     std::uint64_t digest = 14695981039346656037ull;
     for (int tick = 0; tick < kReplayTicks; ++tick) {
         const std::uint32_t a = next_random(rng);
         const std::uint32_t b = next_random(rng);
-        input.begin_frame_for_test();
-        input.set_held_for_test(SDLK_A, (a & 0x7u) == 0u);
-        input.set_held_for_test(SDLK_D, (a & 0x18u) != 0u);
-        input.set_held_for_test(SDLK_W, (a & 0x3FFu) == 0x11u);
-        input.set_held_for_test(SDLK_S, (a & 0x1F00u) == 0x800u);
-        input.set_held_for_test(SDLK_J, (b & 0x1Fu) == 0u);
-        input.set_held_for_test(SDLK_K, (b & 0x7Fu) == 0x21u);
-        input.set_held_for_test(SDLK_L, (b & 0xFFu) == 0x42u);
-        input.set_held_for_test(SDLK_I, (b & 0x3FFu) == 0x155u);
-        input.set_held_for_test(SDLK_U, (a & 0xFFFFu) == 0xBEEFu);
-        input.set_held_for_test(SDLK_LSHIFT, (a & 0x3FFFu) == 0x1222u);
-        input.set_held_for_test(SDLK_O, (b & 0x1FFu) < 3u);
-        input.set_held_for_test(SDLK_P, (a & 0x7FFu) == 0x333u);
-        input.set_held_for_test(SDLK_Y, (b & 0xFFFFu) == 0xCAFEu);
-        match.update(input);
+        const bool left = (a & 0x7u) == 0u;
+        const bool right = (a & 0x18u) != 0u;
+        const bool jump = (a & 0x3FFu) == 0x11u;
+        const bool fast_fall = (a & 0x1F00u) == 0x800u;
+        const bool jab = (b & 0x1Fu) == 0u;
+        const bool ftilt = (b & 0x7Fu) == 0x21u;
+        const bool nair = (b & 0xFFu) == 0x42u;
+        const bool up = (b & 0x3FFu) == 0x155u;
+        const bool special = (a & 0xFFFFu) == 0xBEEFu;
+        const bool smash = (a & 0x3FFFu) == 0x1222u;
+        const bool shield = (b & 0x1FFu) < 3u;
+        const bool dodge = (a & 0x7FFu) == 0x333u;
+        const bool surge = (b & 0xFFFFu) == 0xCAFEu;
+
+        std::array<InputFrame, Match::kFighterCount> frames{};
+        InputFrame& p1 = frames[0];
+        p1.motion.move_left = left;
+        p1.motion.move_right = right;
+        p1.motion.jump_pressed = jump && !previous_jump;
+        p1.motion.fast_fall_held = fast_fall;
+        p1.motion.up_held = up;
+
+        const bool jab_edge = jab && !previous_jab;
+        const bool ftilt_edge = ftilt && !previous_ftilt;
+        const bool nair_edge = nair && !previous_nair;
+        const bool special_edge = special && !previous_special;
+        const bool shield_edge = shield && !previous_shield;
+        const bool dodge_edge = dodge && !previous_dodge;
+        const bool surge_edge = surge && !previous_surge;
+
+        p1.combat.grab_pressed = jab_edge && shield;
+        p1.combat.jab_pressed = jab_edge && !p1.combat.grab_pressed;
+        p1.combat.reflector_pressed = ftilt_edge && shield;
+        p1.combat.ftilt_pressed = ftilt_edge && !p1.combat.reflector_pressed;
+        p1.combat.nair_pressed = nair_edge;
+        p1.combat.counter_pressed = special_edge && shield;
+        p1.combat.special_pressed = special_edge && !p1.combat.counter_pressed;
+        p1.combat.special_held = special;
+        p1.combat.special_released = !special && previous_special;
+        p1.combat.smash_held = smash;
+        p1.combat.shield_held = shield;
+        p1.combat.shield_pressed = shield_edge;
+        p1.combat.dodge_pressed = dodge_edge;
+        p1.combat.surge_pressed = surge_edge;
+
+        match.update(frames);
+        previous_jump = jump;
+        previous_jab = jab;
+        previous_ftilt = ftilt;
+        previous_nair = nair;
+        previous_special = special;
+        previous_shield = shield;
+        previous_dodge = dodge;
+        previous_surge = surge;
         const std::uint64_t state = match.state_hash();
         if (trace) {
-            std::printf("D002_TICK_HASH=%d:%016llx\\n", tick + 1,
+            std::printf("D002_TICK_HASH=%d:%016llx\n", tick + 1,
                 static_cast<unsigned long long>(state));
         }
         fold_hash(digest, state);
