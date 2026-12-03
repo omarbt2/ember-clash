@@ -28,7 +28,7 @@ class InputManager;
 
 class Gamepad {
 public:
-    Gamepad();
+    explicit Gamepad(int player_slot = 0);
     ~Gamepad();
 
     Gamepad(const Gamepad&)            = delete;
@@ -154,6 +154,7 @@ public:
     static constexpr int kMaxButtons   = 32;    // SDL_GAMEPAD_BUTTON_MAX is 21, but we over-allocate for headroom
 
 private:
+    const int player_slot_{0};
     SDL_Gamepad* gamepad_{nullptr};
     SDL_JoystickID instance_id_{0};
     char name_[128]{};
