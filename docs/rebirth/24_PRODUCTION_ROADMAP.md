@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Expanded P0-P14 roadmap with realistic schedule. |
-| Status | DRAFT - pending owner review |
+| Status | ACTIVE ROADMAP — P1 decision freeze complete; P2/G2 remains in progress. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 25, 26, work-packages/ |
@@ -38,8 +38,8 @@ Effort in weeks for ONE full-time developer (about 40 h/week) including engineer
 
 ## 1.1 Current verified state — 2026-12-03
 
-- **P1 — OPEN / OWNER APPROVAL REQUIRED:** the Production Bible consistency check passes, but written owner approval and D-001..D-022 decision review/deferment remain incomplete. The Decision Log is DRAFT.
-- **P2 — OPEN / G2 NOT CLOSED:** core movement/fixed-step/snapshot implementation and Linux/Windows CTest 46/46 plus WASM build are verified; D-001/D-002/D-003 approvals, the 100,000-tick WASM/Node/cross-platform determinism gate, InputFrame boundary, four-fighter capacity, 4P ledge contention and two-tester feel review remain open.
+- **P1 — COMPLETE / DECISION FREEZE:** the owner delegated the engineering defaults and explicitly asked for P1/P2 completion. D-000..D-022 now each have a confirmed or phase-owned deferred disposition. First-release scope is two active fighters (1v1), four selectable characters, three arenas, no ranked and no online mode. The decision record is [27_DECISION_LOG.md](27_DECISION_LOG.md). P1's final documentation consistency run must pass before creating its tag.
+- **P2 — OPEN / G2 NOT CLOSED:** 60 Hz fixed-step, dt-free update path, movement/collision/DI/tech/ledge foundations, snapshots and SDL-free InputFrame are implemented. Earlier native Release CTest passed 46/46 on Linux and Windows. The constrained-float D-002 matrix diverged between Linux/GCC and Windows/MSVC from tick 1; the chosen remedy is Q16.16. Its migration and the complete Release/O0/O2 per-tick Linux/Windows/WebAssembly parity run are not done. The O0 WebAssembly replay aborted before completing. A two-tester movement-feel record is also missing. Four-player ledge contention is deferred to P8, not an open P2 item.
 
 - **P3 — G3 ENGINEERING CLOSED / SCOPE FROZEN:** 19-move catalog, frame-exact move scenarios, priority/clank matrix, Grab/Pummel/Throws, JSON-authored Flame Ring and Quake Stomp projectile, bounded projectile/trap lifecycles, defense/armor interactions, snapshot v15 and deterministic replay coverage are integrated. Final regression batch added piercing-vs-Guard/Armor, owner-independent projectile behavior after owner KO, and divergent entity-inclusive replay branches. CI run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626): Linux 46/46, Windows 46/46, WASM Release PASS, Production Bible PASS, Art Pipeline PASS. Only owner visual hitbox review remains; it does not reopen the frozen engineering scope.
 - **P4 — G4 ENGINEERING IMPLEMENTATION CLOSED / OWNER PLAYTEST PENDING:** both 19-move catalogs, eight unique special behaviors, 72/72 move reachability checks and full-kit AI follow-up assertions pass. Three seeded batches of 300 matches give Kaelen 367 wins, Torga 528, 5 draws; aggregate Kaelen rate 41.01% over 895 decided matches (target 40–60%). Individual seed rates: 38.1%, 44.4%, 40.5%; first seed is below range and is explicitly disclosed. Owner local human 1v1 playtest and fairness sign-off remain pending.
@@ -49,7 +49,7 @@ Effort in weeks for ONE full-time developer (about 40 h/week) including engineer
 ## 2. Calendar estimate and arithmetic
 - Serial sum: 115-196 weeks. Parallel work (art alongside code, AI alongside art, arenas alongside fighters) is modelled as a 15% reduction; contingency 25% (unknowns: art pipeline, determinism gate, platform issues).
 - **Full scope (8 fighters, 6 arenas, online 1v1 + ranked):** 122-208 weeks = 28-48 months, one full-time developer.
-- **Recommended first release (4 fighters, 3 arenas, local up to 4, no online):** serial 68-114 weeks -> 72-121 weeks = 17-28 months.
+- **Recommended first release (4 selectable fighters, 3 arenas, local 1v1, no online):** serial 68-114 weeks -> 72-121 weeks = 17-28 months.
 - **Part-time (about 20 h/week):** multiply calendar time by 2.3 (2.0 for hours, +15% context switching): full scope 65-110 months; first release 38-64 months.
 - The preliminary "12-18 months" is not credible for the full scope even for the low end (see 3). Uncertainty range is wide (about -30%/+50%) until the art spike reports.
 
