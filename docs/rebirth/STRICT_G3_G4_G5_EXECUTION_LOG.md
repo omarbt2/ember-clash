@@ -84,3 +84,27 @@ No gate is closed. No completion tag is created by this recovery checkpoint.
 | CI run | CI runs #46825873040 and #46825881008 were cancelled by a subsequent branch push before completion; final batch will receive a fresh run |
 | Commit | Pending final CI-bound test batch |
 | Gate status | G3 remains OPEN pending full interaction matrix, replay branches and deterministic evidence |
+
+
+## Verified checkpoint — 2026-12-03 — commit `ddfadad1ddae48bf4a316b2e2a7712fa6350507c`
+
+### CI evidence
+Run [#47088516344](https://github.com/omarbt2/ember-clash/actions/runs/47088516344) completed successfully on the current PR head:
+- Linux Release build and headless CTest: PASS (45/45).
+- Windows Release build and CTest: PASS (45/45).
+- WebAssembly Release build and deploy-artifact verification: PASS.
+- Production Bible consistency: PASS.
+- Fighter art-pipeline validation and deterministic prototype generation: PASS.
+- P4 three-seed balance suite: 900 simulated matches; aggregate Kaelen win rate 41.01% (367 Kaelen wins, 528 Torga wins, 5 draws), inside the configured 40–60% band.
+
+### G3 — P3 Combat Engine
+**CODE/CI VERIFIED at this commit.** The latest test additions cover melee interaction with Torga Stone Guard armor and Grab bypassing armor. Projectile and trap armor/dodge cases, including preserving re-hit timing after dodge, are covered. The trap-dodge runtime inconsistency was fixed in `58293a6`; the latest Linux and Windows suites pass without weakening assertions.
+
+### G4 — P4 Kaelen + Torga
+**AUTOMATED IMPLEMENTATION AND CI VERIFIED; OWNER ACCEPTANCE STILL OPEN.** Both fighter catalogs and move reachability checks pass; AI-vs-AI 900-match aggregate is inside the configured band. This is a narrow automated matchup sample, not proof of competitive balance. Supervised local human 1v1 playtesting and owner sign-off have not been performed and cannot be asserted by CI.
+
+### G5 — P5 Art and Animation
+**OPEN.** CI validates the prototype generator, manifests, and generated prototype atlases. This does not satisfy production-art acceptance. Production-reviewed final art, documented asset licensing/ownership, D-004 art-direction decision, in-game runtime atlas/animation integration, complete VFX/SFX, and visual QA/owner approval remain outstanding.
+
+### Release / merge status
+PR #2 remains OPEN / DRAFT / NOT MERGED. Do not close G4 or G5, merge, or create completion tags until the remaining human and production-asset evidence is supplied and reviewed.
