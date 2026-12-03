@@ -5,14 +5,23 @@
 | Purpose | Capture supervised owner-led gameplay evidence for the P4 fighter pair. |
 | Status | BLOCKED — OWNER PLAYTEST REQUIRED; 0 manual sessions recorded. |
 | Owner | Project owner (omarbt2). |
-| Revision date | 2026-12-01 |
+| Revision date | 2026-12-03 |
 
 ## Test setup
-- Build / commit: `0fcb0a8b9ddb3dfc0a66acf06f71cd01465c5458` (latest fully green platform baseline); re-run using the current PR HEAD after CI passes.
+- Build / commit to inspect: `b3b7108211536bff39ae9a3147adc7d29838ec10` (CI run #47091097626; Linux and Windows 46/46, WASM PASS). Use this exact source revision for the initial owner review.
 - Mode: local 1v1, same device.
 - Input devices: record keyboard/gamepad and the exact player-slot mapping.
 - Run at 60 Hz; capture at least one complete match with sides swapped.
-- Automated evidence: `ember_test_p4_fighter_reachability` passed 72/72 keyboard input checks on Linux and Windows CI at baseline `0fcb0a8`. The newer AI Grab/Pummel/Throw/Neutral Air assertions are pending CI run #46652061737. This does not replace any checklist item below.
+- Automated evidence at the build above: `ember_test_p4_fighter_reachability` passed 72/72 checks; the complete Linux and Windows CTest suites passed 46/46; AI matchup aggregate 41.01% over three 300-match seeds. One seed is at 38.1%, so review actual gameplay rather than treating the AI metric as conclusive.
+
+## P3 owner visual confirmation — combat hitboxes
+
+This is a manual owner sign-off item. The automated/headless tests do not prove rendered hitbox alignment or readability.
+
+- [ ] Inspect the actual rendered hitbox geometry against the fighter hurtboxes for representative Jab, Smash, aerial, special, projectile and trap cases.
+- [ ] Confirm facing/mirroring, active-window timing and multi-hit follow-up alignment are visually consistent with the authored move data.
+- [ ] Record screenshots/video and any offsets or clipping discrepancies.
+- [ ] If the build has no dedicated hitbox-overlay toggle, record that limitation explicitly; do not infer the visual review from headless test results.
 
 ## Session A — Kaelen vs Torga
 - [ ] Kaelen as P1 vs Torga as P2.

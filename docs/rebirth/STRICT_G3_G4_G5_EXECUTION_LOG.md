@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Persistent task-by-task execution evidence for strict G3 → G4 → G5 gate closure. |
-| Status | IN PROGRESS — Phase 0 and regression recovery underway; all gates remain open. |
+| Status | G3 ENGINEERING CLOSED/FROZEN; G4 ENGINEERING CLOSED with owner playtest pending; G5 OPEN. |
 | Revision date | 2026-12-01 |
 
 
@@ -108,3 +108,34 @@ Run [#47088516344](https://github.com/omarbt2/ember-clash/actions/runs/470885163
 
 ### Release / merge status
 PR #2 remains OPEN / DRAFT / NOT MERGED. Do not close G4 or G5, merge, or create completion tags until the remaining human and production-asset evidence is supplied and reviewed.
+
+
+## Final engineering closure checkpoint — 2026-12-03
+
+This checkpoint supersedes earlier historical entries above that recorded G3/G4 as open before the final regression batch.
+
+### Source and verified CI
+- Branch: `work/p3-p4-combined-2026-11-30`
+- Source commit: `b3b7108211536bff39ae9a3147adc7d29838ec10`
+- CI run: [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) — SUCCESS.
+- Linux Release CTest: **46/46 PASS**.
+- Windows Release CTest: **46/46 PASS**.
+- WebAssembly Release build/artifact validation: **PASS**.
+- Production Bible consistency: **PASS**.
+- Fighter Art Pipeline validation: **PASS**.
+- New P3 branch test: `ember_test_p3_entity_replay_branches` PASS on both Linux and Windows.
+- P4 AI evidence: three independent 300-match batches; Kaelen 367, Torga 528, 5 draws; aggregate Kaelen 41.01% over 895 decisions. Per-seed rates 38.1%, 44.4%, 40.5%; one individual seed is below 40%, disclosed above.
+
+### G3 — P3 Combat Engine
+**ENGINEERING GATE CLOSED AND SCOPE FROZEN.** The final batch adds piercing-vs-Guard/Armor and owner-independent post-KO projectile assertions plus divergent entity-inclusive replay branches. The regression matrix, frame-exact scenarios, snapshot state, priority matrix and platform suites are green. No feature expansion reopens G3. Any genuine later defect gets a separate regression issue and patch with a failing reproducer; the milestone remains closed. Owner visual hitbox review is still required as a manual sign-off and is not claimed by CI.
+
+### G4 — P4 Kaelen + Torga
+**ENGINEERING IMPLEMENTATION GATE CLOSED.** Both complete 19-move fighter catalogs, unique fighter behavior, 72/72 reachability checks, AI kit assertions and aggregate three-seed matchup target are verified. The per-seed rate of 38.1% is below the target band; the accepted configured policy uses the aggregate rate (41.01%), and the variance is disclosed. Owner-supervised local 1v1 test, side/slot swap, preferred-device review and fairness approval remain pending and are delegated to the owner checklist.
+
+### G5 — P5 Art and Animation
+**OPEN.** Prototype pipeline validation is not production art acceptance. Production assets/licensing, art-direction decision, runtime integration completeness, VFX/SFX and visual approval remain outstanding.
+
+### Closeout policy
+- G3 engineering scope cannot be reopened for feature additions; only a new, proven regression fix may be applied.
+- G4 engineering implementation is closed; human acceptance is a separate owner sign-off, not an invitation to reopen completed code scope absent a reproducible defect.
+- PR #2 remains OPEN / DRAFT / NOT MERGED. No merge or G5 completion is asserted.

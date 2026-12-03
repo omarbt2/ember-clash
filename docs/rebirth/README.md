@@ -12,7 +12,7 @@
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
-**Current execution plan:** [MASTER_EXECUTION_ROADMAP_2026-11-26_AR.md](MASTER_EXECUTION_ROADMAP_2026-11-26_AR.md) — use this as the active order of work and acceptance gates; the detailed production bible and P0–P14 work packages remain the specifications.
+**Current verified checkpoint (2026-12-03):** G3 P3 engineering is CLOSED/FROZEN; G4 P4 engineering implementation is CLOSED with owner human 1v1/visual sign-off pending; G5 P5 remains OPEN. See [Strict G3-G5 execution log](STRICT_G3_G4_G5_EXECUTION_LOG.md) and [Production Roadmap](24_PRODUCTION_ROADMAP.md). Historical plans remain specifications for scope, not evidence of current completion.
 
 ---
 

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (19 mapped move IDs, snapshot-backed hit groups/re-hit timers, trades/clank/priority, staleness, Grab/Pummel/Throw, JSON-authored Flame Ring trap and Torga Quake Stomp projectile are integrated; projectile Counter/Reflector/Guard/trap/clash regression coverage has been added and awaits the current CI run; owner-death/piercing/KO and broader multi-branch replay matrix remain open) |
+| Status | G3 ENGINEERING CLOSED — CODE + MULTI-PLATFORM CI ACCEPTED (scope frozen 2026-12-03); owner hitbox-visual review remains a separate sign-off item. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
@@ -53,18 +53,30 @@ Automated baseline at `0fcb0a8`: schema/parser, 19-entry mapping, 16 frame-exact
 
 New coverage committed after that baseline: `ember_test_p3_projectile_defenses` covers Counter, Reflector ownership transfer and return hit, Guard, trap-vs-Guard re-hit state, and opposing projectile priority. It is present on the branch; the current CI run [#46652061737](https://github.com/omarbt2/ember-clash/actions/runs/46652061737) is pending, so these cases are not marked verified yet.
 
-Open: projectile/trap owner-death, piercing-vs-defence, KO cleanup, more than one replay branch with simultaneous entity state, and owner gameplay fairness review. G3 remains open.
+Automated closure evidence at commit `b3b7108211536bff39ae9a3147adc7d29838ec10`: projectile owner-KO cleanup and owner-independent persistence; piercing vs normal contact, Guard and Stone Guard Armor; projectile Counter, Reflector and clash; trap vs Guard, Armor, Dodge and owner-KO; Melee vs Armor; Grab bypassing Armor; and divergent deterministic replay branches with simultaneous live projectile+trap state. Linux/Windows CTest passed 46/46. The test set is intentionally a representative high-risk interaction matrix, not a claim that every mathematically possible pairwise combination has been enumerated. G3 engineering scope is closed and frozen; future feature expansion belongs to a new phase/work package. A genuine regression is tracked as a separate fix with a reproducing test and does not reopen this completed scope.
 
 ## Acceptance checklist
-- [ ] 03 s16 satisfied
-- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
-- [ ] Docs updated if decisions changed
+- [x] Frame-exact move/scenario tests, priority matrix, projectile/trap lifecycle tests, snapshot/hash and divergent replay checks pass on Linux and Windows.
+- [x] CI evidence recorded under `docs/rebirth/evidence/`; no unverified manual claim is marked complete.
+- [x] Documentation updated for the verified implementation scope.
+- [ ] Owner visual hitbox-overlay review and acceptance (manual; not covered by headless CI).
 
 ## Exit criteria / gate
-Gate G3. Git checkpoint: tag `rebirth-phase-P3-done` only after the exit gate passes.
+Gate G3 engineering implementation: CLOSED at `b3b7108211536bff39ae9a3147adc7d29838ec10` after green Linux/Windows/WASM CI. The frozen engineering scope is not reopened for feature additions; only a proven regression may be repaired in a separate patch. Owner visual sign-off is tracked separately and remains pending.
 
 ## Rollback / recovery
 Feature flags per mechanic; never force-push; keep previous tags.
 
 ## Next phase dependencies
 P4, P6, P7
+
+
+## G3 closure record — 2026-12-03
+
+**Engineering implementation gate: CLOSED / FROZEN.** Verified source commit: `b3b7108211536bff39ae9a3147adc7d29838ec10`. CI run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46, WebAssembly Release, Production Bible consistency, and Fighter Art Pipeline validation.
+
+The final added regressions cover piercing-vs-Guard and piercing-vs-Armor, owner-independent projectile behavior after owner KO, and two divergent deterministic branches restored from one snapshot containing a live projectile and live trap. Each branch is replayed independently and compared by state hash at every tick.
+
+**No reopening for feature expansion.** A later regression must be filed as a separate defect with a failing reproducer, fixed in a follow-up patch and CI-verified; it does not erase this milestone or reset its accepted scope.
+
+**Owner-only remaining check:** visually inspect hitbox alignment/readability in a rendered build. Headless test success is not visual approval. This sign-off is separate from engineering closure.

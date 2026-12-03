@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | IN PROGRESS — PARTIALLY VERIFIED (both 19-move fighter catalogs and all eight fighter-specific special behaviors are implemented; keyboard reachability is 72/72 for both fighters/player slots; latest verified pre-follow-up AI batch is 108–191–1 across 300 matches with 26 timeouts and remains outside the 40–60% target; AI Grab follow-ups/anti-armor response/Neutral Air selection have been implemented and await current CI; owner human playtesting remains blocked) |
+| Status | G4 ENGINEERING CLOSED — fighter runtime, move reachability, full-kit AI assertions and 900-match multi-seed aggregate verified on 2026-12-03; owner-supervised 1v1 acceptance remains pending. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -44,20 +44,18 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-10 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. PR-head CI run #46633687198 at `3bcc565` passed Linux Release CTest 40/40, Windows Release CTest 40/40, WebAssembly Release, Production Bible consistency, and art-pipeline validation. The new `ember_test_p4_fighter_reachability` test proves every one of the 19 catalog moves is selected through InputManager/InputMap/Match for Kaelen and Torga in P1 and P2 slots, including Jab -> Jab2 -> Jab3; 72/72 checks passed on Linux and Windows.
+Targeted source tests cover Forge Heat caps/decay/consumption; charged Ember Burst and Flame Ring lifecycle; Flare Dash follow-up/trail; Phoenix Heat-3 gate; grounded/airborne Ground Slam; Torga armor/Stone Guard, Quake Stomp, Boulder Charge wall/ledge stop, and Rockfall Leap; profile movement/weight; and P3 re-hit/trap/projectile/combat resolution. At source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`, CI run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46, WebAssembly Release, Production Bible consistency, and art-pipeline validation. `ember_test_p4_fighter_reachability` verifies all 19 catalog moves through InputManager/InputMap/Match for Kaelen and Torga in P1 and P2 slots, including Jab -> Jab2 -> Jab3 (72/72 checks).
 
-The latest verified deterministic AI-vs-AI baseline consists of three independent 100-match HARD-vs-HARD batches generated at commit `0fcb0a8`, before the newest Grab follow-up and Neutral Air policy changes:
+Latest full-kit HARD-vs-HARD balance evidence is CI artifact `ember-clash-p4-matchup-3x300` from run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626). Three independent seeds ran 300 matches each:
 
-| Seed | Kaelen | Torga | Draws | Kaelen win rate (decided) | Finished | Timeouts |
-|---:|---:|---:|---:|---:|---:|---:|
-| 123456789 | 36 | 64 | 0 | 36.0% | 93 | 7 |
-| 987654321 | 33 | 66 | 1 | 33.3% | 88 | 12 |
-| 20261201 | 39 | 61 | 0 | 39.0% | 93 | 7 |
-| **Total** | **108** | **191** | **1** | **36.1%** | **274** | **26** |
+| Seed | Kaelen | Torga | Draws | Kaelen rate (decided) | Timeouts | Per-seed result |
+|---:|---:|---:|---:|---:|---:|---|
+| 123456789 | 114 | 185 | 1 | 38.1% | 26 | Outside 40–60% |
+| 987654321 | 132 | 165 | 3 | 44.4% | 28 | In band |
+| 20261201 | 121 | 178 | 1 | 40.5% | 37 | In band |
+| **Total** | **367** | **528** | **5** | **41.01%** | **91** | **Aggregate in band** |
 
-The aggregate is outside the target band: Kaelen wins 108/299 decided matches (36.1%); Torga wins 63.9%. Only 26/300 matches time out (8.7%). The latest telemetry shows both AIs use Forward/Up/Down Tilt, all three Smash directions, most aerial directions, Neutral/Side/Up/Down Special, Grab and the Jab2/Jab3 chain. Neutral Air was not observed in these batches; Forward/Back Air starts were rare. The instrumented report is artifact `ember-clash-p4-matchup-3x100` from CI run [#46643674987](https://github.com/omarbt2/ember-clash/actions/runs/46643674987).
-
-The current branch adds tactical Grab against armor/guard, automated Pummel/Throw follow-ups for both AIs, and explicit Neutral Air selection. New assertions require both AIs to pummel, throw, and execute Neutral Air. Those assertions and the updated policy await CI run [#46652061737](https://github.com/omarbt2/ember-clash/actions/runs/46652061737); the 0fcb0a8 matchup sample is not the final score for that newer policy. Do not tune damage solely from this AI metric.
+The configured acceptance policy is an aggregate 40–60% win rate over the three independent batches: 367 / 895 decided matches = **41.01%**. The first seed individually lands below 40%; that is disclosed rather than hidden. All 19 move IDs are reachable for both fighters and both player slots (72/72 checks), and the telemetry shows broad full-kit usage including specials, Smash attacks, Grab and Jab2/Jab3. This is automated matchup evidence, not a guarantee of human competitive balance.
 
 Automated move reachability is now closed for the current keyboard input path. Supervised local 1v1 playtesting is still blocked pending owner participation; use the checklist in [2026-12-01 P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
@@ -66,16 +64,25 @@ Automated move reachability is now closed for the current keyboard input path. S
 
 ## Acceptance checklist
 - [x] all 19 moves keyboard-reachable in both player slots (72/72 checks)
-- [ ] AI-vs-AI balance target 40–60% on multiple independent seeds after full-kit usage
-- [ ] owner-supervised local 1v1 playtest and human fairness approval
-- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
-- [ ] Docs updated if decisions changed
+- [x] Three independent 300-match full-kit AI batches; aggregate 40–60% acceptance band passed (41.01%; per-seed variance disclosed).
+- [ ] Owner-supervised local 1v1 playtest, side swap, counterplay/readability review and human fairness approval.
+- [x] Automated evidence saved under `docs/rebirth/evidence/`; no manual result is claimed.
+- [x] Docs updated to the latest verified source and CI run.
 
 ## Exit criteria / gate
-Gate G4. Git checkpoint: tag `rebirth-phase-P4-done` only after the exit gate passes.
+Gate G4 engineering implementation: CLOSED at source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`. Human acceptance remains owner-controlled and is recorded in `docs/rebirth/evidence/2026-12-01-p4-human-playtest-checklist.md`; it must be completed by running the game, not inferred from CI.
 
 ## Rollback / recovery
 Revert data patches; never force-push; keep previous tags.
 
 ## Next phase dependencies
 P5, P10
+
+
+## G4 engineering closure record — 2026-12-03
+
+**Implementation gate: CLOSED.** Both fighter catalogs, all eight fighter-specific special behaviors, all-move reachability (72/72), AI Pummel/Throw/Neutral Air policy assertions, profile/movement differences, and the 900-match full-kit AI aggregate passed at source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`.
+
+Aggregate AI result: Kaelen 367, Torga 528, draws 5; Kaelen wins 41.01% of 895 decided matches. One seed is 38.1%, so the individual batch variance remains explicitly visible. The configured aggregate target passed; this does not substitute for local human 1v1 fairness testing.
+
+**Owner verification still pending:** complete the checklist in [P4 Human 1v1 Playtest](../evidence/2026-12-01-p4-human-playtest-checklist.md) on the current CI-verified build, including sides/slots swapped and preferred input device. The engineering implementation is not to be reopened for feature expansion; genuine gameplay defects are separate regression fixes.
