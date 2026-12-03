@@ -71,7 +71,7 @@ Automated move reachability is now closed for the current keyboard input path. S
 - [x] Docs updated to the latest verified source and CI run.
 
 ## Exit criteria / gate
-Gate G4 engineering implementation: CLOSED at source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`. Human acceptance remains owner-controlled and is recorded in `docs/rebirth/evidence/2026-12-01-p4-human-playtest-checklist.md`; it must be completed by running the game, not inferred from CI.
+Gate G4 engineering implementation: CLOSED at source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`; the current integrated branch head `880beff6ac9ce9ccb91301bcf3e498c84c9a0832` passed CI #502. Human acceptance remains owner-controlled and is recorded in `docs/rebirth/evidence/2026-12-01-p4-human-playtest-checklist.md`; it must be completed by running the game, not inferred from CI.
 
 ## Rollback / recovery
 Revert data patches; never force-push; keep previous tags.
@@ -84,7 +84,7 @@ P5, P10
 
 **Implementation gate: CLOSED.** Both fighter catalogs, all eight fighter-specific special behaviors, all-move reachability (72/72), AI Pummel/Throw/Neutral Air policy assertions, profile/movement differences, and the 900-match full-kit AI aggregate passed at source commit `b3b7108211536bff39ae9a3147adc7d29838ec10`.
 
-Aggregate AI result: Kaelen 367, Torga 528, draws 5; Kaelen wins 41.01% of 895 decided matches. One seed is 38.1%, so the individual batch variance remains explicitly visible. The configured aggregate target passed; this does not substitute for local human 1v1 fairness testing.
+Latest CI #502 aggregate AI result: Kaelen 363, Torga 537, draws 0; Kaelen wins 40.33% of 900 decided matches (aggregate target 40–60% passes). Seed results: 44.3%, 38.3%, and 38.3%; two seeds remain below the target band and must be reviewed during human playtesting. This deterministic AI sample is a tuning aid, not a substitute for local human 1v1 fairness testing.
 
 **Owner verification still pending:** complete the checklist in [P4 Human 1v1 Playtest](../evidence/2026-12-01-p4-human-playtest-checklist.md) on the current CI-verified build, including sides/slots swapped and preferred input device. The engineering implementation is not to be reopened for feature expansion; genuine gameplay defects are separate regression fixes.
 
