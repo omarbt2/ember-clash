@@ -336,6 +336,7 @@ if(EMSCRIPTEN)
         "-sALLOW_MEMORY_GROWTH=1"
         "-sEXIT_RUNTIME=1"
         "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
+        "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/fighters@/assets/data/fighters"
         $<$<BOOL:${EMBER_ART_ASSETS_AVAILABLE}>:--embed-file=${EMBER_ART_ROOT}/assets/fighters@/assets/fighters>
     )
     # The deploy bundle is the source-tree web/ directory: hand-maintained
@@ -364,6 +365,13 @@ if(EMSCRIPTEN)
             -DDESTINATION_ROOT=${CMAKE_SOURCE_DIR}/web
             -P ${CMAKE_SOURCE_DIR}/cmake/CopyMoveCatalog.cmake
         COMMENT "Copying move content to web/assets/data/"
+    )
+    add_custom_command(
+        TARGET EmberClash POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/assets/data/fighters"
+            "${CMAKE_SOURCE_DIR}/web/assets/data/fighters"
+        COMMENT "Copying fighter-specific move catalogs into web/assets/data/"
     )
     if(EMBER_ART_ASSETS_AVAILABLE)
         add_custom_command(
@@ -396,6 +404,13 @@ else()
             -DDESTINATION_ROOT=$<TARGET_FILE_DIR:EmberClash>
             -P ${CMAKE_SOURCE_DIR}/cmake/CopyMoveCatalog.cmake
         COMMENT "Copying move content beside EmberClash executable"
+    )
+    add_custom_command(
+        TARGET EmberClash POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/assets/data/fighters"
+            "$<TARGET_FILE_DIR:EmberClash>/assets/data/fighters"
+        COMMENT "Copying fighter-specific move catalogs beside EmberClash"
     )
     if(EMBER_ART_ASSETS_AVAILABLE)
         add_custom_command(
@@ -517,6 +532,9 @@ install(TARGETS EmberClash
 )
 install(FILES assets/data/moves.json
     DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/data
+)
+install(DIRECTORY assets/data/fighters/
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/data/fighters
 )
 if(EMBER_ART_ASSETS_AVAILABLE)
     install(DIRECTORY "${EMBER_ART_ROOT}/assets/fighters/"
