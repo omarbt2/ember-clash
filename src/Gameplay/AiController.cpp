@@ -286,6 +286,15 @@ void AiController::tick_approach(const Fighter& self,
                 // Use the complete grounded input vocabulary, not only Jab.
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
+                const int grab_threshold =
+                    self.fighter_id() == FighterId::KaelenAshforge ? 48 : 24;
+                // Keep the non-grab action distribution intact for both kits.
+                // Kaelen's higher grab preference used to swallow the absolute
+                // 24..47 smash bands, making all three smash attacks unreachable.
+                const int action_choice = choice < grab_threshold
+                    ? 24
+                    : 24 + ((choice - grab_threshold) * 76)
+                        / (100 - grab_threshold);
                 if (!opp.is_grounded() && choice < 60) {
                     // NAir is selected after a setup jump when the opponent
                     // is already airborne; avoid starting a grounded attack
@@ -294,8 +303,7 @@ void AiController::tick_approach(const Fighter& self,
                     return;
                 } else if (opp.armor_active()
                            || opp.state() == Fighter::State::Guard
-                           || choice < (self.fighter_id() == FighterId::KaelenAshforge
-                                            ? 48 : 24)) {
+                           || choice < grab_threshold) {
                     // Grab is a core part of both kits. Its authored AABB is
                     // short, so close the last gap before committing and do
                     // not spend the attack cooldown on an out-of-range whiff.
@@ -313,38 +321,38 @@ void AiController::tick_approach(const Fighter& self,
                         return;
                     }
                     c.grab_pressed = true;
-                } else if (choice < 34) {
+                } else if (action_choice < 34) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
-                } else if (choice < 40) {
+                } else if (action_choice < 40) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
                     m.up_held = true;
-                } else if (choice < 46) {
+                } else if (action_choice < 46) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
                     m.fast_fall_held = true;
-                } else if (choice < 58) {
+                } else if (action_choice < 58) {
                     c.special_pressed = true;
                     m.fast_fall_held = true;
-                } else if (choice < 76) {
+                } else if (action_choice < 76) {
                     // Neutral Special is a charge tool for both fighters.
                     // The held state is carried into the next Attack ticks;
                     // tick_attack releases it after the character's charge cap.
                     c.special_pressed = true;
                     c.special_held = true;
-                } else if (choice < 78) {
+                } else if (action_choice < 78) {
                     c.jab_pressed = true;
                     m.up_held = true;
-                } else if (choice < 80) {
+                } else if (action_choice < 80) {
                     c.jab_pressed = true;
                     m.fast_fall_held = true;
-                } else if (choice < 95) {
+                } else if (action_choice < 95) {
                     // Jump first; the airborne branch will select NAir once
                     // the fighter has left the floor and remains in range.
                     m.jump_pressed = true;
                     return;
-                } else if (choice < 99) {
+                } else if (action_choice < 99) {
                     // Fighter-specific Side Special: Flare Dash / Boulder
                     // Charge. Re-pressing Special during Kaelen's follow-up
                     // window is handled by tick_attack().
