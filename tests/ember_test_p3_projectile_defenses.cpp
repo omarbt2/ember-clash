@@ -22,10 +22,10 @@ void configure(Match& match) {
 void tick(Match& match, InputManager& input, int count=1) {
     for (int i=0;i<count;++i) { match.update(input); input.begin_frame_for_test(); }
 }
-int spawn(Match& m, int owner=0, int priority=5, int hp=1) {
+int spawn(Match& m, int owner=0, int priority=5, int hp=1, bool piercing=false) {
     return m.spawn_projectile(owner,
         Aabb{320.0f,m.fighter(1).body().y+20.0f,24.0f,16.0f},
-        Vec2{5.0,0.0},4,30,5,5,12,80,priority,hp,false,false);
+        Vec2{5.0,0.0},4,30,5,5,12,80,priority,hp,false,piercing);
 }
 const Match::ProjectileState* active(const Match::Snapshot& s) {
     for (const auto& p:s.projectiles) if (p.active) return &p;
@@ -94,7 +94,7 @@ int main() {
     // until their remaining HP reaches zero.
     {
         Match m; InputManager in; configure(m);
-        assert(spawn(m,0,5,2)==0);
+        assert(spawn(m,0,5,2,true)==0);
         auto initial=m.capture_state();
         assert(initial.projectiles[0].piercing && initial.projectiles[0].hp==2);
         tick(m,in);
