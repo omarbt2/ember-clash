@@ -137,11 +137,13 @@ int main() {
         s.p1_bindings[8]  = SDLK_Q;
         s.p2_bindings[12] = SDLK_Z;
         s.p1_bindings[13] = SDLK_V;
+        s.p2_bindings[13] = SDLK_N;
         const std::string path = "ember_test_rebirth_input.ini";
         check(save_settings_to_file(path, s), "settings saved");
         const Settings r = load_settings_from_file(path);
         check(r.p1_bindings[8] == SDLK_Q && r.p2_bindings[12] == SDLK_Z
-              && r.p1_bindings[13] == SDLK_V,
+              && r.p1_bindings[13] == SDLK_V
+              && r.p2_bindings[13] == SDLK_N,
               "new-slot bindings round-trip through save/load");
         check(r.p1_bindings == s.p1_bindings && r.p2_bindings == s.p2_bindings,
               "all 28 bindings round-trip exactly");
@@ -188,6 +190,11 @@ int main() {
         check(InputMap::sample(r.in, 0).motion.run_held
               && !InputMap::sample(r.in, 1).motion.run_held,
               "P1 run binding is rebindable and isolated from P2");
+        r.in.clear_for_test();
+        r.in.set_held_for_test(p2.run, true);
+        check(InputMap::sample(r.in, 1).motion.run_held
+              && !InputMap::sample(r.in, 0).motion.run_held,
+              "P2 run binding is rebindable and isolated from P1");
         r.in.clear_for_test();
         r.in.set_held_for_test(SDLK_RCTRL, true);
         check(InputMap::sample(r.in, 0).motion.run_held,
