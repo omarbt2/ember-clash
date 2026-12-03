@@ -124,5 +124,6 @@ inline constexpr float kNairRangePx  = 70.0f;
 // reopens an attack window.
 inline constexpr int kRetreatDurationTicks = 60;
 inline constexpr int kDefendDurationTicks   = 30;
+inline constexpr int kDefendMinimumRetreatTicks = 8;
 
 } // namespace ember::ai

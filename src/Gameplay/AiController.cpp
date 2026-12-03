@@ -402,7 +402,9 @@ void AiController::tick_approach(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_left = true;
     }
-    if (horizontal_gap(self, opp) > 140.0f) m.run_held = true;
+    // Approach uses controlled walk speed rather than sprinting through
+    // the narrow authored hitbox windows. Run is reserved for retreat and
+    // off-stage recovery, where closing distance is not the goal.
 
     // Jump aggression: if the opponent is above us and we're grounded, jump
     // some fraction of the time. If we're already in the air, we can't
@@ -604,8 +606,11 @@ void AiController::tick_defend(const Fighter& self,
         return;
     }
 
-    // Opponent finished their swing early -> re-evaluate from Idle.
-    if (opp.state() != Fighter::State::Attacking) {
+    // Keep a short minimum retreat even if the opponent's hitbox expires
+    // early. This makes the defensive state visibly create space instead
+    // of switching to Idle before braking can reverse existing momentum.
+    if (opp.state() != Fighter::State::Attacking
+        && state_ticks_ >= ai::kDefendMinimumRetreatTicks) {
         enter_state(State::Idle);
         return;
     }
@@ -620,6 +625,7 @@ void AiController::tick_defend(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_right = true;
     }
+    m.run_held = true;
 
     // Cap the defend window at the configured duration so a frozen
     // opponent (e.g. invulnerable) cannot keep us retreating forever.
