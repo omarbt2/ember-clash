@@ -61,7 +61,7 @@ int main() {
     assert(torga_guard != nullptr && !torga_guard->has_trap);
 
     const Match::Snapshot checkpoint = match.capture_state();
-    assert(checkpoint.version == 15);
+    assert(checkpoint.version == 17);
     assert(checkpoint.fighter_move_content_hash[0] != 0);
     assert(checkpoint.fighter_move_content_hash[1] != 0);
     const std::uint64_t checkpoint_hash = match.state_hash();

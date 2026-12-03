@@ -26,8 +26,20 @@ int main() {
     state.grounded = true;
     PlayerIntent move_right{};
     move_right.move_right = true;
-    const MotionResult kaelen_motion = step_motion(state, move_right, kaelen.motion);
-    const MotionResult torga_motion = step_motion(state, move_right, torga.motion);
+    MotionResult kaelen_motion{};
+    MotionResult torga_motion{};
+    MotionState kaelen_state = state;
+    MotionState torga_state = state;
+    for (int tick = 0; tick < 16; ++tick) {
+        kaelen_motion = step_motion(kaelen_state, move_right, kaelen.motion);
+        torga_motion = step_motion(torga_state, move_right, torga.motion);
+        kaelen_state = MotionState{kaelen_motion.velocity, kaelen_motion.grounded,
+            kaelen_motion.jumps_remaining, kaelen_motion.jump_buffer_ticks,
+            kaelen_motion.coyote_ticks};
+        torga_state = MotionState{torga_motion.velocity, torga_motion.grounded,
+            torga_motion.jumps_remaining, torga_motion.jump_buffer_ticks,
+            torga_motion.coyote_ticks};
+    }
     assert(kaelen_motion.velocity.x > torga_motion.velocity.x);
     assert(std::abs(kaelen_motion.velocity.x - 6.0) < 1e-9);
     assert(std::abs(torga_motion.velocity.x - 4.8) < 1e-9);

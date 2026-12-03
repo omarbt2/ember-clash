@@ -12,8 +12,8 @@ inline constexpr double kWalkSpeed = 6.0;
 
 // Ground movement: accelerate into a run, brake more firmly on direction
 // reversals, and coast to a stop when input is released.
-inline constexpr double kGroundAcceleration = 1.15;
-inline constexpr double kGroundBraking = 1.80;
+inline constexpr double kGroundAcceleration = 1.80;
+inline constexpr double kGroundBraking = 4.00;
 inline constexpr double kGroundFriction = 0.90;
 
 inline constexpr int kJumpBufferTicks = 6;

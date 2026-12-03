@@ -110,11 +110,13 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     s.motion.move_right     = input.held(b.move_right);
     s.motion.jump_pressed   = input.pressed(b.jump);
     s.motion.jump_held      = input.held(b.jump);
+    s.motion.jump_released   = input.released(b.jump);
     // P1 keeps the SPACE escape hatch (space is common platformer
     // muscle memory) unless the user bound jump to space itself.
     if (player_index == 0 && b.jump != SDLK_SPACE) {
         if (input.pressed(SDLK_SPACE)) s.motion.jump_pressed = true;
         if (input.held(SDLK_SPACE)) s.motion.jump_held = true;
+        if (input.released(SDLK_SPACE)) s.motion.jump_released = true;
     }
     s.motion.fast_fall_held = input.held(b.fast_fall);
     s.motion.up_held        = input.held(b.up);
@@ -142,12 +144,19 @@ InputMap::Sample InputMap::sample(const InputManager& input,
     Sample s = sample(input, player_index);
     if (player_index != 0 || !gamepad.has_input()) return s;
 
-    s.motion.move_left = s.motion.move_left || gamepad.nav_left();
-    s.motion.move_right = s.motion.move_right || gamepad.nav_right();
+    s.motion.move_left = s.motion.move_left
+        || gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_LEFT)
+        || gamepad.left_stick_x() < -0.25f;
+    s.motion.move_right = s.motion.move_right
+        || gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
+        || gamepad.left_stick_x() > 0.25f;
     s.motion.jump_pressed |= gamepad.pressed(SDL_GAMEPAD_BUTTON_SOUTH);
     s.motion.jump_held |= gamepad.held(SDL_GAMEPAD_BUTTON_SOUTH);
-    s.motion.fast_fall_held |= gamepad.nav_down();
-    s.motion.up_held |= gamepad.nav_up();
+    s.motion.jump_released |= gamepad.released(SDL_GAMEPAD_BUTTON_SOUTH);
+    s.motion.fast_fall_held |= gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_DOWN)
+        || gamepad.left_stick_y() > 0.25f;
+    s.motion.up_held |= gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_UP)
+        || gamepad.left_stick_y() < -0.25f;
     s.motion.run_held |= gamepad.held(SDL_GAMEPAD_BUTTON_LEFT_STICK);
 
     const bool shield_held = gamepad.trigger_left_held()

@@ -17,6 +17,7 @@ int main() {
     full_hop.update(first_press, CombatIntent{}, arena);
 
     PlayerIntent release{};
+    release.jump_released = true;
     short_hop.update(release, CombatIntent{}, arena);
 
     // Holding the key is a level, not a new press. This keeps the first jump

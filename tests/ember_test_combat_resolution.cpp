@@ -500,7 +500,7 @@ int main() {
         assert(followup_snapshot.traps[0].damage == 2);
         assert(followup_snapshot.traps[0].ticks_remaining == 18);
         const std::uint64_t followup_hash = match.state_hash();
-        assert(followup_snapshot.version == 15);
+        assert(followup_snapshot.version == 17);
         tick(match, input);
         assert(match.fighter(0).flare_followup_active_ticks() == 2);
         assert(match.restore_state(followup_snapshot));
@@ -567,7 +567,7 @@ int main() {
         // Snapshot restore, including the paused Grab attack on the attacker.
         const Match::Snapshot grabbed_snapshot = match.capture_state();
         const std::uint64_t grabbed_hash = match.state_hash();
-        assert(grabbed_snapshot.version == 15);
+        assert(grabbed_snapshot.version == 17);
         assert(match.restore_state(grabbed_snapshot));
         assert(match.state_hash() == grabbed_hash);
         assert(match.fighter(1).is_grabbed());
@@ -713,7 +713,7 @@ int main() {
         tick(match, input);
 
         const Match::Snapshot reflected = match.capture_state();
-        assert(reflected.version == 15);
+        assert(reflected.version == 17);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].active);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].owner_index == 0);
         assert(reflected.projectiles[static_cast<std::size_t>(slot)].reflect_count == 1);
