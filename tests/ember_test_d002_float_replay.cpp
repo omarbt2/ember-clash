@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <string_view>
 
 namespace {
 constexpr int kReplayTicks = 100'000;
@@ -30,7 +31,12 @@ void fold_hash(std::uint64_t& digest, std::uint64_t state) {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    const bool trace = argc == 2 && std::string_view{argv[1]} == "--trace";
+    if (argc > 2 || (argc == 2 && !trace)) {
+        std::fprintf(stderr, "usage: ember_test_d002_float_replay [--trace]\\n");
+        return 2;
+    }
     using namespace ember;
     Match match;
     match.force_live_state_for_test();
@@ -59,7 +65,12 @@ int main() {
         input.set_held_for_test(SDLK_P, (a & 0x7FFu) == 0x333u);
         input.set_held_for_test(SDLK_Y, (b & 0xFFFFu) == 0xCAFEu);
         match.update(input);
-        fold_hash(digest, match.state_hash());
+        const std::uint64_t state = match.state_hash();
+        if (trace) {
+            std::printf("D002_TICK_HASH=%d:%016llx\\n", tick + 1,
+                static_cast<unsigned long long>(state));
+        }
+        fold_hash(digest, state);
     }
 
     std::printf("D002_FLOAT_REPLAY_HASH=%016llx TICKS=%d\n",
