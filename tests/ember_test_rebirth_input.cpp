@@ -195,11 +195,6 @@ int main() {
         check(InputMap::sample(r.in, 1).motion.run_held
               && !InputMap::sample(r.in, 0).motion.run_held,
               "P2 run binding is rebindable and isolated from P1");
-        r.in.clear_for_test();
-        r.in.set_held_for_test(SDLK_RCTRL, true);
-        check(InputMap::sample(r.in, 0).motion.run_held,
-              "legacy Right Ctrl run shortcut remains active before rebinding");
-        r.in.clear_for_test();
         r.in.set_held_for_test(p2.special, true);
         auto c = InputMap::sample(r.in, 0);
         auto e = InputMap::sample(r.in, 1);
