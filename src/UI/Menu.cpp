@@ -207,10 +207,10 @@ void Menu::rebuild_settings_entries() {
                 ? settings_->p1_bindings.data()
                 : settings_->p2_bindings.data();
             const char* pfx = (player == 0) ? "P1 " : "P2 ";
-            static constexpr const char* kActionLabels[13] = {
+            static constexpr const char* kActionLabels[14] = {
                 "MOVE LEFT", "MOVE RIGHT", "JUMP", "FAST FALL", "JAB",
                 "FORWARD TILT", "NEUTRAL AIR", "AIM UP", "SPECIAL",
-                "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE"
+                "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE", "RUN (HOLD)"
             };
             for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
                 char full_lbl[32];
@@ -233,7 +233,7 @@ void Menu::rebuild_controls_entries() {
     static constexpr const char* kActionLabels[13] = {
         "MOVE LEFT", "MOVE RIGHT", "JUMP", "FAST FALL", "JAB",
         "FORWARD TILT", "NEUTRAL AIR", "AIM UP", "SPECIAL",
-        "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE"
+        "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE", "RUN (HOLD)"
     };
 
     Settings defaults;
@@ -242,8 +242,8 @@ void Menu::rebuild_controls_entries() {
     const auto& p2 = settings_ ? settings_->p2_bindings : defaults.p2_bindings;
 
     controls_entries_.clear();
-    controls_entries_.reserve(29);
-    for (int i = 0; i < 13; ++i) {
+    controls_entries_.reserve(32);
+    for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P1 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
@@ -256,8 +256,8 @@ void Menu::rebuild_controls_entries() {
     controls_entries_.push_back(mkv("PAUSE", "ESC / GAMEPAD START", Action::kNone));
     controls_entries_.push_back(mkv("CONFIRM (MENU)", "ENTER / GAMEPAD A", Action::kNone));
     controls_entries_.push_back(mkv("CANCEL (MENU)", "ESC / GAMEPAD B", Action::kNone));
-    controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
     controls_entries_.push_back(mkv("F3 HITBOX DEBUG", "SHOW HIT / HURT BOXES", Action::kNone));
+    controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
 }
 
 const std::vector<Menu::Entry>& Menu::entries_for_state(State s) const {
@@ -933,7 +933,7 @@ void Menu::render_controls(Renderer& r) const {
                                 static_cast<float>(y + 6), 8.0f, 8.0f},
                                kFocusColor);
         }
-        y += 24;
+        y += is_meta ? 20 : 24;
         if (is_meta) {
             y_p1 = y;
             y_p2 = y;
@@ -970,6 +970,7 @@ void Menu::render_remap_capture(Renderer& r) const {
         case 10: action_name = "SHIELD"; break;
         case 11: action_name = "DODGE"; break;
         case 12: action_name = "EMBER SURGE"; break;
+        case 13: action_name = "RUN (HOLD)"; break;
     }
     const std::string line = std::string(remap_player_ == 0 ? "P1 " : "P2 ") + action_name;
     draw_text_centered(r, 300, line, config::kHudTextColor);
