@@ -135,11 +135,13 @@ int main() {
     {
         Settings s; s.reset_to_defaults();
         s.p1_bindings[8]  = SDLK_Q;
-        s.p2_bindings[12] = SDLK_Z;\n        s.p1_bindings[13] = SDLK_V;
+        s.p2_bindings[12] = SDLK_Z;
+        s.p1_bindings[13] = SDLK_V;
         const std::string path = "ember_test_rebirth_input.ini";
         check(save_settings_to_file(path, s), "settings saved");
         const Settings r = load_settings_from_file(path);
-        check(r.p1_bindings[8] == SDLK_Q && r.p2_bindings[12] == SDLK_Z\n              && r.p1_bindings[13] == SDLK_V,
+        check(r.p1_bindings[8] == SDLK_Q && r.p2_bindings[12] == SDLK_Z
+              && r.p1_bindings[13] == SDLK_V,
               "new-slot bindings round-trip through save/load");
         check(r.p1_bindings == s.p1_bindings && r.p2_bindings == s.p2_bindings,
               "all 28 bindings round-trip exactly");
@@ -147,11 +149,13 @@ int main() {
             << "p1_special=2147483647\n" << "p2_dodge=-5\n";
         const Settings sanitized = load_settings_from_file(path);
         check(sanitized.p1_bindings[8] == d.p1_bindings[8] &&
-              sanitized.p2_bindings[11] == d.p2_bindings[11]\n              && sanitized.p1_bindings[13] == d.p1_bindings[13],
+              sanitized.p2_bindings[11] == d.p2_bindings[11]
+              && sanitized.p1_bindings[13] == d.p1_bindings[13],
               "corrupt keycodes restore the affected action defaults");
         std::ofstream(path) << "p1_move_left=97\np1_jab=106\n";   // legacy-style file
         const Settings l = load_settings_from_file(path);
-        check(l.p1_bindings[8] == d.p1_bindings[8] && l.p1_bindings[12] == d.p1_bindings[12]\n              && l.p1_bindings[13] == d.p1_bindings[13],
+        check(l.p1_bindings[8] == d.p1_bindings[8] && l.p1_bindings[12] == d.p1_bindings[12]
+              && l.p1_bindings[13] == d.p1_bindings[13],
               "legacy file without new keys keeps the new-key defaults");
         std::remove(path.c_str());
     }
