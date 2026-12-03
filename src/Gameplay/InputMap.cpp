@@ -121,7 +121,11 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     }
     s.motion.fast_fall_held = input.held(b.fast_fall);
     s.motion.up_held        = input.held(b.up);
-    s.motion.run_held = input.held(b.run);
+    // Preserve the historical dual-Ctrl shortcut while the default
+    // binding is still Left Ctrl. Once the user rebinds Run, only the
+    // selected key is active.
+    s.motion.run_held = input.held(b.run)
+        || (b.run == SDLK_LCTRL && input.held(SDLK_RCTRL));
 
     s.combat.grab_pressed    = input.pressed(b.jab) && input.held(b.shield);
     s.combat.jab_pressed     = input.pressed(b.jab) && !s.combat.grab_pressed;
