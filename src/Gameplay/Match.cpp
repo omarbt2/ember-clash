@@ -775,8 +775,12 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
                 fighters_[owner]->add_surge(
                     projectile.damage * combat::kSurgeGainPerDamageDealt);
             }
-            if (!projectile.piercing || --projectile.hp <= 0)
+            if (!projectile.piercing) {
                 projectile = ProjectileState{};
+            } else {
+                --projectile.hp;
+                if (projectile.hp <= 0) projectile = ProjectileState{};
+            }
             handled = true;
             break;
         }
