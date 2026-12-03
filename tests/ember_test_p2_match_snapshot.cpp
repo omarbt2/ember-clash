@@ -32,7 +32,7 @@ int main() {
 
     const Match::Snapshot snapshot = match.capture_state();
     const std::uint64_t checkpoint_hash = match.state_hash();
-    assert(snapshot.version == 15);
+    assert(snapshot.version == 16);
     assert(snapshot.move_content_hash != 0);
     assert(snapshot.has_ai[1]);
     assert(snapshot.training.count == 1);
