@@ -49,6 +49,17 @@ int main() {
     const auto p2 = InputMap::sample(keyboard, pad, 1);
     assert(!p2.motion.jump_pressed && !p2.combat.jab_pressed);
 
+    // A second independently sampled controller must drive P2 without
+    // leaking its button edges into P1.
+    pad.clear_for_test();
+    Gamepad pad2{1};
+    pad2.set_held_for_test(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    const auto p2_gamepad = InputMap::sample(keyboard, pad2, 1);
+    assert(p2_gamepad.motion.jump_pressed && p2_gamepad.motion.jump_held);
+    const auto p1_isolated = InputMap::sample(keyboard, pad, 0);
+    assert(!p1_isolated.motion.jump_pressed && !p1_isolated.motion.jump_held);
+    pad2.clear_for_test();
+
     // End-to-end: sampled controller frames must affect the real Match fighter.
     keyboard.clear_for_test();
     Match match;
