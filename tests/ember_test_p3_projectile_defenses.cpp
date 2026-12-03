@@ -211,5 +211,44 @@ int main() {
         assert(s.traps[0].rehit_ticks[1]==0);
     }
 
+
+    // Melee hitboxes share the same armor resolver as projectiles and traps.
+    // Torga keeps Stone Guard charged while Kaelen's Jab connects: damage is
+    // recorded, but armor prevents hitstun and launch.
+    {
+        Match m; InputManager in; configure(m);
+        const KeyBindings p1=InputMap::bindings(0);
+        m.fighter(0).body().x=285.0f;
+        m.fighter(1).body().x=340.0f;
+        in.set_held_for_test(p2.special,true);
+        tick(m,in);
+        assert(m.fighter(1).armor_active());
+        in.set_held_for_test(p1.jab,true);
+        tick(m,in,14);
+        assert(m.fighter(1).damage_percent()==3);
+        assert(m.fighter(1).state()!=Fighter::State::Hitstun);
+        assert(m.fighter(1).armor_active());
+    }
+
+    // Grab is intentionally the armor counter: it bypasses Stone Guard,
+    // interrupts the charge, and enters the authoritative held-target state.
+    {
+        Match m; InputManager in; configure(m);
+        const KeyBindings p1=InputMap::bindings(0);
+        m.fighter(0).body().x=285.0f;
+        m.fighter(1).body().x=340.0f;
+        in.set_held_for_test(p2.special,true);
+        tick(m,in);
+        assert(m.fighter(1).armor_active());
+        in.set_held_for_test(p1.jab,true);
+        in.set_held_for_test(p1.shield,true);
+        tick(m,in,14);
+        assert(m.fighter(0).current_attack_id()==AttackId::Grab);
+        assert(m.fighter(0).attack_has_hit());
+        assert(m.fighter(1).is_grabbed());
+        assert(m.fighter(1).grabbed_by_player()==0);
+        assert(m.fighter(1).damage_percent()==0);
+    }
+
     return 0;
 }
