@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | **CLOSED — G3 combat-engine engineering scope frozen and regression-tested.** F3 rendered hitbox alignment/readability review is transferred to P14 final release QA; it is not marked as visually accepted. |
+| Status | **CLOSED — G3 combat-engine engineering scope frozen and regression-tested.** F3 rendered hitbox alignment/readability review is transferred to P14 final release QA; it is not marked as visually accepted. See [merged P2/P3/P4 closure evidence](../evidence/2026-12-03-p2-p3-p4-engineering-closure.md). |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |

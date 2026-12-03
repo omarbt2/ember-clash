@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P4. No implementation is done by this document. |
-| Status | **CLOSED — G4 fighter implementation and move-reachability scope.** Advanced AI matchup calibration is transferred to P6; owner-supervised 1v1 fairness/readability acceptance is transferred to P14. Neither deferred item is marked as passed. |
+| Status | **CLOSED — G4 fighter implementation and move-reachability scope.** Advanced AI matchup calibration is transferred to P6; owner-supervised 1v1 fairness/readability acceptance is transferred to P14. Neither deferred item is marked as passed. See [merged P2/P3/P4 closure evidence](../evidence/2026-12-03-p2-p3-p4-engineering-closure.md). |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -57,7 +57,7 @@ Latest full-kit HARD-vs-HARD balance evidence is CI artifact `ember-clash-p4-mat
 
 The configured acceptance policy is an aggregate 40–60% win rate over the three independent batches: 367 / 895 decided matches = **41.01%**. The first seed individually lands below 40%; that is disclosed rather than hidden. All 19 move IDs are reachable for both fighters and both player slots (72/72 checks), and the telemetry shows broad full-kit usage including specials, Smash attacks, Grab and Jab2/Jab3. This is automated matchup evidence, not a guarantee of human competitive balance.
 
-Automated move reachability is closed for keyboard and assigned gamepad input paths. Owner-supervised local 1v1 fairness/readability review is transferred to P14; use the checklist in [2026-12-01 P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
+Automated move reachability is closed for the keyboard path (72/72 checks across both fighters and player slots). Assigned gamepad-slot routing and P1/P2 input isolation have targeted regression coverage; full physical-controller move-by-move validation remains deferred to P8/P14. Owner-supervised local 1v1 fairness/readability review is transferred to P14; use the checklist in [2026-12-01 P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).
 
 ## Latest implementation evidence
 [P4 character runtime slice — 2026-11-28](../evidence/p4-character-runtime-slice-2026-11-28.md). [P3/P4 integration audit — 2026-11-30](../evidence/2026-11-30-p3-p4-integration-audit.md). The corrected assertions, Snapshot v15 catalog reconciliation, multi-platform CI evidence and current balance telemetry are recorded in [2026-12-01 P3/P4 CI checkpoint](../evidence/2026-12-01-p3-p4-ci-checkpoint.md). Manual 1v1 acceptance is tracked separately in the [P4 human playtest sheet](../evidence/2026-12-01-p4-human-playtest-checklist.md).

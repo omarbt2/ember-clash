@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | **CLOSED — P2 engineering scope and G2 determinism gate.** Fixed-step simulation, movement/collision/input boundary, snapshots and 9-trace D-002 parity are implemented. Owner movement-feel and second-tester acceptance are explicitly transferred to P14 final release QA; they are not marked as passed. |
+| Status | **CLOSED — P2 engineering scope and G2 determinism gate.** Fixed-step simulation, movement/collision/input boundary, snapshots and 9-trace D-002 parity are implemented. Owner movement-feel and second-tester acceptance are explicitly transferred to P14 final release QA; they are not marked as passed. See [merged P2/P3/P4 closure evidence](../evidence/2026-12-03-p2-p3-p4-engineering-closure.md). |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
