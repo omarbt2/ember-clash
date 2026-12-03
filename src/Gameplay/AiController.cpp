@@ -408,9 +408,10 @@ void AiController::tick_approach(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_left = true;
     }
-    // Approach uses controlled walk speed rather than sprinting through
-    // the narrow authored hitbox windows. Run is reserved for retreat and
-    // off-stage recovery, where closing distance is not the goal.
+    // Sprint only while traversing long neutral space. Release the run
+    // modifier before entering authored jab/tilt ranges so stronger approach
+    // speed does not carry the bot through a narrow punish window.
+    if (horizontal_gap(self, opp) > 140.0f) m.run_held = true;
 
     // Jump aggression: if the opponent is above us and we're grounded, jump
     // some fraction of the time. If we're already in the air, we can't
