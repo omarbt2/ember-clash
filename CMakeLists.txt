@@ -302,15 +302,9 @@ if(EMSCRIPTEN)
     target_include_directories(EmberClash PRIVATE
         ${CMAKE_SOURCE_DIR}/src
     )
-    # The Emscripten SDL3 port (pulled in by -sUSE_SDL=3 below) installs
-    # headers as <SDL/SDL.h> - the SDL2 layout. Our code uses the SDL3
-    # upstream layout <SDL3/SDL.h> (which is what FetchContent provides).
-    # To keep ONE set of includes in the codebase, we link the SDL3
-    # static library that the same FetchContent_MakeAvailable above
-    # already built; this gives us the proper headers AND the proper
-    # library. The Emscripten -sUSE_SDL=3 flag below is still required
-    # for the JS <-> SDL event bridge glue (HTML5 keyboard, canvas,
-    # audio, etc.), but we don't use its headers or its static lib.
+    # SDL3 and SDL3_image are built from their pinned upstream sources by
+    # FetchContent above. Link those Emscripten-compiled CMake targets directly;
+    # do not also enable Emscripten's separate SDL3 port implementation.
     target_link_libraries(EmberClash PRIVATE SDL3::SDL3 SDL3_image::SDL3_image)
     # Replace the desktop .exe output with the Emscripten triple
     # (EmberClash.html + EmberClash.js + EmberClash.wasm). The empty
@@ -322,10 +316,8 @@ if(EMSCRIPTEN)
         RUNTIME_OUTPUT_DIRECTORY  ${CMAKE_BINARY_DIR}/bin
         SUFFIX                    ""
     )
-    # Required Emscripten link flags for SDL3 + browser:
-    #   -sUSE_SDL=3     Tells emcc to link against the SDL3 port; this
-    #                   pulls in <emscripten.h> glue, the HTML5 shell, and
-    #                   the JS <-> SDL event bridge.
+    # Required Emscripten link flags for browser output and embedded assets.
+    # SDL3 browser integration is compiled into the FetchContent SDL3 target.
     #   -sALLOW_MEMORY_GROWTH=1  Lets the WebAssembly heap grow on demand
     #                   instead of failing on a fixed-size bump allocator.
     #   -sEXIT_RUNTIME=1 Ensures SDL_Quit() and friends actually run on
@@ -335,7 +327,6 @@ if(EMSCRIPTEN)
     # loop is plain synchronous C++ that never blocks on a JS callback,
     # so the ASYNCIFY code-size cost would buy us nothing.
     target_link_options(EmberClash PRIVATE
-        "-sUSE_SDL=3"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sSTACK_SIZE=2097152"
         "-sEXIT_RUNTIME=1"
@@ -576,7 +567,6 @@ if(EMSCRIPTEN)
         "-sSTACK_SIZE=2097152"
         "-sASSERTIONS=2"
         "-sSTACK_OVERFLOW_CHECK=2"
-        "-sUSE_SDL=3"
         "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
         "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/fighters@/assets/data/fighters"
     )
@@ -612,7 +602,6 @@ if(EMSCRIPTEN)
         "-sSTACK_SIZE=2097152"
         "-sASSERTIONS=2"
         "-sSTACK_OVERFLOW_CHECK=2"
-            "-sUSE_SDL=3"
             "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
             "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/fighters@/assets/data/fighters"
         )
