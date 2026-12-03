@@ -21,7 +21,7 @@ This is a manual owner sign-off item. The automated/headless tests do not prove 
 - [ ] Inspect the actual rendered hitbox geometry against the fighter hurtboxes for representative Jab, Smash, aerial, special, projectile and trap cases.
 - [ ] Confirm facing/mirroring, active-window timing and multi-hit follow-up alignment are visually consistent with the authored move data.
 - [ ] Record screenshots/video and any offsets or clipping discrepancies.
-- [ ] If the build has no dedicated hitbox-overlay toggle, record that limitation explicitly; do not infer the visual review from headless test results.
+- [x] F3 live hitbox overlay is implemented. Press F3 during a match to toggle it; follow [Hitbox Debug Overlay guide](2026-12-03-hitbox-debug-overlay.md).
 
 ## Session A — Kaelen vs Torga
 - [ ] Kaelen as P1 vs Torga as P2.

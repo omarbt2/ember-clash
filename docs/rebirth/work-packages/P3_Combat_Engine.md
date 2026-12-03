@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
-| Revision date | 2026-12-01 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -49,17 +49,18 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 6-9 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated baseline at `0fcb0a8`: schema/parser, 19-entry mapping, 16 frame-exact scenarios, Jab chain, trades, clank/priority boundaries, multi-hit groups, heat-gated keyframes, staleness/snapshot, Grab/Pummel/Throw, authored projectile hit/snapshot replay, Flame Ring lifecycle and reusable `CombatScenario` DSL. Linux and Windows Release each passed 43/43 CTest in CI run [#46643674987](https://github.com/omarbt2/ember-clash/actions/runs/46643674987); WebAssembly, Production Bible and art pipeline also passed. P4 real-input reachability was 72/72 checks on both platforms.
 
-New coverage committed after that baseline: `ember_test_p3_projectile_defenses` covers Counter, Reflector ownership transfer and return hit, Guard, trap-vs-Guard re-hit state, and opposing projectile priority. It is present on the branch; the current CI run [#46652061737](https://github.com/omarbt2/ember-clash/actions/runs/46652061737) is pending, so these cases are not marked verified yet.
+At source/test commit `b3b7108211536bff39ae9a3147adc7d29838ec10`, CI [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46, WebAssembly Release build/artifact checks, Production Bible consistency and Fighter Art Pipeline.
 
-Automated closure evidence at commit `b3b7108211536bff39ae9a3147adc7d29838ec10`: projectile owner-KO cleanup and owner-independent persistence; piercing vs normal contact, Guard and Stone Guard Armor; projectile Counter, Reflector and clash; trap vs Guard, Armor, Dodge and owner-KO; Melee vs Armor; Grab bypassing Armor; and divergent deterministic replay branches with simultaneous live projectile+trap state. Linux/Windows CTest passed 46/46. The test set is intentionally a representative high-risk interaction matrix, not a claim that every mathematically possible pairwise combination has been enumerated. G3 engineering scope is closed and frozen; future feature expansion belongs to a new phase/work package. A genuine regression is tracked as a separate fix with a reproducing test and does not reopen this completed scope.
+Coverage includes all 19 baseline move definitions with frame-exact fixtures; priority/clank boundaries and shapes; projectile/trap lifecycle and defence cases; melee-vs-Armor; Grab-vs-Armor; re-hit timing; owner-death and piercing; and divergent entity-inclusive replay branches starting with a live Projectile and Trap. This is a representative high-risk regression matrix, not every theoretical pairwise permutation.
+
+The live F3 overlay added at `c62ea3e595621f864ee222b37ccf46ff6aaaff89` passed [CI #47094222279](https://github.com/omarbt2/ember-clash/actions/runs/47094222279). It draws the authoritative JSON-derived hitbox geometry, hurtboxes and active entities for owner review.
 
 ## Acceptance checklist
 - [x] Frame-exact move/scenario tests, priority matrix, projectile/trap lifecycle tests, snapshot/hash and divergent replay checks pass on Linux and Windows.
 - [x] CI evidence recorded under `docs/rebirth/evidence/`; no unverified manual claim is marked complete.
 - [x] Documentation updated for the verified implementation scope.
-- [ ] Owner visual hitbox-overlay review and acceptance (manual; not covered by headless CI).
+- [ ] Owner visual hitbox-overlay review and acceptance using F3; see [overlay guide](../evidence/2026-12-03-hitbox-debug-overlay.md).
 
 ## Exit criteria / gate
 Gate G3 engineering implementation: CLOSED at `b3b7108211536bff39ae9a3147adc7d29838ec10` after green Linux/Windows/WASM CI. The frozen engineering scope is not reopened for feature additions; only a proven regression may be repaired in a separate patch. Owner visual sign-off is tracked separately and remains pending.
@@ -80,3 +81,8 @@ The final added regressions cover piercing-vs-Guard and piercing-vs-Armor, owner
 **No reopening for feature expansion.** A later regression must be filed as a separate defect with a failing reproducer, fixed in a follow-up patch and CI-verified; it does not erase this milestone or reset its accepted scope.
 
 **Owner-only remaining check:** visually inspect hitbox alignment/readability in a rendered build. Headless test success is not visual approval. This sign-off is separate from engineering closure.
+
+
+## F3 hitbox review overlay — 2026-12-03
+
+The previous M3 outline was removed in M6 and used a legacy single-AABB path. The new development-only F3 overlay uses the same `hitboxes_at_tick()` evaluator and heat gates as the combat resolver. It draws fighter hurtboxes, active authored AABB/Circle geometry, traps and projectiles. It is render-only. Source commit `c62ea3e595621f864ee222b37ccf46ff6aaaff89`; CI run #47094222279 passed all jobs. Owner visual review remains pending.

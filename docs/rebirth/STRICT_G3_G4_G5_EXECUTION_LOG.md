@@ -4,7 +4,7 @@
 |---|---|
 | Purpose | Persistent task-by-task execution evidence for strict G3 → G4 → G5 gate closure. |
 | Status | G3 ENGINEERING CLOSED/FROZEN; G4 ENGINEERING CLOSED with owner playtest pending; G5 OPEN. |
-| Revision date | 2026-12-01 |
+| Revision date | 2026-12-03 |
 
 
 Date: 2026-12-01  
@@ -139,3 +139,23 @@ This checkpoint supersedes earlier historical entries above that recorded G3/G4 
 - G3 engineering scope cannot be reopened for feature additions; only a new, proven regression fix may be applied.
 - G4 engineering implementation is closed; human acceptance is a separate owner sign-off, not an invitation to reopen completed code scope absent a reproducible defect.
 - PR #2 remains OPEN / DRAFT / NOT MERGED. No merge or G5 completion is asserted.
+
+
+## Broader phase audit — 2026-12-03
+
+This section supersedes older current-state summaries above, while preserving them as historical evidence.
+
+### P1 — OPEN
+The Production Bible/document checker passes CI, but P1 still requires written owner approval and review of decisions D-001..D-022. The Decision Log remains DRAFT / pending owner review. P1 is not closed.
+
+### P2 — OPEN / G2 NOT CLOSED
+The current full CI passes Linux and Windows Release CTest 46/46 and WebAssembly Release build. It does not complete the D-002 100,000-tick cross-platform replay, including WASM/Node and the optimization/build matrix. D-001 owner approval, D-003 approval, SDL-free InputFrame boundary, four-fighter capacity resolution, four-player ledge contention and a two-tester movement-feel review remain. Do not mark P2 complete.
+
+### P3 — ENGINEERING CLOSED; VISUAL OWNER REVIEW ENABLED
+G3 engineering scope is closed/frozen at source/test commit `b3b7108211536bff39ae9a3147adc7d29838ec10`. F3 overlay source commit `c62ea3e595621f864ee222b37ccf46ff6aaaff89` passed CI run [#47094222279](https://github.com/omarbt2/ember-clash/actions/runs/47094222279). It draws JSON-derived live hitboxes and hurtboxes without changing simulation. Owner visual review remains pending.
+
+### P4 — ENGINEERING IMPLEMENTATION CLOSED; HUMAN 1v1 PENDING
+The 19-move catalogs, eight special behaviours, 72/72 real-input reachability and 900-match aggregate AI evidence remain accepted. Owner human 1v1, side/slot swap, fairness, readability and preferred-device review remain pending.
+
+### Git / future-work policy
+The user explicitly requested commit and push for this task; this supersedes the old task-specific no-push note for this task. Do not merge PR #2 or mark G5/P5 complete by this audit.

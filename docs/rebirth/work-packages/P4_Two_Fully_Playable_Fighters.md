@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
-| Revision date | 2026-12-01 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -65,7 +65,8 @@ Automated move reachability is now closed for the current keyboard input path. S
 ## Acceptance checklist
 - [x] all 19 moves keyboard-reachable in both player slots (72/72 checks)
 - [x] Three independent 300-match full-kit AI batches; aggregate 40–60% acceptance band passed (41.01%; per-seed variance disclosed).
-- [ ] Owner-supervised local 1v1 playtest, side swap, counterplay/readability review and human fairness approval.
+- [ ] Owner-supervised local 1v1 playtest, player-slot/stage-side swap, counterplay/readability review and human fairness approval.
+- [ ] Owner visually inspects hitbox/animation alignment using F3.
 - [x] Automated evidence saved under `docs/rebirth/evidence/`; no manual result is claimed.
 - [x] Docs updated to the latest verified source and CI run.
 
@@ -86,3 +87,8 @@ P5, P10
 Aggregate AI result: Kaelen 367, Torga 528, draws 5; Kaelen wins 41.01% of 895 decided matches. One seed is 38.1%, so the individual batch variance remains explicitly visible. The configured aggregate target passed; this does not substitute for local human 1v1 fairness testing.
 
 **Owner verification still pending:** complete the checklist in [P4 Human 1v1 Playtest](../evidence/2026-12-01-p4-human-playtest-checklist.md) on the current CI-verified build, including sides/slots swapped and preferred input device. The engineering implementation is not to be reopened for feature expansion; genuine gameplay defects are separate regression fixes.
+
+
+## Current visual-review build — 2026-12-03
+
+F3 overlay source commit `c62ea3e595621f864ee222b37ccf46ff6aaaff89` passed [CI #47094222279](https://github.com/omarbt2/ember-clash/actions/runs/47094222279). Use this build for the owner human 1v1 and visual review. P4 engineering remains closed; human acceptance is still pending.

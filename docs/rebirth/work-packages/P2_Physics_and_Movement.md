@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P2. No implementation is done by this document. |
-| Status | DRAFT - pending owner review |
+| Status | OPEN — core movement implementation is present; G2 determinism, owner decisions, scope reconciliation and manual feel acceptance remain incomplete. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P1 |
 | Related | 24, 26 |
-| Revision date | 2026-11-26 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -69,3 +69,19 @@ Branch per sub-step; baseline tag 2eeceae kept; never force-push; keep previous 
 
 ## Next phase dependencies
 P3
+
+
+## Current full-build evidence and remaining G2 gate — 2026-12-03
+
+The old SDL3 FetchContent blocker is historical on the current combined branch. [CI #47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46 and the WebAssembly Release build/artifact check.
+
+P2 is still **OPEN**:
+1. D-001's fixed-tick/respawn convention is implemented and tested, but owner sign-off is not recorded.
+2. D-002 remains OPEN. The architecture requires a 100,000-tick randomized replay on Linux, Windows and Emscripten/Node, repeated across builds and optimization levels. Current CI does not perform that complete gate, does not run P2 tests in WASM/Node, and does not compare a shared cross-platform digest.
+3. D-003 snapshot/MatchState approval remains PROPOSED; trivially-copyable snapshots and same-build restore tests do not constitute cross-platform rollback certification.
+4. The planned SDL-free `InputFrame` boundary is not complete: `Gameplay/InputMap.h` still exposes SDL keycodes and Match samples it.
+5. The design target is four fighters, while `Match::kFighterCount` is currently two. Reconcile this with P8/V1 scope.
+6. Four-player ledge contention needs tests or an owner-approved deferral.
+7. A dated two-tester movement-feel session is not recorded.
+
+Current 20-script/same-build replay evidence and CTest 46/46 results are useful, but they do not replace D-002. Do not tag P2 complete.

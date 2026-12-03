@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P1. No implementation is done by this document. |
-| Status | DRAFT - pending owner review |
+| Status | OPEN — owner approval and decision review remain incomplete. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P0 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -21,7 +21,7 @@ Owner-approved production bible.
 Phases complete: P0; owner approval of this phase; baseline commit and CI green (from P2 on). Starting baseline assumption: `dev/rebirth-continue` @ `2eeceae` plus approved prior phases; re-verify by running the build and tests before starting.
 
 ## Scope
-This documentation package; decisions D-001..D-020 reviewed.
+This documentation package; decisions D-001..D-022 reviewed or explicitly deferred with rationale.
 
 ## Non-goals
 Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
@@ -58,3 +58,15 @@ Revert doc commits; never force-push; keep previous tags.
 
 ## Next phase dependencies
 P2; art spike (09) can start
+
+
+## Current status — 2026-12-03
+
+Production Bible consistency CI passes, but the P1 package remains **OPEN**. Its exit requirement explicitly calls for written owner approval and an approved decision record. The Decision Log remains DRAFT: D-001/D-003 and several product/release decisions are PROPOSED; D-002/D-004/D-013/D-017/D-022 are OPEN.
+
+- [x] The Production Bible documents and phase work packages exist; document consistency CI passes.
+- [ ] Owner written approval of the Production Bible and selected/deferred decisions.
+- [ ] Every decision D-001..D-022 is confirmed, rejected or explicitly deferred with rationale and required approval.
+- [ ] Final design/architecture/constants/release-scope contradictions are resolved and recorded.
+
+Do not create `rebirth-phase-P1-done` until these items are accepted.
