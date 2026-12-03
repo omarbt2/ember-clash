@@ -278,7 +278,7 @@ int main() {
     {
         Rig r;
         std::int32_t keys[KeyBindings::kActionCount];
-        for (int i = 0; i < 13; ++i) keys[i] = static_cast<std::int32_t>(*InputMap::bindings(0).slot(i));
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) keys[i] = static_cast<std::int32_t>(*InputMap::bindings(0).slot(i));
         const SDL_Keycode old_key = InputMap::bindings(0).special;
         keys[8] = SDLK_Q;
         InputMap::apply_p1_from_ints(keys, KeyBindings::kActionCount);
