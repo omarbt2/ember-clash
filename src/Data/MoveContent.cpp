@@ -359,7 +359,15 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     // Fingerprint exact source bytes so replay/snapshot diagnostics can detect
     // content revisions even when the schema number remains unchanged.
     candidate.content_hash = 14695981039346656037ULL;
-    for (const unsigned char byte : text) {
+    // Git checkouts may use LF (Unix) or CRLF (Windows). Hash the logical
+    // text with canonical LF newlines so identical JSON content has the same
+    // identity on every platform. Preserve every other byte exactly.
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        unsigned char byte = static_cast<unsigned char>(text[i]);
+        if (byte == '\\r') {
+            if (i + 1U < text.size() && text[i + 1U] == '\\n') ++i;
+            byte = static_cast<unsigned char>('\\n');
+        }
         candidate.content_hash ^= static_cast<std::uint64_t>(byte);
         candidate.content_hash *= 1099511628211ULL;
     }
