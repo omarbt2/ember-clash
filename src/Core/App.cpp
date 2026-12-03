@@ -106,7 +106,8 @@ bool App::initialize() {
 
     clock_   = std::make_unique<Clock>();
     input_   = std::make_unique<InputManager>();
-    gamepad_ = std::make_unique<Gamepad>();
+    gamepad_ = std::make_unique<Gamepad>(0);
+    gamepad_p2_ = std::make_unique<Gamepad>(1);
     // M14: Haptics binds to the gamepad so play_*() can route
     // rumble effects. The Haptics instance is constructed
     // before the Audio object so its destructor runs after
@@ -210,6 +211,7 @@ void App::request_exit() {
 void App::handle_events() {
     input_->update();
     gamepad_->update(*input_);
+    gamepad_p2_->update(*input_);
 }
 
 void App::update() {
@@ -285,7 +287,8 @@ void App::update() {
     if (match_ && menu_ && !menu_->blocks_simulation()) {
         std::array<InputFrame, Match::kFighterCount> frames{};
         for (int player = 0; player < Match::kFighterCount; ++player) {
-            const InputMap::Sample sample = InputMap::sample(*input_, *gamepad_, player);
+            const Gamepad& player_pad = player == 0 ? *gamepad_ : *gamepad_p2_;
+            const InputMap::Sample sample = InputMap::sample(*input_, player_pad, player);
             frames[static_cast<std::size_t>(player)].motion = sample.motion;
             frames[static_cast<std::size_t>(player)].combat = sample.combat;
         }
@@ -344,6 +347,7 @@ void App::update() {
     // key/button presses survive until this tick has seen them.
     input_->consume_edges();
     gamepad_->consume_edges();
+    gamepad_p2_->consume_edges();
 }
 
 void App::render() {
@@ -724,6 +728,7 @@ void App::shutdown() {
     match_.reset();
     menu_.reset();
     audio_.reset();
+    gamepad_p2_.reset();
     gamepad_.reset();
     renderer_.reset();
     window_.reset();
