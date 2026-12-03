@@ -286,56 +286,62 @@ void AiController::tick_approach(const Fighter& self,
                 // Use the complete grounded input vocabulary, not only Jab.
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
-                if (!opp.is_grounded() && choice < 28) {
-                    // NAir requires the attacker to be airborne. Use a bounded
-                    // portion of grounded attack decisions to jump first;
-                    // keep the remaining choices available for ground moves.
+                if (!opp.is_grounded() && choice < 24) {
+                    // NAir is selected after a setup jump when the opponent
+                    // is already airborne; avoid starting a grounded attack
+                    // into a target that cannot be reached by it.
                     m.jump_pressed = true;
                     return;
                 } else if (opp.armor_active()
                            || opp.state() == Fighter::State::Guard
-                           || choice < 12) {
-                    // The authored Grab box extends only 8 px beyond the body.
-                    // Do not consume an attack/cooldown on a whiff: close the
-                    // final gap first, then retry from the real hitbox range.
+                           || choice < 24) {
+                    // Grab is a core part of both kits. Its authored AABB is
+                    // short, so close the last gap before committing and do
+                    // not spend the attack cooldown on an out-of-range whiff.
                     if (horizontal_gap(self, opp) > ai::kGrabRangePx) {
                         if (my_cx < opp_cx) m.move_right = true;
                         else if (my_cx > opp_cx) m.move_left = true;
                         return;
                     }
                     c.grab_pressed = true;
-                } else if (choice < 25) {
+                } else if (choice < 34) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
-                } else if (choice < 32) {
+                } else if (choice < 40) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
                     m.up_held = true;
-                } else if (choice < 39) {
+                } else if (choice < 46) {
                     c.ftilt_pressed = true;
                     c.smash_held = true;
                     m.fast_fall_held = true;
-                } else if (choice < 49) {
+                } else if (choice < 58) {
                     c.special_pressed = true;
                     m.fast_fall_held = true;
-                } else if (choice < 60) {
+                } else if (choice < 76) {
+                    // Neutral Special is a charge tool for both fighters.
+                    // The held state is carried into the next Attack ticks;
+                    // tick_attack releases it after the character's charge cap.
                     c.special_pressed = true;
                     c.special_held = true;
-                } else if (choice < 72) {
+                } else if (choice < 81) {
                     c.jab_pressed = true;
                     m.up_held = true;
-                } else if (choice < 84) {
+                } else if (choice < 86) {
                     c.jab_pressed = true;
                     m.fast_fall_held = true;
-                } else if (choice < 89) {
-                    // Neutral Air requires an airborne fighter. From the
-                    // grounded approach, jump first without committing an
-                    // invalid attack or consuming the attack cooldown; the
-                    // airborne branch selects Neutral Air on a later tick.
+                } else if (choice < 93) {
+                    // Jump first; the airborne branch will select NAir once
+                    // the fighter has left the floor and remains in range.
                     m.jump_pressed = true;
                     return;
-                } else if (choice < 94) {
-                    c.ftilt_pressed = true;
+                } else if (choice < 98) {
+                    // Fighter-specific Side Special: Flare Dash / Boulder
+                    // Charge. Re-pressing Special during Kaelen's follow-up
+                    // window is handled by tick_attack().
+                    c.special_pressed = true;
+                    m.move_left = self.facing() < 0;
+                    m.move_right = self.facing() > 0;
                 } else {
                     c.jab_pressed = true;
                 }
