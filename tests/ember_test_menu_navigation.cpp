@@ -58,6 +58,19 @@ int main() {
     Settings settings;
     settings.reset_to_defaults();
     menu.set_settings_for_test(&settings);
+
+    const auto& settings_rows =
+        menu.entries_for_state_for_test(Menu::State::kSettings);
+    assert(settings_rows.size() == static_cast<std::size_t>(Menu::kSettingsBackIndex + 1));
+    assert(settings_rows[Menu::kSettingsBindStartIndex + 13].label == "P1 RUN (HOLD)");
+    assert(settings_rows[Menu::kSettingsBindStartIndex
+                         + Menu::kSettingsActionsPerPlayer + 13].label == "P2 RUN (HOLD)");
+    const auto& control_rows =
+        menu.entries_for_state_for_test(Menu::State::kControls);
+    assert(control_rows[13].label == "P1 RUN (HOLD)");
+    assert(control_rows[27].label == "P2 RUN (HOLD)");
+    assert(control_rows.back().label == "BACK TO TITLE");
+
     menu.set_state_for_test(Menu::State::kSettings);
     const int initial_volume = settings.master_volume;
     pad.set_held_for_test(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
