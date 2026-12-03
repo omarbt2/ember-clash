@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P9. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (mode/arena selection plus local 2P and free practice entry; remaining release modes absent) |
+| Status | IN PROGRESS - PARTIALLY VERIFIED (mode/arena selection plus local 2P and free practice entry; gamepad navigation repeat correction now has a scoped regression test) |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P8 |
 | Related | 24, 26 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -44,7 +44,7 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 8-12 FT weeks; see [26](../26_RISK_REGISTER.md).
 
 ## Tests
-Automated: menu flow tests. Manual: UX pass with 5 testers. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+Automated: menu flow and controller navigation press/repeat tests. Manual: UX pass with 5 testers. Build: Release build with 0 warnings, all CTest suites green on Linux and Windows, plus WASM build. The new controller-navigation regression target is ember_test_menu_navigation; its CI result is pending on the current UI patch.
 
 ## Acceptance checklist
 - [ ] no unbuilt menu entry; no dead ends

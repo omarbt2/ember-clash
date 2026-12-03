@@ -311,11 +311,11 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
     auto& entries = entries_for_state(state_);
     if (entries.empty()) return Action::kNone;
 
-    // Up / down cycle through the entry list. The "menu up" /
-    // "menu down" predicates from InputManager are already edge-
-    // triggered, so a single press advances one row.
-    const bool up   = input.menu_up()    || pad.nav_up();
-    const bool down = input.menu_down()  || pad.nav_down();
+    // Keyboard predicates are edge-triggered. Gamepad navigation has already
+    // been converted to press/repeat pulses by update(), so a held stick or
+    // d-pad cannot advance the cursor every render frame.
+    const bool up   = input.menu_up()    || pad_nav_up_pulse_;
+    const bool down = input.menu_down()  || pad_nav_down_pulse_;
     if (up) {
         selected_index_ = (selected_index_ - 1 + static_cast<int>(entries.size()))
                           % static_cast<int>(entries.size());
@@ -589,8 +589,8 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
     // 0 does nothing. This matches the platform-fighter norm
     // and matches what the user expects from a volume slider.
     if (state_ == State::kSettings && settings_) {
-        const bool left  = input.menu_left()  || pad.nav_left();
-        const bool right = input.menu_right() || pad.nav_right();
+        const bool left  = input.menu_left()  || pad_nav_left_pulse_;
+        const bool right = input.menu_right() || pad_nav_right_pulse_;
         if (left || right) {
             const int delta = right ? +10 : -10;
             bool changed = false;
@@ -646,6 +646,40 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
 Menu::State Menu::update(const InputManager& input, const Gamepad& pad,
                          Audio& audio) {
     ++title_pulse_ticks_;
+
+    // A navigation tap moves exactly one item. Holding a direction starts
+    // repeat only after 20 fixed UI frames, then repeats every 7 frames.
+    // The analog threshold uses hysteresis (0.60 to engage / 0.30 to release)
+    // so stick noise around the boundary cannot generate several false taps.
+    const auto navigation_pulse = [](bool digital_held, float axis,
+                                     int& held_ticks, bool negative) {
+        constexpr int kRepeatDelayTicks = 20;
+        constexpr int kRepeatIntervalTicks = 7;
+        const bool was_held = held_ticks > 0;
+        const bool stick_held = negative
+            ? axis < (was_held ? -0.30f : -0.60f)
+            : axis > (was_held ?  0.30f :  0.60f);
+        const bool active = digital_held || stick_held;
+        const bool pulse = active
+            && (held_ticks == 0
+                || (held_ticks >= kRepeatDelayTicks
+                    && (held_ticks - kRepeatDelayTicks) % kRepeatIntervalTicks == 0));
+        held_ticks = active ? held_ticks + 1 : 0;
+        return pulse;
+    };
+
+    pad_nav_up_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_UP), pad.left_stick_y(),
+        pad_nav_up_held_ticks_, true);
+    pad_nav_down_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_DOWN), pad.left_stick_y(),
+        pad_nav_down_held_ticks_, false);
+    pad_nav_left_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_LEFT), pad.left_stick_x(),
+        pad_nav_left_held_ticks_, true);
+    pad_nav_right_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), pad.left_stick_x(),
+        pad_nav_right_held_ticks_, false);
 
     // The play state is dormant: input still flows to App (which
     // pumps it into Match), the menu just doesn't react.

@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | ENGINEERING IN PROGRESS — primary controller wiring, run mapping, variable-height jump and left-edge AI recovery are being fixed. G2/D-002 remains CLOSED; manual acceptance is rejected/pending. Do not create the phase-done tag. |
+| Status | ENGINEERING COMPLETE — OWNER MOVEMENT-FEEL ACCEPTANCE PENDING. Candidate 30888d5 passes 49/49 native tests on Linux and Windows plus the full D-002 parity matrix. Manual acceptance is not complete; keep P2 OPEN and do not create the phase-done tag. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | Tester 1's partial results and source-audit gaps are recorded in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md). Run/run-speed input mapping, short-hop implementation, and controller gameplay wiring need resolution or explicit scope decisions. Tester 2 and reproducible observations remain pending. D-002 is closed using the verified constrained-binary64 implementation; Q16.16 was superseded by cross-platform evidence. Four-player contention is explicitly deferred to P8. |
+| Open questions | Tester 1's partial manual issues are recorded in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); new observations and dispositions are recorded in [live playtest triage](../evidence/2026-12-03-live-playtest-triage.md). Engineering gaps for run mapping, short-hop and gamepad-to-Match input are implemented and pass native regression tests. Tester 2 and reproducible movement-feel sign-off remain pending. D-002 is closed using verified constrained-binary64 evidence. Four-player contention is deferred to P8. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
@@ -41,29 +41,32 @@ This list describes source implementation, not proof that every platform or ever
 
 ## G2 verification evidence
 
-- Latest verified code commit: `9554748347ae4db9888d86f4c6ab5c90d432ffde`.
-- CI run [#47124371425](https://github.com/omarbt2/ember-clash/actions/runs/47124371425) completed successfully:
-  - Linux Release build and regression suites: 46/46.
-  - Windows Release build and regression suites: 46/46.
-  - WebAssembly Release build and Node replay variants: PASS.
-  - Production Bible consistency: PASS.
-  - Fighter art pipeline validation: PASS.
-  - D-002 cross-platform parity: `D002_CROSS_PLATFORM=PASS TICKS=100000 TRACES=9 PLATFORMS=3 OPTIMIZATIONS=3`.
-- All nine traces (Linux/GCC, Windows/MSVC, WebAssembly/Node × Release/O0/O2) contain exactly 100,000 tick hashes. Independent comparison of every tick across all nine artifacts found zero mismatches. Shared final state hash: `428c40054b203a7a`; shared replay digest: `70defd8f023a13b2`.
+- Latest verified candidate before the current menu-navigation patch: `30888d5eeb26a27a2ecc12ed5a340adf6306f09a`.
+- CI run [#47150069267](https://github.com/omarbt2/ember-clash/actions/runs/47150069267) completed successfully:
+  - Linux Release CTest: 49/49.
+  - Windows Release CTest: 49/49.
+  - WebAssembly Release build: PASS.
+  - Production Bible consistency and fighter art pipeline: PASS.
+  - D-002 parity: `D002_CROSS_PLATFORM=PASS TICKS=100000 TRACES=9 PLATFORMS=3 OPTIMIZATIONS=3`.
+- All nine traces (Linux/GCC, Windows/MSVC, WebAssembly/Node × Release/O0/O2) contain exactly 100,000 hashes. Every tick matched across all nine traces; shared final state hash: `1def963b294d7f6d`.
+- Menu controller navigation was found to repeat once per render frame because `Menu::navigate()` consumed held gamepad direction predicates. A delayed-repeat/hysteresis fix and a dedicated regression test are being added as a P9 UI correction; this does not reopen P2 physics engineering.
 - The initial Windows tick-146 and WebAssembly tick-158 divergences are gone. The fix uses a canonical 0–90 degree sine lookup reflected across quadrants, vector dot/cross DI clamping, strict FP compilation already enforced by CMake, and canonical line-ending content hashing.
 - Full run and artifact details are recorded in [p2-d002-cross-platform-determinism-2026-12-03.md](../evidence/p2-d002-cross-platform-determinism-2026-12-03.md).
 - D-002's earlier Q16.16 requirement is superseded by this verified deterministic constrained-float implementation. This avoids a broad numeric-type migration while meeting the cross-platform replay acceptance criterion. The decision and evidence are updated in [27_DECISION_LOG.md](../27_DECISION_LOG.md).
 
-**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. This closes D-002 only; it does not close the movement/input acceptance work. Tester 1 has submitted a partial record with seven ISSUE selections, and source review has identified missing run mapping, short-hop support, and controller fighter input. Tester 2 remains pending. P2 must stay open until these implementation/scope gaps are resolved and both testers complete the acceptance record.
+**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. This closes D-002 only. The engineering input/movement foundations (run mapping, variable-height jump and primary gamepad-to-Match sampling) are now implemented and pass native regression tests. Tester 1's reported issues remain historical reports until reproduced on the current build; current owner feedback again raises drop-through/control feel and overall movement feel. Tester 2 remains pending. P2 must stay open until those reports are retested or fixed and both testers complete the acceptance record.
 
-## Remaining engineering work
+## Remaining P2 owner-acceptance work
 
-1. Integrate the primary SDL gamepad into the live P1 InputFrame path; the earlier code sent keyboard-only input to Match.
-2. Add held-jump input so releasing during the initial ascent creates a short hop without cutting double-jump, hitstun or special-move trajectories.
-3. Map run intent to Left Ctrl and gamepad left-stick click while preserving Shift for smash attacks.
-4. Fix AI off-stage detection symmetrically so it can recover beyond either horizontal stage edge.
-5. Add headless integration tests for gamepad sampling, variable-height jumping and left/right AI recovery. Re-run native/WASM CI and preserve the D-002 gate.
-6. Complete Tester 2's independent acceptance session, then repeat failed Tester 1 cases against the exact candidate commit.
+The engineering source gaps previously listed here are implemented on the current candidate; they must not be reported as still missing. Remaining work is human acceptance and any defects reproduced by that acceptance:
+
+1. Retest one-way drop-through on an elevated platform with the exact shipped keyboard/gamepad mapping; confirm the player can deliberately drop once and that jump input remains available.
+2. Measure ground acceleration, braking, run speed, jump height, short-hop, double-jump, jump buffer and coyote time. Record exact reproduction and build SHA for every ISSUE.
+3. Test neutral air steering separately from hitstun DI; do not treat them as the same mechanic.
+4. Test fast-fall, ledge hang/climb/jump/drop and all four blast-zone sides.
+5. Complete the second independent tester session and capture device/OS/stage/fighter metadata.
+
+The newly observed menu-navigation overshoot is a P9 UI defect, not a P2 physics defect; it is recorded in [live playtest triage](../evidence/2026-12-03-live-playtest-triage.md) and fixed in a separate UI patch. The AI edge-stall report is assigned to P6 AI follow-up; promote it to a P4 blocker if it prevents a fair owner playtest.
 
 No Q16.16 migration is currently required: D-002's replacement implementation has passed the complete per-tick platform/optimization matrix. Revisit this decision if another supported compiler/architecture or an expanded replay corpus exposes a divergence.
 
@@ -84,11 +87,11 @@ The session is rejected, not accepted. Tester 1's partial results are documented
 - [x] First-release two-slot 1v1 input scope is reconciled with the code.
 - [x] SDL-free InputFrame simulation boundary implemented.
 - [x] Movement, collision, DI, tech, ledge and snapshot/restore foundations implemented with focused tests.
-- [x] Native Linux/Windows Release test baseline has passed 46/46 CTest suites on the earlier verified CI run.
+- [x] Native Linux/Windows Release CTest suites pass 49/49 on candidate 30888d5 (CI #47150069267).
 - [x] D-002 deterministic numeric path passes all nine Release/O0/O2 traces across Linux/Windows/WebAssembly for 100,000 ticks each, compared at every tick.
 - [x] Current replay diagnostics complete successfully on all three platforms.
-- [x] Native Linux and Windows Release builds and all 46 CTest suites pass; WebAssembly Release build and Node replay variants pass.
-- [ ] Tester 1 issues are triaged and the confirmed implementation gaps are fixed or explicitly re-scoped.
+- [x] Native Linux and Windows Release builds and all 49 CTest suites pass; WebAssembly Release and Node replay variants pass.
+- [ ] Tester 1's new drop-through and movement-feel reports are retested on the exact current build; reproduced defects are fixed or explicitly re-scoped.
 - [ ] Tester 1 completes all cases with reproducible notes and build/environment metadata.
 - [ ] Tester 2 completes all cases independently.
 - [ ] Both testers and owner record acceptance sign-off.

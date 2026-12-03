@@ -236,9 +236,8 @@ private:
     // never owns a copy.
     Settings* settings_{nullptr};
 
-    // Cached button-press detection. The menu's navigate() reads
-    // menu_up / menu_down from the input manager, which are
-    // already edge-triggered; no extra debounce is needed.
+    // Keyboard navigation predicates are edge-triggered. Gamepad direction
+    // pulses are sampled centrally by update() with hysteresis and delayed repeat.
 
     // Tick counter for the title-screen pulse animation.
     int  title_pulse_ticks_{0};
