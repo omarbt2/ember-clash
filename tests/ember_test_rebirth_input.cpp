@@ -57,7 +57,7 @@ int main() {
     // 0) Regression: keycodes >= 512 (arrows, keypad, shift...) must not alias.
     {
         const SDL_Keycode ks[] = {SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_KP_0, SDLK_KP_1,
-                                  SDLK_KP_4, SDLK_KP_8, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LCTRL,
+                                  SDLK_KP_4, SDLK_KP_8, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LCTRL, SDLK_RCTRL,
                                   SDLK_A, SDLK_SPACE, SDLK_RETURN, SDLK_ESCAPE};
         const int n = static_cast<int>(sizeof(ks) / sizeof(ks[0]));
         bool distinct = true, roundtrip = true;
@@ -188,6 +188,10 @@ int main() {
         check(InputMap::sample(r.in, 0).motion.run_held
               && !InputMap::sample(r.in, 1).motion.run_held,
               "P1 run binding is rebindable and isolated from P2");
+        r.in.clear_for_test();
+        r.in.set_held_for_test(SDLK_RCTRL, true);
+        check(InputMap::sample(r.in, 0).motion.run_held,
+              "legacy Right Ctrl run shortcut remains active before rebinding");
         r.in.clear_for_test();
         r.in.set_held_for_test(p2.special, true);
         auto c = InputMap::sample(r.in, 0);
