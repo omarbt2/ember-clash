@@ -265,7 +265,7 @@ jobs:
               "Windows/MSVC": Path("d002/windows/d002-windows.txt"),
               "WebAssembly/Node": Path("d002/wasm/d002-wasm.txt"),
           }
-          pattern = re.compile(r"^D002_TICK_HASH=(\\d+):([0-9a-f]{16})$")
+          pattern = re.compile(r"^D002_TICK_HASH=(\d+):([0-9a-f]{16})$")
           traces = {}
           for name, path in paths.items():
               if not path.is_file():
