@@ -38,6 +38,7 @@ KeyBindings& bindings_storage(int player_index) {
         b.shield     = SDLK_KP_5;
         b.dodge      = SDLK_KP_6;
         b.surge      = SDLK_KP_7;
+        b.run        = SDLK_RCTRL;
         return b;
     }();
     return player_index == 0 ? p1 : p2;
@@ -120,7 +121,7 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     }
     s.motion.fast_fall_held = input.held(b.fast_fall);
     s.motion.up_held        = input.held(b.up);
-    s.motion.run_held = input.held(SDLK_LCTRL) || input.held(SDLK_RCTRL);
+    s.motion.run_held = input.held(b.run);
 
     s.combat.grab_pressed    = input.pressed(b.jab) && input.held(b.shield);
     s.combat.jab_pressed     = input.pressed(b.jab) && !s.combat.grab_pressed;
