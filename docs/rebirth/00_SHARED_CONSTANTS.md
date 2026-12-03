@@ -31,7 +31,7 @@ Changing a value here requires updating \`tools/check_rebirth_docs.py\` expectat
 | SC-11 | Release targets | Windows x64, Linux x64, WebAssembly | CONFIRMED targets; native build/test evidence exists on Linux and Windows; WebAssembly build/replay parity must pass before its release target is certified |
 | SC-12 | Content file format | JSON, schema in 19_DATA_AND_CONTENT_SCHEMA.md; validated data plus bounded C++ hooks | CONFIRMED; move catalog loader/schema tests and P3 move content checks |
 | SC-13 | Reference hardware (target) | 4-core 2018-era CPU (e.g. i5-8400 class), integrated GPU (Intel UHD 630 class), 8 GB RAM | PROPOSED performance target; no reference-machine measurements yet |
-| SC-14 | Frame budget | 16.67 ms total; sim tick <= 1.5 ms at 4-player future capacity; render <= 8 ms | PROPOSED targets, unmeasured; benchmark in P14, and P8 must profile four-player before enabling it |
+| SC-14 | Frame budget | 16.67 ms total; sim tick <= 1.5 ms at future expansion capacity; render <= 8 ms | PROPOSED targets, unmeasured; benchmark in P14, and P8 must profile four-player before enabling it |
 | SC-15 | Rollback window (online) | max 8 frames, input delay 2 frames default | DEFERRED to P12; no online rollback release promise yet |
 | SC-16 | Ranked eligibility | Ranked online is NOT in the first release; see 16 and 25 | CONFIRMED; ranked is post-launch P13 |
 
