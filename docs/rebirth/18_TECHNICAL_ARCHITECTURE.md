@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 03, 04, 16, 19, 20 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -16,7 +16,7 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 
 Stays C++20 + SDL3 + CMake + CTest (no engine change warranted; evidence: build clean, 14/14 tests, SDL-free simulation largely separable).
 ## 1. Layers and boundaries
-`Core` (app, clock, config, logging) -> `Sim` (Physics, World/Arena, Gameplay/Fighter/Attack/Match, AI) with **no SDL includes** (today `InputMap.h` leaks `SDL_Keycode` - fix in P2 by moving key bindings to `Input/`) -> `Net` (new; depends on Sim snapshot only) -> `Presentation` (Graphics, Audio, UI; read-only views of sim state). Data flow: devices -> InputManager -> per-slot `InputFrame` (bitfield of SC-6 actions) -> Match::step(inputs) -> events -> presentation.
+`Core` (app, clock, config, logging) -> `Sim` (Physics, World/Arena, Gameplay/Fighter/Attack/Match, AI) with **no SDL includes** (the current source still exposes SDL_Keycode through `Gameplay/InputMap.h`; moving to a platform-neutral InputFrame remains a P2 blocker) -> `Net` (new; depends on Sim snapshot only) -> `Presentation` (Graphics, Audio, UI; read-only views of sim state). Data flow: devices -> InputManager -> per-slot `InputFrame` (bitfield of SC-6 actions) -> Match::step(inputs) -> events -> presentation.
 Ownership: Match owns fighters/projectiles/arena by value in `MatchState`; presentation holds const refs.
 Errors: sim returns status codes; asset loading logs and falls back; logging via a small `Log` with levels; configuration centralized in `PhysicsConfig/CombatConfig` replaced by data tables loaded and validated at startup. Save data: JSON settings/profile with version field in user dir (`SDL_GetPrefPath`).
 ## 2. Build
@@ -26,7 +26,7 @@ All sim state transitions (movement, collision, combat, AI decisions, RNG, timer
 ## 4. Numeric decision gate (Q16.16 vs constrained float)
 Q16.16 `int32`: range +-32768 world units (stage <= 4096 px OK), precision 1/65536 px; multiply via int64 with rounding to nearest-even toward zero (define), divide via int64 shift, saturate on overflow (never wrap) - overflow becomes a test failure in debug; angles via lookup tables (1024 entries) for sin/cos, no `std::sin` in sim; collision uses integer AABB compare; conversion to float only for rendering. Cost: slight dev friction and tuning in fixed units; speed fine.
 Constrained float: `float` with `-ffp-contract=off`, no x87, no `-ffast-math`, no transcendental functions in sim, identical compiler flags; risk: WASM/ARM differences, compiler updates.
-**Gate (P2):** build a 100,000-tick randomized-input sim replay; run on Linux GCC, Windows MSVC/clang (CI), Emscripten (node). If constrained-float hashes match across all three on 3 builds each and with -O0/-O2, constrained float MAY be accepted; otherwise Q16.16. Fixed-point does not by itself guarantee determinism (still need integer-only ops, defined iteration order, no unordered containers, identical seeds). Decision recorded in D-002. Local partial evidence (Linux GCC/Clang, -O0/-O2, `-ffp-contract=off`, digest `3c7689ffdc9e9abb`) is recorded in [D-002 probe evidence](evidence/d002-constrained-float-probe-2026-11-26.md); Windows/WASM and multi-build checks remain open.
+**Gate (P2):** build a 100,000-tick randomized-input sim replay; run on Linux GCC, Windows MSVC/clang (CI), Emscripten (node). If constrained-float hashes match across all three on 3 builds each and with -O0/-O2, constrained float MAY be accepted; otherwise Q16.16. Fixed-point does not by itself guarantee determinism (still need integer-only ops, defined iteration order, no unordered containers, identical seeds). Decision recorded in D-002. Local partial evidence (Linux GCC/Clang, -O0/-O2, `-ffp-contract=off`, digest `3c7689ffdc9e9abb`) is recorded in [D-002 probe evidence](evidence/d002-constrained-float-probe-2026-11-26.md); Current Linux/Windows CI and WebAssembly Release build pass, but CI does not run the 100,000-tick replay on WASM/Node, compare a shared digest across platforms, or repeat the prescribed multi-build/-O0/-O2 matrix; D-002 remains OPEN.
 ## 5. Hash
 Replace the float-cast `state_hash` by FNV-1a/xxhash over the serialized POD snapshot (integer fields only, defined byte order, padding zeroed).
 ## 6. `MatchState` snapshot contents (POD, trivially copyable, fixed arrays)

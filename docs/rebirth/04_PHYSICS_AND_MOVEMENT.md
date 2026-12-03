@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 03, 18, 21 |
-| Revision date | 2026-11-26 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -17,7 +17,7 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 ## 1. Implementation checkpoint (PARTIALLY VERIFIED)
 Constants in `PhysicsConfig.h` are authored per 60 Hz tick (kWalkSpeed 6.0 px/tick, gravity, air control factor). Positions/velocities remain floating point; the numeric representation decision D-002 is still open. `step_motion` is a pure function of state, intent and tuning, and no longer accepts `dt` in the current local continuation work. Two jumps, jump buffer, coyote time, run/dash and drop-through foundations are present. Four-sided blast zones are now represented as arena data, and platform motion uses bounded substeps (maximum 16 px per substep) to prevent high-speed tunnelling.
 
-DI, buffered landing tech, and main-stage ledge recovery now have a local implementation with focused GCC/Clang headless coverage; official SDL3 build and feel tuning remain unverified. DI is constrained to a 15-degree window and may not increase the downward component. Tech uses a shield press buffered for eight ticks. Ledge grabs require inward facing and grant 40 ticks of invulnerability once per airtime. See [P2 recovery and snapshot evidence](evidence/p2-di-tech-ledge-snapshot-2026-11-26.md) and [P2 fixed-step and collision evidence](evidence/p2-fixed-step-and-collision-recheck-2026-11-26.md).
+DI, buffered landing tech, and main-stage ledge recovery now have a local implementation with focused GCC/Clang headless coverage; full SDL3-backed Linux/Windows Release build and CTest now pass in CI; movement feel remains unverified. DI is constrained to a 15-degree window and may not increase the downward component. Tech uses a shield press buffered for eight ticks. Ledge grabs require inward facing and grant 40 ticks of invulnerability once per airtime. See [P2 recovery and snapshot evidence](evidence/p2-di-tech-ledge-snapshot-2026-11-26.md) and [P2 fixed-step and collision evidence](evidence/p2-fixed-step-and-collision-recheck-2026-11-26.md).
 
 ## 2. Time model and the dt question (answers Correction C1)
 - World unit = 1 px at logical 1280x720 [SC-8]. Tick = 1/60 s [SC-1].
@@ -52,3 +52,8 @@ Sim state numeric type is decided by the gate in 18 section 4 (Q16.16 vs constra
 
 ## 5. Acceptance (P2)
 All mechanics above have tests; replay equivalence proof (section 2); determinism gate result recorded; feel session notes with 2 testers.
+
+
+## Current P2 gate status — 2026-12-03
+
+The old SDL3 FetchContent blocker is superseded for the current branch: [CI #47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux and Windows Release CTest 46/46 and the WebAssembly Release build. P2 remains OPEN for D-001 owner approval; D-002 100,000-tick Linux/Windows/WASM-Node determinism; D-003 snapshot-contract approval; SDL-free InputFrame/four-fighter scope reconciliation; four-player ledge contention; and a dated two-tester movement-feel session. Current CI does not run the required WASM replay/hash-parity gate.
