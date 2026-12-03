@@ -63,7 +63,7 @@ This list describes source implementation, not proof that every platform or ever
 
 ## Explicit P2 non-goals / deferred work
 
-- Four-player simultaneous matches and four-player ledge contention are deferred to P8. P2's frozen first-release model has two active fighter slots.
+- Four-player simultaneous matches and four-player ledge contention are outside first-release scope. Any future expansion requires an owner-approved scope decision. P2's frozen first-release model has two active fighter slots.
 - Network rollback protocol, save-game serialization and cross-version replay-file compatibility belong to P12/P14. The current snapshot is an internal simulation value.
 - Moving platforms and wall jumps remain outside the first-release movement rules unless a later decision changes scope.
 
