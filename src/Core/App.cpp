@@ -721,6 +721,9 @@ void App::shutdown() {
     match_.reset();
     menu_.reset();
     audio_.reset();
+    // Haptics holds a non-owning pointer to P1's Gamepad. Stop and
+    // destroy it before either controller handle is released.
+    haptics_.reset();
     gamepad_p2_.reset();
     gamepad_.reset();
     renderer_.reset();
