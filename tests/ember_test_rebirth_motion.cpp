@@ -55,7 +55,7 @@ int main() {
     MotionResult walk_result = step_motion(on_ground, walk);
     assert(walk_result.velocity.x > 0.0);
     assert(walk_result.velocity.x < physics::kWalkSpeed);
-    MotionResult run_result = on_ground;
+    MotionResult run_result = step_motion(on_ground, run);
     PlayerIntent run = walk;
     run.run_held = true;
     for (int tick = 0; tick < 12; ++tick) {
