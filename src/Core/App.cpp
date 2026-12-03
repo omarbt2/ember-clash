@@ -488,8 +488,10 @@ void App::render() {
         // P17: reset the render scale BEFORE the menu so the
         // menu UI is drawn at the user's selected render_scale
         // (1.0 by default), not the match-zoom 1.3x.
-        renderer_->set_render_scale(
-            static_cast<float>(settings_.render_scale));
+        // Menus are screen-space UI. Never magnify them with the
+        // gameplay camera/render scale; doing so clips settings and control
+        // rows when the user selects a larger world scale.
+        renderer_->set_render_scale(1.0f);
         menu_->render(*renderer_);
     } else if (match_) {
         match_->render(*renderer_);
