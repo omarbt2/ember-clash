@@ -242,7 +242,7 @@ void Menu::rebuild_controls_entries() {
     const auto& p2 = settings_ ? settings_->p2_bindings : defaults.p2_bindings;
 
     controls_entries_.clear();
-    controls_entries_.reserve(32);
+    controls_entries_.reserve(33);
     for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P1 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
