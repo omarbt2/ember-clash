@@ -1,5 +1,11 @@
 # Hitbox Debug Overlay — owner review guide
 
+| Field | Value |
+|---|---|
+| Purpose | Explain how the project owner can inspect the live P3 hitbox geometry using the development overlay. |
+| Status | IMPLEMENTED — F3 overlay passed Linux/Windows/WASM/Docs/Art CI; owner visual review remains pending. |
+| Revision date | 2026-12-03 |
+
 **Source commit:** `c62ea3e595621f864ee222b37ccf46ff6aaaff89`  
 **Verified CI:** [Run #47094222279](https://github.com/omarbt2/ember-clash/actions/runs/47094222279) — SUCCESS.
 
