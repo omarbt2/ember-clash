@@ -61,6 +61,12 @@ int main(int argc, char** argv) {
     bool previous_dodge = false;
     bool previous_surge = false;
     std::uint64_t digest = 14695981039346656037ull;
+    std::string trace_output;
+    if (trace) {
+        trace_output.reserve(static_cast<std::size_t>(kReplayTicks) * 38u);
+        std::printf("D002_INITIAL_STATE_HASH=%016llx\n",
+            static_cast<unsigned long long>(match.state_hash()));
+    }
     for (int tick = 0; tick < kReplayTicks; ++tick) {
         const std::uint32_t a = next_random(rng);
         const std::uint32_t b = next_random(rng);
@@ -120,12 +126,28 @@ int main(int argc, char** argv) {
         previous_surge = surge;
         const std::uint64_t state = match->state_hash();
         if (trace) {
-            std::printf("D002_TICK_HASH=%d:%016llx\n", tick + 1,
+            char line[64]{};
+            const int length = std::snprintf(line, sizeof(line),
+                "D002_TICK_HASH=%d:%016llx\n", tick + 1,
                 static_cast<unsigned long long>(state));
+            if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(line)) {
+                std::fprintf(stderr, "failed to format D-002 trace at tick %d\n", tick + 1);
+                return 4;
+            }
+            trace_output.append(line, static_cast<std::size_t>(length));
         }
         fold_hash(digest, state);
     }
 
+    if (trace && !trace_output.empty()) {
+        const std::size_t written = std::fwrite(
+            trace_output.data(), 1u, trace_output.size(), stdout);
+        if (written != trace_output.size()) {
+            std::fprintf(stderr, "failed to write complete D-002 trace (%zu/%zu bytes)\n",
+                written, trace_output.size());
+            return 5;
+        }
+    }
     std::printf("D002_FLOAT_REPLAY_HASH=%016llx TICKS=%d\n",
         static_cast<unsigned long long>(digest), kReplayTicks);
     return 0;
