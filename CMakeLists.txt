@@ -478,6 +478,50 @@ if(NOT EMSCRIPTEN)
                 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
         endforeach()
 
+        # D-002 compiles the simulation independently at -O0 and -O2 as well
+        # as the normal Release target above (typically -O3). The native replay
+        # variants share the pinned SDL libraries but do not share game objects.
+        foreach(variant IN ITEMS o0 o2)
+            add_library(ember_lib_d002_${variant} STATIC ${EMBER_LIB_SOURCES})
+            target_include_directories(ember_lib_d002_${variant} PUBLIC
+                ${CMAKE_SOURCE_DIR}/src
+            )
+            target_compile_definitions(ember_lib_d002_${variant} PRIVATE
+                EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+            )
+            target_link_libraries(ember_lib_d002_${variant} PUBLIC
+                SDL3::SDL3 SDL3_image::SDL3_image
+            )
+            add_executable(ember_test_d002_float_replay_${variant}
+                tests/ember_test_d002_float_replay.cpp
+            )
+            target_link_libraries(ember_test_d002_float_replay_${variant} PRIVATE
+                ember_lib_d002_${variant}
+            )
+            if(MSVC)
+                target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE /UNDEBUG)
+                if(variant STREQUAL "o0")
+                    target_compile_options(ember_lib_d002_${variant} PRIVATE /Od)
+                    target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE /Od)
+                else()
+                    target_compile_options(ember_lib_d002_${variant} PRIVATE /O2)
+                    target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE /O2)
+                endif()
+            else()
+                target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE -UNDEBUG)
+                if(variant STREQUAL "o0")
+                    target_compile_options(ember_lib_d002_${variant} PRIVATE -O0 -UNDEBUG)
+                    target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE -O0)
+                else()
+                    target_compile_options(ember_lib_d002_${variant} PRIVATE -O2)
+                    target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE -O2)
+                endif()
+            endif()
+            set_target_properties(ember_test_d002_float_replay_${variant} PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+            )
+        endforeach()
+
         # Deterministic AI-vs-AI matchup harness for P4 balance evidence.
         add_executable(ember_matchup_sim tools/matchup_sim/main.cpp)
         target_link_libraries(ember_matchup_sim PRIVATE ember_lib)
@@ -523,6 +567,39 @@ if(EMSCRIPTEN)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
         SUFFIX ".js"
     )
+
+    foreach(variant IN ITEMS o0 o2)
+        add_executable(ember_test_d002_float_replay_${variant}
+            ${EMBER_D002_REPLAY_SOURCES}
+            tests/ember_test_d002_float_replay.cpp
+        )
+        target_include_directories(ember_test_d002_float_replay_${variant} PRIVATE
+            ${CMAKE_SOURCE_DIR}/src
+        )
+        target_compile_definitions(ember_test_d002_float_replay_${variant} PRIVATE
+            EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+        )
+        target_link_libraries(ember_test_d002_float_replay_${variant} PRIVATE
+            SDL3::SDL3 SDL3_image::SDL3_image
+        )
+        if(variant STREQUAL "o0")
+            target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE -O0 -UNDEBUG)
+        else()
+            target_compile_options(ember_test_d002_float_replay_${variant} PRIVATE -O2 -UNDEBUG)
+        endif()
+        target_link_options(ember_test_d002_float_replay_${variant} PRIVATE
+            "-sENVIRONMENT=node"
+            "-sEXIT_RUNTIME=1"
+            "-sALLOW_MEMORY_GROWTH=1"
+            "-sUSE_SDL=3"
+            "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
+            "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/fighters@/assets/data/fighters"
+        )
+        set_target_properties(ember_test_d002_float_replay_${variant} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+            SUFFIX ".js"
+        )
+    endforeach()
 endif()
 
 # -----------------------------------------------------------------------------
