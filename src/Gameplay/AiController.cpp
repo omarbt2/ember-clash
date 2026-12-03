@@ -294,7 +294,8 @@ void AiController::tick_approach(const Fighter& self,
                     return;
                 } else if (opp.armor_active()
                            || opp.state() == Fighter::State::Guard
-                           || choice < 24) {
+                           || choice < (self.fighter_id() == FighterId::KaelenAshforge
+                                            ? 48 : 24)) {
                     // Grab is a core part of both kits. Its authored AABB is
                     // short, so close the last gap before committing and do
                     // not spend the attack cooldown on an out-of-range whiff.

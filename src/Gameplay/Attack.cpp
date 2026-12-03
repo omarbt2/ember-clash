@@ -98,7 +98,7 @@ static const Attack kAttacks[] = {
     // [17] Grab: shield + Jab chord; the target is held briefly and thrown
     // directionally with a follow-up Strong or Special press.
     Attack{ "Grab", 6, 3, 24, true, false, 0, 0, 0, 0.0f, -1.0f,
-            {20.0f, 10.0f, 36.0f, 44.0f} },
+            {20.0f, 10.0f, 42.0f, 44.0f} },
     // Jab string follow-ups mirror the frame-authored JSON moves.
     Attack{ "Jab2", 4, 2, 8, true, false, 3, 5, 12, 0.94f, -0.34f,
             {30.0f, 22.0f, 36.0f, 18.0f} },

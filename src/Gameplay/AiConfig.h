@@ -114,8 +114,8 @@ inline const Difficulty& from_name(std::string_view name) {
 // apparently valid AI commitment into a guaranteed whiff.
 inline constexpr float kJabRangePx   = 14.0f;
 inline constexpr float kFtiltRangePx = 15.0f;
-// The authored Grab AABB extends 8 px beyond the 48 px fighter body.
-// Stay one pixel inside the strict overlap boundary before committing.
+// The authored 42px Grab AABB at x=20 extends 14px beyond the
+// 48px body. Stay one pixel inside the strict overlap boundary.
 inline constexpr float kGrabRangePx  = 13.0f;
 inline constexpr float kNairRangePx  = 70.0f;
 
