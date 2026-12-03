@@ -1862,6 +1862,7 @@ std::uint64_t Match::state_hash_impl(
         mix_bool(motion.move_left);
         mix_bool(motion.move_right);
         mix_bool(motion.jump_pressed);
+        mix_bool(motion.jump_held);
         mix_bool(motion.fast_fall_held);
         mix_bool(motion.up_held);
         mix_bool(motion.run_held);
