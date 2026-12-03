@@ -143,7 +143,10 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
 InputMap::Sample InputMap::sample(const InputManager& input,
                                   const Gamepad& gamepad, int player_index) {
     Sample s = sample(input, player_index);
-    if (!gamepad.has_input()) return s;
+    // A controller is bound to exactly one local player slot. Never let a
+    // caller accidentally route P1's pad through the P2 sampling path (or
+    // vice versa); keyboard bindings remain independently available to both.
+    if (!gamepad.has_input() || gamepad.player_slot() != player_index) return s;
 
     s.motion.move_left = s.motion.move_left
         || gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_LEFT)
