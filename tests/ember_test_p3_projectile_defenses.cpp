@@ -175,5 +175,41 @@ int main() {
         assert(s.traps[0].rehit_ticks[1]==5);
     }
 
+
+    // Dodge is an invulnerability outcome, not a successful contact. A
+    // projectile must remain live and must not start its re-hit timer.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.dodge,true);
+        tick(m,in);
+        assert(m.fighter(1).state()==Fighter::State::Dodge);
+        m.fighter(1).set_dodge_state_for_test(combat::kDodgeInvulnStart, 20, 0);
+        assert(m.fighter(1).dodge_invulnerable());
+        assert(spawn(m)==0);
+        tick(m,in);
+        const auto s=m.capture_state();
+        assert(m.fighter(1).damage_percent()==0);
+        assert(s.projectiles[0].active);
+        assert(s.projectiles[0].rehit_ticks[1]==0);
+    }
+
+    // Traps share Fighter::receive_hit dodge semantics. Unlike a successful
+    // hit, a dodge does not consume the trap's per-target re-hit interval.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.dodge,true);
+        tick(m,in);
+        assert(m.fighter(1).state()==Fighter::State::Dodge);
+        m.fighter(1).set_dodge_state_for_test(combat::kDodgeInvulnStart, 20, 0);
+        assert(m.fighter(1).dodge_invulnerable());
+        assert(m.spawn_trap(0,m.fighter(1).body(),4,90,5,2,12,
+                            40,0,5,1,2,false)==0);
+        tick(m,in);
+        const auto s=m.capture_state();
+        assert(m.fighter(1).damage_percent()==0);
+        assert(s.traps[0].active);
+        assert(s.traps[0].rehit_ticks[1]==0);
+    }
+
     return 0;
 }
