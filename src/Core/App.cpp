@@ -130,16 +130,9 @@ bool App::initialize() {
     // Fighter construction time.
     art::set_color_blind(settings_.color_blind_palette);
 
-    // M13 / M13.1: push the saved P1 and P2 key bindings
-    // into the live InputMap. The InputMap's static storage
-    // starts at the compile-time defaults; without this call
-    // a user who rebinds A to a non-default key would still
-    // see the fighter responding to the old key on the very
-    // first frame. P2 is consumed by the AI in V1.0 so the
-    // remap has no immediate in-game effect, but the AI
-    // controller reads the same KeyBindings storage for
-    // future 2P local mode and the settings file must round-
-    // trip the values regardless.
+    // Push both saved keyboard profiles into InputMap before the
+    // first frame. In local 2P, P1 and P2 use independent bindings;
+    // in Versus CPU, the P2 AI simply overrides its sampled frame.
     InputMap::apply_p1_from_ints(
         settings_.p1_bindings.data(),
         settings_.p1_bindings.size());
