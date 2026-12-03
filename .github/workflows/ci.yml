@@ -62,21 +62,39 @@ jobs:
           SDL_AUDIODRIVER: dummy
         run: ctest --test-dir build --output-on-failure
 
-      - name: Run three independent P4 matchup balance batches
+      - name: Run three independent 300-match P4 balance batches
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: |
           mkdir -p build/reports
           for seed in 123456789 987654321 20261201; do
-            echo "===== P4 MATCHUP SEED: $seed =====" | tee -a build/reports/p4-matchup-3x100.txt
-            ./build/bin/ember_matchup_sim --matches 100 --max-ticks 5400 --seed "$seed" | tee -a build/reports/p4-matchup-3x100.txt
+            echo "===== P4 MATCHUP SEED: $seed =====" | tee -a build/reports/p4-matchup-3x300.txt
+            ./build/bin/ember_matchup_sim --matches 300 --max-ticks 5400 --seed "$seed" | tee -a build/reports/p4-matchup-3x300.txt
           done
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          report = Path("build/reports/p4-matchup-3x300.txt").read_text(encoding="utf-8")
+          rows = re.findall(r"Kaelen\\s+vs\\s+Torga\\s+\\|\\s+(\\d+)-(\\d+)-(\\d+)", report)
+          if len(rows) != 3:
+              raise SystemExit(f"expected 3 matchup result rows, found {len(rows)}")
+          kaelen = sum(int(row[0]) for row in rows)
+          torga = sum(int(row[1]) for row in rows)
+          draws = sum(int(row[2]) for row in rows)
+          decided = kaelen + torga
+          rate = 100.0 * kaelen / decided if decided else 0.0
+          print(f"AGGREGATE P4 BALANCE: Kaelen={kaelen} Torga={torga} draws={draws} "
+                f"Kaelen win rate={rate:.2f}% over {decided} decided matches")
+          if not 40.0 <= rate <= 60.0:
+              raise SystemExit("aggregate P4 matchup rate is outside the 40-60% acceptance band")
+          PY
       - name: Upload P4 matchup balance evidence
         uses: actions/upload-artifact@v4
         with:
-          name: ember-clash-p4-matchup-3x100
-          path: build/reports/p4-matchup-3x100.txt
+          name: ember-clash-p4-matchup-3x300
+          path: build/reports/p4-matchup-3x300.txt
           if-no-files-found: error
 
   windows-msvc:
