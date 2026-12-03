@@ -32,7 +32,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-With Ninja (single-config), the executable is `build\bin\EmberClash.exe (Ninja) or `build\bin\Release\EmberClash.exe` (Visual Studio)`. With Visual Studio (multi-config), use `build\bin\Release\EmberClash.exe`.
+With Ninja (single-config), the executable is \`build\bin\EmberClash.exe\`. With Visual Studio (multi-config), use \`build\bin\Release\EmberClash.exe\`.
 
 ## Build with Visual Studio
 
@@ -51,11 +51,17 @@ cmake --build build --parallel
 
 ## Run
 
-On Windows:
+On Windows with Ninja:
 
-```bat
+\`\`\`bat
 build\bin\EmberClash.exe
-```
+\`\`\`
+
+For Visual Studio Release:
+
+\`\`\`bat
+build\bin\Release\EmberClash.exe
+\`\`\`
 
 The default match is a human player against the computer opponent. Keyboard controls are shown below.
 
