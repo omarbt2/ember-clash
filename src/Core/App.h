@@ -88,6 +88,7 @@ private:
     bool                          settings_dirty_{false};
     bool                          local_two_player_{false};
     bool                          free_training_{false};
+    bool                          hitbox_debug_overlay_{false};
     int                           settings_flush_ticks_{0};
 
     bool                          sdl_initialized_{false};

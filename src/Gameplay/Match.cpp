@@ -1331,17 +1331,80 @@ void Match::update(const InputManager& input) {
     if (hit_spark_age_ > 0) --hit_spark_age_;
 }
 
-void Match::render(Renderer& renderer) const {
+void Match::render(Renderer& renderer, bool show_hitbox_debug) const {
     arena_.render(renderer);
     for (int i = 0; i < kFighterCount; ++i) {
         fighters_[i]->render(renderer, live_ticks_);
     }
-    // M6-C: M3's hurtbox debug outline is gone - the hit-spark at the
-    // last_hit_ position now communicates the same info at the moment
-    // the player cares about it. The per-fighter hurtbox still lives in
-    // Fighter::body() and is used by Match's hit resolver, so this is a
-    // render-only cleanup.
-    //
+
+    if (show_hitbox_debug) {
+        // Hurtboxes are the exact fighter AABBs passed to the combat resolver.
+        const config::Color hurtbox_ink{245, 245, 250, 255};
+        const config::Color p1_hitbox_ink{255, 92, 78, 255};
+        const config::Color p2_hitbox_ink{80, 190, 255, 255};
+        const config::Color trap_ink{255, 220, 86, 255};
+        const config::Color projectile_ink{220, 132, 255, 255};
+
+        for (int slot = 0; slot < kFighterCount; ++slot) {
+            const Fighter& fighter = *fighters_[slot];
+            if (fighter.is_dead()) continue;
+
+            const Aabb& hurtbox = fighter.body();
+            renderer.draw_rect_outline(
+                {hurtbox.x, hurtbox.y, hurtbox.w, hurtbox.h}, hurtbox_ink);
+
+            if (fighter.state() != Fighter::State::Attacking) continue;
+            const data::MoveDefinition* move =
+                find_move_for_slot(slot, fighter.current_attack_id());
+            if (move == nullptr) continue;
+
+            const AttackId attack_id = fighter.current_attack_id();
+            const bool kaelen_heat_move =
+                fighter.fighter_id() == FighterId::KaelenAshforge
+                && (attack_id == AttackId::NeutralSpecial
+                    || attack_id == AttackId::SideSpecial
+                    || attack_id == AttackId::UpSpecial
+                    || attack_id == AttackId::DownSpecial);
+            const int available_heat = kaelen_heat_move
+                ? fighter.special_heat_snapshot() : fighter.forge_heat();
+            const auto hitboxes = data::hitboxes_at_tick(
+                *move, fighter.attack_frame(), hurtbox, fighter.facing(),
+                available_heat);
+            const config::Color ink = slot == 0
+                ? p1_hitbox_ink : p2_hitbox_ink;
+
+            for (const data::ActiveHitbox& hitbox : hitboxes) {
+                const Renderer::Rect bounds{
+                    hitbox.bounds.x, hitbox.bounds.y,
+                    hitbox.bounds.w, hitbox.bounds.h};
+                if (hitbox.shape == data::HitboxShape::Circle) {
+                    renderer.draw_circle_outline(bounds, ink);
+                } else {
+                    renderer.draw_rect_outline(bounds, ink);
+                }
+            }
+        }
+
+        // Persistent traps and moving projectiles use their authoritative
+        // current Match-state bounds, not a second debug-only approximation.
+        for (const TrapState& trap : traps_) {
+            if (trap.active) {
+                renderer.draw_rect_outline(
+                    {trap.bounds.x, trap.bounds.y, trap.bounds.w, trap.bounds.h},
+                    trap_ink);
+            }
+        }
+        for (const ProjectileState& projectile : projectiles_) {
+            if (projectile.active) {
+                renderer.draw_rect_outline(
+                    {projectile.bounds.x, projectile.bounds.y,
+                     projectile.bounds.w, projectile.bounds.h},
+                    projectile_ink);
+            }
+        }
+    }
+
+    // M5 HUD: per-fighter damage-floats above their heads, then the
     // M5 HUD: per-fighter damage-floats above their heads, then the
     // fighter cards in the top corners.
     for (int i = 0; i < kFighterCount; ++i) {

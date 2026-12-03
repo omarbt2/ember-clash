@@ -120,7 +120,7 @@ public:
     void update(const InputManager& input);
 
     // Draws the arena + fighters + M5 HUD in render-space coordinates.
-    void render(Renderer& renderer) const;
+    void render(Renderer& renderer, bool show_hitbox_debug = false) const;
 
     // For tests and the rematch flow. Resets fighters, the arena, the AI
     // controllers, and the match-flow state.

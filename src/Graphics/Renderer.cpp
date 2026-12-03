@@ -9,6 +9,7 @@
 #include <SDL3_image/SDL_image.h>
 
 #include <array>
+#include <cmath>
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -164,6 +165,34 @@ void Renderer::draw_rect_outline(const Rect& rect, config::Color color) {
     const SDL_FRect sdl_rect = with_offset(rect, view_offset_x_, view_offset_y_);
     set_draw_color(renderer_, color);
     SDL_RenderRect(renderer_, &sdl_rect);
+}
+
+void Renderer::draw_circle_outline(const Rect& bounds, config::Color color) {
+    if (!renderer_ || !std::isfinite(bounds.x) || !std::isfinite(bounds.y)
+        || !std::isfinite(bounds.w) || !std::isfinite(bounds.h)
+        || bounds.w <= 0.0f || bounds.h <= 0.0f
+        || std::fabs(bounds.w - bounds.h) > 0.001f) {
+        return;
+    }
+
+    constexpr int kSegments = 48;
+    constexpr double kTwoPi = 6.28318530717958647692;
+    std::array<SDL_FPoint, static_cast<std::size_t>(kSegments + 1)> points{};
+    const double radius = static_cast<double>(bounds.w) * 0.5;
+    const double center_x = static_cast<double>(bounds.x) + radius
+                          - static_cast<double>(view_offset_x_);
+    const double center_y = static_cast<double>(bounds.y) + radius
+                          - static_cast<double>(view_offset_y_);
+    for (int i = 0; i <= kSegments; ++i) {
+        const double angle = kTwoPi * static_cast<double>(i)
+                           / static_cast<double>(kSegments);
+        points[static_cast<std::size_t>(i)] = SDL_FPoint{
+            static_cast<float>(center_x + std::cos(angle) * radius),
+            static_cast<float>(center_y + std::sin(angle) * radius),
+        };
+    }
+    set_draw_color(renderer_, color);
+    SDL_RenderLines(renderer_, points.data(), static_cast<int>(points.size()));
 }
 
 void Renderer::draw_sprite(const Sprite& sprite,

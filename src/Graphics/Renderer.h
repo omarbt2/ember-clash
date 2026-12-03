@@ -50,6 +50,10 @@ public:
     // Draws a 1-pixel-thick rectangle outline.
     void draw_rect_outline(const Rect& rect, config::Color color);
 
+    // Draws a true circle outline from its bounding square; used by the
+    // authoritative JSON hitbox debug overlay.
+    void draw_circle_outline(const Rect& bounds, config::Color color);
+
     // Blits a Sprite (procedural 64x64 RGBA) into the destination rect.
     // The texture is uploaded lazily and cached by Sprite identity so the
     // cost is amortized to a single SDL_UpdateTexture per Sprite per App

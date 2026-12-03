@@ -222,6 +222,15 @@ void App::update() {
         ? match_->last_hit_position_for_test().valid
         : false;
 
+    // F3 is a render-only development aid. It never changes simulation state
+    // or consumes any gameplay binding.
+    if (input_ && input_->pressed(SDLK_F3)) {
+        hitbox_debug_overlay_ = !hitbox_debug_overlay_;
+        Logger::info(hitbox_debug_overlay_
+            ? "Hitbox debug overlay enabled (F3)."
+            : "Hitbox debug overlay disabled (F3).");
+    }
+
     // Capture this before the menu consumes Escape/Start: when the user
     // resumes from a paused screen, the menu may transition back to kPlay
     // during update(). That same key edge must not immediately pause again.
@@ -466,7 +475,7 @@ void App::render() {
             // HUD in a single call, so the zoom above applies to
             // all of them. The menu (which is screen-space and
             // would look wrong at 1.3x) is reset to 1.0 below.
-            match_->render(*renderer_);
+            match_->render(*renderer_, hitbox_debug_overlay_);
             flush_animation_events();
         }
         // P17: reset the render scale BEFORE the menu so the
