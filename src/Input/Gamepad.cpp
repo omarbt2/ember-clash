@@ -67,32 +67,33 @@ void Gamepad::close() {
 }
 
 void Gamepad::update(const InputManager&) {
+void Gamepad::update(const InputManager& input) {
     axis_lx_ = 0;
     axis_ly_ = 0;
     axis_lt_ = 0;
     axis_rt_ = 0;
 
-    // Assign controllers by their current SDL enumeration order: slot 0
-    // drives P1, slot 1 drives P2. Querying the full device list also handles
-    // controllers connected before startup and hot-plug changes without
-    // opening the same first controller twice.
-    int count = 0;
-    SDL_JoystickID* ids = SDL_GetGamepads(&count);
-    bool current_device_present = false;
-    if (gamepad_) {
-        for (int i = 0; ids && i < count; ++i) {
-            if (ids[i] == instance_id_) {
-                current_device_present = true;
-                break;
+    // Re-enumerate only at startup or on a hot-plug event. Both player
+    // slots use the same ordered device list, so a disconnected first pad
+    // cannot leave the second pad duplicated across P1 and P2.
+    const bool refresh_devices = !device_list_initialized_
+        || input.gamepad_added_count() > 0
+        || input.gamepad_removed_count() > 0;
+    if (refresh_devices) {
+        int count = 0;
+        SDL_JoystickID* ids = SDL_GetGamepads(&count);
+        if (ids || count == 0) {
+            if (gamepad_
+                && (player_slot_ >= count || ids[player_slot_] != instance_id_)) {
+                close();
             }
+            if (!gamepad_ && ids && player_slot_ < count) {
+                open_device(static_cast<std::int32_t>(ids[player_slot_]));
+            }
+            device_list_initialized_ = true;
         }
-        if (!current_device_present) close();
+        if (ids) SDL_free(ids);
     }
-    if (!gamepad_ && ids && player_slot_ < count) {
-        open_device(static_cast<std::int32_t>(ids[player_slot_]));
-    }
-    if (ids) SDL_free(ids);
-
     if (!gamepad_) return;
     for (int i = 0; i < kMaxButtons; ++i) {
         current_[i].poll(SDL_GetGamepadButton(
