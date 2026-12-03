@@ -2,6 +2,7 @@
 #include "Gameplay/Match.h"
 
 #include "Core/Config.h"
+#include "Core/DeterministicMath.h"
 #include "Core/Logger.h"
 #include "Gameplay/AiController.h"
 #include "Gameplay/Attack.h"
@@ -85,10 +86,9 @@ Fighter::HitOutcome apply_attack(Fighter& attacker, Fighter& target,
                     * static_cast<double>(effective_heat_percent) / 100.0;
 
     // Content angle convention: degrees, 0 = forward, 90 = upward, 270 = downward.
-    const double radians = static_cast<double>(hitbox.angle % 360)
-                        * 3.14159265358979323846 / 180.0;
-    const double sx = std::cos(radians) * static_cast<double>(attacker_facing);
-    const double sy = -std::sin(radians);
+    const math::SinCos direction = math::sin_cos_degrees(hitbox.angle);
+    const double sx = direction.cos * static_cast<double>(attacker_facing);
+    const double sy = -direction.sin;
     const double mag = std::sqrt(sx * sx + sy * sy);
     const double nx  = (mag > 1e-6) ? sx / mag : sx;
     const double ny  = (mag > 1e-6) ? sy / mag : sy;
@@ -633,8 +633,7 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
             trap_hitbox.base_knockback = trap.base_knockback;
             trap_hitbox.knockback_scale = trap.knockback_scale;
             trap_hitbox.hitstun = trap.hitstun;
-            const double radians = static_cast<double>(trap.angle)
-                * 3.14159265358979323846 / 180.0;
+            const math::SinCos trap_direction = math::sin_cos_degrees(trap.angle);
             for (int target_index = 0; target_index < kFighterCount; ++target_index) {
                 if (target_index == trap.owner_index
                     || (trap.target_mask & (1 << target_index)) == 0) continue;
@@ -653,8 +652,8 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
                     * (100.0 / static_cast<double>(target.profile().weight));
                 const double direction = target.body().x + target.body().w * 0.5
                                        >= trap.bounds.x + trap.bounds.w * 0.5 ? 1.0 : -1.0;
-                const Vec2 launch{std::cos(radians) * direction * kb,
-                                  -std::sin(radians) * kb};
+                const Vec2 launch{trap_direction.cos * direction * kb,
+                                  -trap_direction.sin * kb};
                 const Fighter::HitOutcome outcome = target.receive_hit(
                     trap.damage, launch, trap.hitstun, direction > 0.0 ? 1 : -1);
                 if (outcome == Fighter::HitOutcome::Ignored
@@ -739,8 +738,8 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
                 break;
             }
 
-            const double radians = static_cast<double>(projectile.angle)
-                                 * 3.14159265358979323846 / 180.0;
+            const math::SinCos projectile_direction =
+                math::sin_cos_degrees(projectile.angle);
             const double damage_after_hit = static_cast<double>(
                 target.damage_percent() + projectile.damage);
             const double damage_growth = static_cast<double>(projectile.knockback_scale)
@@ -749,8 +748,8 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
                                       + damage_growth)
                 * (100.0 / static_cast<double>(target.profile().weight));
             const Vec2 launch{
-                std::cos(radians) * knockback,
-                -std::sin(radians) * knockback
+                projectile_direction.cos * knockback,
+                -projectile_direction.sin * knockback
             };
             const Fighter::HitOutcome outcome = target.receive_hit(
                 projectile.damage, launch, projectile.hitstun,
