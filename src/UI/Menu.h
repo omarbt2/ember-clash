@@ -45,7 +45,7 @@ class Audio;
 class Menu {
 public:
     static constexpr int kSettingsBindStartIndex = 11;
-    static constexpr int kSettingsActionsPerPlayer = 13;
+    static constexpr int kSettingsActionsPerPlayer = 14;
     static constexpr int kSettingsRestoreDefaultsIndex =
         kSettingsBindStartIndex + 2 * kSettingsActionsPerPlayer;
     static constexpr int kSettingsBackIndex = kSettingsRestoreDefaultsIndex + 1;
@@ -260,7 +260,7 @@ private:
     //
     // When the user confirms one of the P1/P2 BIND rows in
     // kSettings, the menu transitions to kRemapCapture and
-    // records which slot (0..12, see KeyBindings::kActionCount)
+    // records which slot (0..13, see KeyBindings::kActionCount)
     // is being edited. The next key-down commits the new
     // keycode; ESC cancels. The commit emits Action::kApplyRemap
     // with the slot + keycode so App can write the change back
