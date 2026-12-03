@@ -120,6 +120,8 @@ public:
     }
     void begin_frame_for_test() {
         for (auto& button : current_) button.begin_frame_for_test();
+        left_trigger_state_.begin_frame_for_test();
+        right_trigger_state_.begin_frame_for_test();
     }
     void clear_for_test() {
         for (auto& button : current_) button.reset();
