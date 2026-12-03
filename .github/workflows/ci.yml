@@ -61,16 +61,25 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: ctest --test-dir build --output-on-failure
-      - name: Capture Linux D-002 replay trace
+      - name: Build Linux D-002 optimization variants
+        run: cmake --build build --target ember_test_d002_float_replay_o0 ember_test_d002_float_replay_o2 --parallel 2
+      - name: Capture Linux D-002 replay traces
         run: |
           mkdir -p build/reports
-          ./build/bin/ember_test_d002_float_replay --trace > build/reports/d002-linux.txt
-          tail -n 1 build/reports/d002-linux.txt
-      - name: Upload Linux D-002 replay trace
+          for variant in release o0 o2; do
+            case "$variant" in
+              release) target="ember_test_d002_float_replay" ;;
+              o0) target="ember_test_d002_float_replay_o0" ;;
+              o2) target="ember_test_d002_float_replay_o2" ;;
+            esac
+            "./build/bin/$target" --trace > "build/reports/d002-linux-$variant.txt"
+            tail -n 1 "build/reports/d002-linux-$variant.txt"
+          done
+      - name: Upload Linux D-002 replay traces
         uses: actions/upload-artifact@v4
         with:
           name: ember-clash-d002-linux
-          path: build/reports/d002-linux.txt
+          path: build/reports/d002-linux-*.txt
           if-no-files-found: error
 
       - name: Run three independent 300-match P4 balance batches
@@ -127,18 +136,25 @@ jobs:
         run: cmake --build build --config Release --parallel 2
       - name: Run regression suites
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Capture Windows D-002 replay trace
+      - name: Build Windows D-002 optimization variants
+        run: cmake --build build --config Release --target ember_test_d002_float_replay_o0 ember_test_d002_float_replay_o2 --parallel 2
+      - name: Capture Windows D-002 replay traces
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build/reports | Out-Null
-          & ".\build\bin\Release\ember_test_d002_float_replay.exe" --trace |
-            Out-File -FilePath "build\reports\d002-windows.txt" -Encoding ascii
-          Get-Content "build\reports\d002-windows.txt" -Tail 1
-      - name: Upload Windows D-002 replay trace
+          foreach ($variant in @("release", "o0", "o2")) {
+            $suffix = if ($variant -eq "release") { "" } else { "_$variant" }
+            $target = "ember_test_d002_float_replay$suffix.exe"
+            $output = "build\reports\d002-windows-$variant.txt"
+            & ".\build\bin\Release\$target" --trace | Out-File -FilePath $output -Encoding ascii
+            if ($LASTEXITCODE -ne 0) { throw "D-002 $variant exited with $LASTEXITCODE" }
+            Get-Content $output -Tail 1
+          }
+      - name: Upload Windows D-002 replay traces
         uses: actions/upload-artifact@v4
         with:
           name: ember-clash-d002-windows
-          path: build/reports/d002-windows.txt
+          path: build/reports/d002-windows-*.txt
           if-no-files-found: error
       - name: Package Windows x64 playable build
         shell: pwsh
@@ -204,15 +220,20 @@ jobs:
           -DEMBER_BUILD_TESTS=OFF
       - name: Build WebAssembly
         run: cmake --build build-web --parallel 2
-      - name: Run 100,000-tick D-002 replay under Node
+      - name: Build WebAssembly D-002 optimization variants
+        run: cmake --build build-web --target ember_test_d002_float_replay_o0 ember_test_d002_float_replay_o2 --parallel 2
+      - name: Run 100,000-tick D-002 replay variants under Node
         run: |
-          node build-web/bin/ember_test_d002_float_replay.js --trace > build-web/d002-wasm.txt
-          tail -n 1 build-web/d002-wasm.txt
-      - name: Upload WebAssembly D-002 replay trace
+          mkdir -p build-web/reports
+          for variant in release o0 o2; do
+            node "build-web/bin/ember_test_d002_float_replay$([ "$variant" = "release" ] && echo "" || echo "_$variant").js" --trace > "build-web/reports/d002-wasm-$variant.txt"
+            tail -n 1 "build-web/reports/d002-wasm-$variant.txt"
+          done
+      - name: Upload WebAssembly D-002 replay traces
         uses: actions/upload-artifact@v4
         with:
           name: ember-clash-d002-wasm
-          path: build-web/d002-wasm.txt
+          path: build-web/reports/d002-wasm-*.txt
           if-no-files-found: error
       - name: Verify deploy artifacts
         run: test -s web/EmberClash.js && test -s web/EmberClash.wasm
@@ -283,35 +304,43 @@ jobs:
           import re
           from pathlib import Path
 
-          paths = {
-              "Linux/GCC": Path("d002/linux/d002-linux.txt"),
-              "Windows/MSVC": Path("d002/windows/d002-windows.txt"),
-              "WebAssembly/Node": Path("d002/wasm/d002-wasm.txt"),
+          variants = ("release", "o0", "o2")
+          platforms = {
+              "Linux/GCC": Path("d002/linux"),
+              "Windows/MSVC": Path("d002/windows"),
+              "WebAssembly/Node": Path("d002/wasm"),
           }
           pattern = re.compile(r"^D002_TICK_HASH=(\d+):([0-9a-f]{16})$")
           traces = {}
-          for name, path in paths.items():
-              if not path.is_file():
-                  raise SystemExit(f"missing D-002 trace: {path}")
-              trace = []
-              for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-                  match = pattern.match(line.strip())
-                  if match:
-                      trace.append((int(match.group(1)), match.group(2)))
-              if len(trace) != 100_000:
-                  raise SystemExit(f"{name}: expected 100000 hashes, found {len(trace)}")
-              if trace[-1][0] != 100_000:
-                  raise SystemExit(f"{name}: final tick is {trace[-1][0]}, not 100000")
-              traces[name] = trace
-              print(f"{name}: ticks=100000 final={trace[-1][1]}")
+          for platform, folder in platforms.items():
+              for variant in variants:
+                  name = f"{platform}/{variant}"
+                  path = folder / f"d002-{ {'Linux/GCC':'linux','Windows/MSVC':'windows','WebAssembly/Node':'wasm'}[platform] }-{variant}.txt"
+                  if not path.is_file():
+                      raise SystemExit(f"missing D-002 trace: {path}")
+                  trace = []
+                  for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                      match = pattern.match(line.strip())
+                      if match:
+                          trace.append((int(match.group(1)), match.group(2)))
+                  if len(trace) != 100_000:
+                      raise SystemExit(f"{name}: expected 100000 hashes, found {len(trace)}")
+                  if trace[-1][0] != 100_000:
+                      raise SystemExit(f"{name}: final tick is {trace[-1][0]}, not 100000")
+                  traces[name] = trace
+                  print(f"{name}: ticks=100000 final={trace[-1][1]}")
 
-          reference_name = "Linux/GCC"
+          reference_name = "Linux/GCC/o0"
           reference = traces[reference_name]
           failed = False
           for name, trace in traces.items():
               if name == reference_name:
                   continue
-              for index, (expected, actual) in enumerate(zip(reference, trace)):
+              if len(reference) != len(trace):
+                  print(f"TRACE LENGTH DIVERGENCE {reference_name} vs {name}")
+                  failed = True
+                  continue
+              for expected, actual in zip(reference, trace):
                   if expected != actual:
                       print(
                           f"FIRST DIVERGENCE {reference_name} vs {name}: "
@@ -320,10 +349,7 @@ jobs:
                       )
                       failed = True
                       break
-              if not failed and len(reference) != len(trace):
-                  print(f"TRACE LENGTH DIVERGENCE {reference_name} vs {name}")
-                  failed = True
           if failed:
-              raise SystemExit("D-002 FAIL: cross-platform simulation state diverged")
-          print("D002_CROSS_PLATFORM=PASS TICKS=100000 PLATFORMS=3")
+              raise SystemExit("D-002 FAIL: simulation state diverged across compiler/platform/optimization matrix")
+          print("D002_CROSS_PLATFORM=PASS TICKS=100000 TRACES=9 PLATFORMS=3 OPTIMIZATIONS=3")
           PY
