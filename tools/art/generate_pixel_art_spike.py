@@ -236,6 +236,15 @@ def generate(root: Path) -> None:
     total=sum(len(d) for _,d,*_ in clip_specs); rows=(total+COLS-1)//COLS
     manifest={"version":2,"atlases":[]}; inventory=[]
     for fid in ("kaelen","torga"):
+        # Guard against future refactors silently mapping several attacks to
+        # the same active pose. The visual signature check is deterministic
+        # and deliberately separate from the authoritative hitbox schedule.
+        active_signatures = {
+            frame(fid, move_id, 1).tobytes() for move_id in EXPECTED_MOVE_IDS
+        }
+        if len(active_signatures) != len(EXPECTED_MOVE_IDS):
+            raise ValueError(
+                f"{fid} attack clips do not have distinct active-frame artwork")
         folder=root/"assets"/"fighters"/fid; folder.mkdir(parents=True,exist_ok=True)
         atlas=Image.new("RGBA",(COLS*CELL,rows*CELL),(0,0,0,0)); clips={}; cursor=0
         for name,durations,loop,move_id,event_frame in clip_specs:
