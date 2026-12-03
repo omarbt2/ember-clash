@@ -2,99 +2,96 @@
 
 | Field | Value |
 |---|---|
-| Purpose | Implementation plan for P2. No implementation is done by this document. |
-| Status | OPEN — core movement implementation is present; G2 determinism, owner decisions, scope reconciliation and manual feel acceptance remain incomplete. |
-| Owner | Project owner (omarbt2); drafted by Claude |
-| Depends on | 24_PRODUCTION_ROADMAP.md, P1 |
-| Related | 24, 26 |
+| Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
+| Status | OPEN — movement implementation is substantial; G2 is blocked by cross-platform numeric divergence and the remaining human feel validation. |
+| Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
+| Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
+| Related | 04, 18, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | See 27_DECISION_LOG.md |
+| Open questions | D-002 fixed-point implementation/parity and two-tester movement feel evidence. Four-player contention is explicitly deferred to P8, not an unresolved P2 requirement. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
 ---
 
 ## Objective
-One deterministic time model and complete movement set.
 
-## Local implementation checkpoint (PARTIALLY VERIFIED; DRAFT / owner review still pending)
-The current local continuation work adds a shared 60 Hz fixed-step accumulator for Desktop/Web, latched keyboard/gamepad input edges, dt-free gameplay update APIs and integer-tick respawn/invulnerability/KO-banner timers. It also adds data-driven four-sided blast zones and bounded collision substeps to prevent tunnelling through platforms. The new and existing headless suites pass with GCC 14 and Clang 17, and the 25-suite GCC matrix passes under ASan+UBSan. Full CMake/CTest remains blocked before project compilation by the unavailable SDL3 FetchContent network dependency.
+Build a 60 Hz, dt-free simulation with the complete first-release 1v1 movement set; keep device-specific input outside the simulation; make match state snapshot/restore testable; and prove the selected numeric model with repeatable replay evidence.
 
-The respawn deadline defect has been corrected and regression-tested: the KO tick is not counted as an elapsed wait tick; respawn follows 30 complete ticks. A controlled 20-script replay (37,200 rows) passes the positional/event criteria against equivalent blast-zone rules (0 event mismatches; max position delta 0.0001220701 px < 0.01 px). The separately tested four-sided blast zones intentionally differ from the older lower-only death boundary and remain a feature/rules review item. The originally named `2eeceae` predates intervening P2/P3 code; see [replay evidence](../evidence/p2-fixed-step-and-collision-recheck-2026-11-26.md). D-001 remains PROPOSED pending owner review/sign-off; P2 is still partial because D-001/D-002 review, Windows/WASM parity, official full build/CTest and feel gates remain open.
-A further P2 increment implements one-way elevated platforms and down+jump drop-through. One-way platforms catch descent from above, allow ascent from below, and are ignored only for the initiating drop-through tick; the main floor remains solid. Focused GCC and Clang collision tests and strict Fighter translation-unit compilation pass. See [one-way/drop-through evidence](../evidence/p2-one-way-platforms-and-drop-through-2026-11-26.md).
+## P2 design decisions
 
-The current increment adds airborne directional influence limited to 15 degrees from the original launch vector, an eight-tick shield-edge landing-tech buffer, and inward-facing ledge hang/climb/jump/drop on explicitly grabbable main-stage edges. A first ledge grab per airtime grants 40 ticks of invulnerability. Trivially-copyable Fighter/Match snapshots include DI reference vectors, ledge-use state, AI and training-recorder state. Restore is validated before replacing live state; a headless test verifies restored state hashes and identical next-tick hashes. Focused GCC/Clang tests and the listed existing integration regressions are being rerun after the spec-alignment changes using an SDL3 test shim; full SDL3 CMake/CTest remains unverified. See [DI/tech/ledge/snapshot evidence](../evidence/p2-di-tech-ledge-snapshot-2026-11-26.md). This does not close P2: D-001/D-002 review, full official build/CTest, Windows/WASM hash parity, and feel gates remain open.
+- D-001 is CONFIRMED: 60 Hz fixed ticks, dt-free simulation, integer gameplay timers. KO tick is the start boundary; a 30-tick respawn wait counts the following 30 complete ticks.
+- D-002 is CONFIRMED as a design choice: migrate simulation math to Q16.16. The constrained-float matrix did not match between Linux/GCC and Windows/MSVC even though each platform matched its own Release/O0/O2 builds.
+- D-003 is CONFIRMED for internal state: keep a versioned, fixed-layout, trivially-copyable snapshot and validate it before restore. This is not a save-file or network protocol.
+- First-release match capacity is two active fighter slots (1v1) [SC-2]. Four-player ledge contention is deferred to P8.
 
-## Entry criteria
-Phases complete: P1; owner approval of this phase; baseline commit and CI green (from P2 on). Starting baseline assumption: `dev/rebirth-continue` @ `2eeceae` plus approved prior phases; re-verify by running the build and tests before starting.
+## Implemented scope
 
-## Scope
-D-001 integer ticks, numeric gate D-002, `kMaxFighters`, move InputMap SDL dependency out of sim, blast zones as data, jump buffer, coyote, run/dash, drop-through, ledge, DI, snapshot skeleton, replay recorder, CI Linux+Windows+WASM determinism.
+The source tree contains the following P2 foundations:
 
-## Non-goals
-Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
+1. **Clock and timers:** shared 60 Hz fixed-step accumulator for desktop/web, dt-free simulation update APIs, latched input edges, and integer-tick respawn, invulnerability and KO-banner timers.
+2. **Movement:** grounded acceleration/friction, jump and short-hop behavior, two jumps, jump buffer, coyote time, run/dash, fast-fall, directional air influence and landing tech.
+3. **Stage collision:** four-sided blast zones, bounded collision substeps to prevent tunnelling, one-way elevated platforms and drop-through support.
+4. **Ledge recovery:** grabbable main-stage ledges, inward-facing eligibility, hang/climb/jump/drop, one successful grab per airtime and a bounded invulnerability window.
+5. **Input boundary:** InputFrame is a trivially-copyable, SDL-free value containing movement/combat intents. Match::update(InputFrame[]) is the simulation entry point; MatchInputAdapter translates keyboard/gamepad input outside Match.
+6. **State and replay:** fixed-layout Fighter and Match snapshots include simulation-relevant fighter, AI, trap, projectile and training-recorder state. Restore validation happens before live-state replacement; same-build restore/replay tests compare the restored next-tick hashes.
+7. **Replay diagnostics:** a 100,000-tick randomized input harness records a state hash after every tick on Linux, Windows and WebAssembly/Node, with Release/O0/O2 variants planned in CI.
 
-## Ordered task breakdown
-1. Reconcile/rebaseline the replay source so it isolates D-001 from later P2/P3 code; record the required 20 scripted sequences.
-2. Review and sign off (or revise) the observed 31-vs-30 respawn event-tick difference; only then close D-001.
-3. Implement the numeric gate runner and decide D-002.
-4. Continue the movement integration matrix and feel tuning for DI/tech/ledge; core implementations and focused edge-case tests are present. The production simulation now accepts SDL-free `InputFrame` values; keyboard/gamepad sampling is isolated in `MatchInputAdapter.cpp`. Four-player ledge contention is deferred to the later local-multiplayer gate, not claimed complete. Keep blast-zone/no-tunnel coverage.
-5. Review the POD MatchState + state-hash implementation for cross-platform parity; value snapshots and restore/replay tests are now present, but Windows/WASM hash parity remains open.
-6. Run Linux/Windows/WASM CI and full Release + CTest on real dependencies.
-7. Complete feel session with 2 testers.
-(each task is split into subtasks in the implementing session; list them in the PR description.)
+This list describes source implementation, not proof that every platform or every acceptance gate has passed.
 
-## Expected changed areas / new files
-src/Physics, src/Gameplay (Fighter, Match), src/Core (App loop interpolation), src/Input (key bindings), tests/, CMakeLists
+## G2 verification evidence
 
-## Technical references
-Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
+- The earlier full SDL3-backed CI run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46 and the WebAssembly Release build/artifact check.
+- At commit 3af278c (2026-12-03), the Linux and Windows D-002 jobs each completed three 100,000-tick variants (Release/O0/O2). Each platform was internally consistent across its three optimization variants:
+  - Linux/GCC digest: 808fca5757afd63a.
+  - Windows/MSVC digest: 3daae0fb0a3d0147.
+- Those platform digests differ. The per-tick traces differ at tick 1 (Linux 7a797298dd5aa79d; Windows 45b796def95da8bf). Therefore constrained-float is **not** certified cross-platform.
+- The WebAssembly Release replay produced 637cfdbb4a01c9df, but the O0 Node replay aborted before the O0/O2 matrix completed. The cross-platform comparison job was consequently skipped.
+- A follow-up diagnostic change buffers the per-tick trace into one output write and records a pre-simulation initial-state hash. Its new CI run must complete before the trace-output change can be accepted. This is diagnostic instrumentation only; it does not fix the numeric divergence.
 
-## Estimate and risk
-5-8 FT weeks; see [26](../26_RISK_REGISTER.md).
+**G2 is not closed.** The design decision is Q16.16; the actual migration and matching per-tick replay proof are still required. No tag is permitted until the fixed-point implementation and the complete platform/optimization matrix pass.
 
-## Tests
-Automated: movement/collision/determinism/replay suites. Manual: feel session notes; Windows + WASM runs. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+## Remaining engineering work
+
+1. Introduce a Q16.16 simulation scalar with defined rounding, overflow and saturation behavior; keep conversions to float at presentation/input boundaries only.
+2. Migrate every simulation-relevant position, velocity, collision, movement, knockback, DI and AI distance calculation away from platform-dependent floating-point math. Replace simulation trigonometry with deterministic integer lookup tables or an equivalently specified integer implementation.
+3. Remove floating-point fields from the authoritative simulation state/hash where they can be represented by fixed-point values. Preserve a defined little-endian hash encoding; never hash raw struct memory or padding.
+4. Add boundary/property tests for fixed-point multiply/divide, negative rounding, saturation, overflow and coordinate conversions. Add differential tests for movement, collision and combat at edge values.
+5. Run the exact same deterministic 100,000-tick input sequence on Linux/GCC, Windows/MSVC and WebAssembly/Node using Release/O0/O2. Compare every tick, not only the final digest. Record the first mismatch and fail CI on any mismatch.
+6. Keep full native Release build and all CTest suites green; verify the WebAssembly replay and artifact build as well.
+7. Complete the two-tester movement-feel session described below and record the date, build commit, hardware, tester observations and any accepted tuning changes.
+
+## Explicit P2 non-goals / deferred work
+
+- Four-player simultaneous matches and four-player ledge contention are deferred to P8. P2's frozen first-release model has two active fighter slots.
+- Network rollback protocol, save-game serialization and cross-version replay-file compatibility belong to P12/P14. The current snapshot is an internal simulation value.
+- Moving platforms and wall jumps remain outside the first-release movement rules unless a later decision changes scope.
+
+## Human movement-feel session (still required)
+
+The session has not been performed or documented. It must include two testers and cover ground acceleration/friction, jump/short-hop height, air control/DI, fast-fall, dash, drop-through, landing tech, ledge recovery and edge/blast-zone behavior. Capture the commit, platform/hardware, controller/keyboard type, any observed inconsistency and specific tuning proposals. Automated CTest cannot substitute for this subjective acceptance evidence.
 
 ## Acceptance checklist
-- [ ] 04 s5 met; hashes equal across 3 platforms (or Q16.16 adopted)
-- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
-- [ ] Docs updated if decisions changed
 
-## Exit criteria / gate
-Gate G2 evidence committed. Git checkpoint: tag `rebirth-phase-P2-done` only after the exit gate passes.
+- [x] 60 Hz fixed-step accumulator and dt-free simulation update path implemented.
+- [x] Respawn deadline convention is defined and regression-tested.
+- [x] First-release two-slot 1v1 input scope is reconciled with the code.
+- [x] SDL-free InputFrame simulation boundary implemented.
+- [x] Movement, collision, DI, tech, ledge and snapshot/restore foundations implemented with focused tests.
+- [x] Native Linux/Windows Release test baseline has passed 46/46 CTest suites on the earlier verified CI run.
+- [ ] Q16.16 migration covers all simulation-relevant numeric operations.
+- [ ] Linux/Windows/WebAssembly per-tick replay parity passes for Release/O0/O2.
+- [ ] Current replay diagnostics complete successfully on all three platforms.
+- [ ] Two-tester movement-feel session is performed and recorded.
+
+## Exit gate
+
+G2 is accepted only when every unchecked engineering item above is complete, all required builds/tests pass on the three platforms, the per-tick deterministic replay matrix is identical, and the movement-feel session is recorded. Until then P2 remains OPEN and must not receive the rebirth-phase-P2-done tag.
 
 ## Rollback / recovery
-Branch per sub-step; baseline tag 2eeceae kept; never force-push; keep previous tags.
+
+Keep the last verified commit and all replay traces. Revert the fixed-point migration in isolated commits if a regression occurs; never force-push or delete the failing trace/evidence. Every numerical change must carry a focused reproducing test.
 
 ## Next phase dependencies
-P3
 
-
-## Current full-build evidence and remaining G2 gate — 2026-12-03
-
-The old SDL3 FetchContent blocker is historical on the current combined branch. [CI #47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46 and the WebAssembly Release build/artifact check.
-
-P2 is still **OPEN**:
-1. D-001's fixed-tick/respawn convention is implemented and tested, but owner sign-off is not recorded.
-2. D-002 remains OPEN. The architecture requires a 100,000-tick randomized replay on Linux, Windows and Emscripten/Node, repeated across builds and optimization levels. Current CI does not perform that complete gate, does not run P2 tests in WASM/Node, and does not compare a shared cross-platform digest.
-3. D-003 snapshot/MatchState approval remains PROPOSED; trivially-copyable snapshots and same-build restore tests do not constitute cross-platform rollback certification.
-4. The planned SDL-free `InputFrame` boundary is not complete: `Gameplay/InputMap.h` still exposes SDL keycodes and Match samples it.
-5. The design target is four fighters, while `Match::kFighterCount` is currently two. Reconcile this with P8/V1 scope.
-6. Four-player ledge contention needs tests or an owner-approved deferral.
-7. A dated two-tester movement-feel session is not recorded.
-
-Current 20-script/same-build replay evidence and CTest 46/46 results are useful, but they do not replace D-002. Do not tag P2 complete.
-
-
-## Input boundary refactor — 2026-12-03
-
-The platform-specific input boundary is now implemented in source:
-
-- `Gameplay/InputFrame.h` defines a trivially-copyable input value containing movement and combat intents; it includes no SDL headers.
-- `Match::update(const std::array<InputFrame, kFighterCount>&)` is the simulation entry point.
-- `Gameplay/MatchInputAdapter.cpp` translates the existing keyboard/gamepad InputManager through InputMap and calls the new simulation entry point.
-- `Match.cpp` no longer includes InputMap/InputManager or SDL filesystem headers. Executable-path lookup used for content loading is isolated in `Data/ContentPaths.cpp`, and the SDL-allocated path is released with `SDL_free`.
-- The 100,000-tick D-002 harness now constructs InputFrame directly, so the replay input sequence is independent of keyboard keycodes.
-
-This refactor has source commits but remains subject to the CI run above. It does not claim full SDL-free linkage for every gameplay header or cross-platform parity before CI evidence.
+P3 combat is already implemented on the current continuation branch, but a final release sequence must preserve the P2 determinism gate before online/rollback work in P12.
