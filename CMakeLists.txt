@@ -239,7 +239,9 @@ set(EMBER_SOURCES
     src/Gameplay/Sprite.cpp
     src/Gameplay/InputMap.cpp
     src/Gameplay/Match.cpp
+    src/Gameplay/MatchInputAdapter.cpp
 
+    src/Data/ContentPaths.cpp
     src/Data/Json.cpp
     src/Data/MoveContent.cpp
     src/Data/HitboxEngine.cpp
