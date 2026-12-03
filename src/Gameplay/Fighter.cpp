@@ -41,10 +41,10 @@ Vec2 apply_directional_influence(Vec2 velocity, Vec2 launch,
     // This avoids platform-specific libm angle rounding in the simulation.
     const double dot = launch.x * candidate.x + launch.y * candidate.y;
     const double cross = launch.x * candidate.y - launch.y * candidate.x;
-    constexpr double kSinMaxRotation = 0.25881904510252076235; // sin(15 deg)
-    constexpr double kCosMaxRotation = 0.96592582628906828675; // cos(15 deg)
+    constexpr math::SinCos kMaxRotation = math::sin_cos_degrees(
+        static_cast<int>(physics::kDirectionalInfluenceMaxRotationDegrees));
     const bool within_cone = dot > 0.0
-        && std::abs(cross) * kCosMaxRotation <= dot * kSinMaxRotation;
+        && std::abs(cross) * kMaxRotation.cos <= dot * kMaxRotation.sin;
 
     Vec2 steered{};
     if (within_cone) {
@@ -58,10 +58,10 @@ Vec2 apply_directional_influence(Vec2 velocity, Vec2 launch,
         const double launch_x = launch.x * inverse_launch_length;
         const double launch_y = launch.y * inverse_launch_length;
         steered = Vec2{
-            current_speed * (launch_x * kCosMaxRotation
-                - sign * launch_y * kSinMaxRotation),
-            current_speed * (launch_y * kCosMaxRotation
-                + sign * launch_x * kSinMaxRotation),
+            current_speed * (launch_x * kMaxRotation.cos
+                - sign * launch_y * kMaxRotation.sin),
+            current_speed * (launch_y * kMaxRotation.cos
+                + sign * launch_x * kMaxRotation.sin),
         };
     }
 
