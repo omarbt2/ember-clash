@@ -192,8 +192,9 @@ jobs:
           Y neutral air; RB special; LB/LT shield; RT smash modifier; B dodge;
           Left Stick click run; Right Stick click Surge; Start pause.
           F3 toggles the development hitbox/hurtbox overlay during a match.
-          Current playable mode: one human versus CPU. Local human-versus-human
-          setup is a later phase and is not included in this build.
+          Local 2 Players mode supports two keyboards or two gamepads.
+          The first connected gamepad is P1; the second is P2. One gamepad
+          plus the configured P2 keyboard is also supported.
           "@ | Set-Content -Path (Join-Path $staging "RUN_GAME.txt") -Encoding utf8
           Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $archive -Force
       - name: Upload Windows x64 playable build
