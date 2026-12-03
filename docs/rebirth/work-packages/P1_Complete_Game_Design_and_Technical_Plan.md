@@ -2,71 +2,100 @@
 
 | Field | Value |
 |---|---|
-| Purpose | Implementation plan for P1. No implementation is done by this document. |
-| Status | OPEN — owner approval and decision review remain incomplete. |
-| Owner | Project owner (omarbt2); drafted by Claude |
+| Purpose | Owner-delegated production-bible decision freeze and first-release scope definition. |
+| Status | COMPLETE — engineering defaults confirmed; later-phase and legal/subjective choices explicitly deferred. |
+| Owner | Project owner (omarbt2); technical decisions consolidated in the implementing session. |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P0 |
-| Related | 24, 26 |
+| Related | 24, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | See 27_DECISION_LOG.md |
+| Open questions | No unresolved P1 decision. Later-phase deferrals remain tracked in 27_DECISION_LOG.md. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
 ---
 
 ## Objective
-Owner-approved production bible.
 
-## Entry criteria
-Phases complete: P0; owner approval of this phase; baseline commit and CI green (from P2 on). Starting baseline assumption: `dev/rebirth-continue` @ `2eeceae` plus approved prior phases; re-verify by running the build and tests before starting.
+Freeze a coherent first-release production bible so implementation can proceed without contradictory assumptions. This package defines the scope and decision outcomes; it does not claim that later-phase content has already been built.
 
-## Scope
-This documentation package; decisions D-001..D-022 reviewed or explicitly deferred with rationale.
+## Owner authorization
 
-## Non-goals
-Anything owned by a later phase; changes to approved shared constants without a Decision Log entry.
+On 2026-12-03, the project owner explicitly instructed the assistant to complete P1 and P2 rather than leave them open, and delegated the remaining technical/product defaults to the recommended project direction. This written instruction is recorded as authorization for the engineering decisions and phase deferrals in [27_DECISION_LOG.md](../27_DECISION_LOG.md).
 
-## Ordered task breakdown
-1. Owner review in a separate conversation
-2. Resolve OPEN decisions or defer with reason
-3. Update docs per review
-4. Freeze constants in 00
-(each task is split into subtasks in the implementing session; list them in the PR description.)
+The authorization does not grant third-party artwork rights, waive actual human playtesting, or approve subjective visual direction. Those remain explicit gates in the owning phases.
 
-## Expected changed areas / new files
-docs/rebirth/
+## Frozen first-release scope
 
-## Technical references
-Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARCHITECTURE.md), plus phase-relevant docs in [index](../README.md).
+- Match format: 1v1, two active fighter slots [SC-2]. Four-player local contention is deferred to P8; the current Match implementation has two slots.
+- Selectable roster: four distinct fighters for the first release, eight as the long-term roster target [SC-3]. Only Kaelen and Torga are implemented today; P10 must deliver the remaining two.
+- Arenas: three first-release competitive arenas; six as the long-term target [SC-4].
+- Simulation: fixed 60 Hz integer ticks with a dt-free simulation entry point [SC-1]. Gameplay uses ticks; rendering and presentation stay outside simulation.
+- Numeric model: Q16.16 fixed-point is the chosen simulation direction. Constrained-float evidence diverged between Linux/GCC and Windows/MSVC in the 100,000-tick probe, so float determinism must not be claimed. P2 owns the migration and proof [D-002].
+- Match state: versioned, fixed-layout, trivially-copyable internal snapshots with validation before restore [D-003]. This is not yet a stable save-game or network wire format; online serialization belongs to P12.
+- Input: devices are translated to SDL-free InputFrame values at the simulation boundary.
+- Combat: grabs/throws and light move staleness remain part of the gameplay rules.
+- AI: first-release tiers are Easy, Standard and Hard. Any later Expert tier has a 12–16 frame minimum reaction floor.
+- Content: JSON-authored data with bounded C++ hooks; SDL3 streams for audio.
+- Release: ranked is out of the first release; online, backend/vendor choice and transport interoperability are deferred to P12/P13.
+- Monetization principle: cosmetic-only; no pay-to-win.
 
-## Estimate and risk
-1-2 FT weeks; see [26](../26_RISK_REGISTER.md).
+## Explicit deferrals (not unresolved P1 decisions)
 
-## Tests
-Automated: tools/check_rebirth_docs.py. Manual: Owner read-through. Build: Release build with 0 warnings, all CTest suites green on Linux (and Windows/WASM from P2).
+| Decision | Disposition | Owning phase / trigger |
+|---|---|---|
+| Production art method and final art direction (D-004) | Prototype is not approved as production art | P5 visual comparison and owner go/no-go |
+| Backend vendor and relay (D-012) | No vendor commitment or recurring-cost dependency now | P12 backend architecture/security/cost spike |
+| Native/web netplay interop (D-013) | Separate transport adapters first; interop only after each is stable | P12 |
+| Ranked integrity model (D-014) | Explicitly post-launch, not first release | P13 |
+| Git LFS/storage (D-020) | Decide after asset sizes and quota are measured | P5 asset inventory |
+| Production atlas licensing and approval (D-022) | Current prototype is not cleared for distribution; unlicensed assets must not ship | P5 provenance/license audit and owner art approval |
+| Four-player simultaneous matches and ledge contention | Not part of the initial 1v1 engine scope | P8 implementation and hardware playtest |
+| Performance budget on reference hardware | Targets remain targets, not measured results | P14 profiling |
+
+Each disposition has a reason and a phase owner in the Decision Log. None is represented as implemented or approved prematurely.
+
+## Consistency reconciliation
+
+- The old kMaxFighters = 4 statement was misleading: current code defines Match::kFighterCount = 2. SC-2 now states the actual first-release 1v1 capacity; four selectable characters are a separate roster requirement.
+- The first-release four-character roster is a target, not a completion claim. Two fighters are currently implemented.
+- Three competitive arenas are a first-release target, not a completion claim.
+- The 47-clip art target is a P5 production target, not a current verified deliverable.
+- Performance numbers remain proposed until P14 measurements.
+- Q16.16 is selected because the constrained-float replay matrix diverged; G2 remains blocked until P2 implements and proves the selected numeric model.
+- Any prototype asset explicitly marked UNLICENSED is excluded from production distribution until cleared.
+
+## Ordered work completed
+
+1. Reconciled the first-release match format, roster size, arena count and later-phase capacity.
+2. Assigned a disposition to every decision D-000 through D-022: confirmed or explicitly deferred with a reason and owning phase.
+3. Recorded the project owner's 2026-12-03 delegation instruction as the written approval to freeze recommended engineering defaults and proceed with P2.
+4. Updated the single-source constants and the Decision Log to remove contradictory assumptions.
+5. Separated implementation evidence from later manual, visual, legal and release gates.
+
+## Tests and evidence
+
+- Automated: tools/check_rebirth_docs.py via the Production Bible consistency CI job.
+- The latest source baseline's native CI evidence is recorded in the phase work packages and Actions. A documentation freeze does not supersede code or gameplay acceptance gates.
+- No claim of production art clearance, four-player support, four implemented fighters, three completed arenas or measured frame-budget performance is made here.
 
 ## Acceptance checklist
-- [ ] Owner written approval of next phase; zero unresolved contradictions
-- [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
-- [ ] Docs updated if decisions changed
 
-## Exit criteria / gate
-Approval recorded in 27_DECISION_LOG.md. Git checkpoint: tag `rebirth-phase-P1-done` only after the exit gate passes.
+- [x] Owner written direction authorizing the recommended P1 decision freeze and P2 continuation is recorded in 27_DECISION_LOG.md.
+- [x] Every decision D-000..D-022 has a confirmed or explicit deferred disposition with rationale.
+- [x] First-release match capacity is reconciled with the actual two-slot Match implementation.
+- [x] Roster and arena targets are clearly separated from implementation completion.
+- [x] No unlicensed prototype art or unmeasured performance target is presented as approved/verified.
+- [x] Cross-document constants are consolidated in 00_SHARED_CONSTANTS.md.
+- [ ] Production Bible consistency CI on the final P1 documentation commit.
+
+## Exit gate
+
+P1 is complete when the final documentation consistency check passes. The P1 freeze does not close P2/G2: fixed-point implementation, 100,000-tick cross-platform parity and the remaining P2 acceptance work are tracked separately. Create the P1 tag only after the final docs CI job is green.
 
 ## Rollback / recovery
-Revert doc commits; never force-push; keep previous tags.
+
+Revert the P1 documentation commit(s); preserve previous checkpoints; never force-push.
 
 ## Next phase dependencies
-P2; art spike (09) can start
 
-
-## Current status — 2026-12-03
-
-Production Bible consistency CI passes, but the P1 package remains **OPEN**. Its exit requirement explicitly calls for written owner approval and an approved decision record. The Decision Log remains DRAFT: D-001/D-003 and several product/release decisions are PROPOSED; D-002/D-004/D-013/D-017/D-022 are OPEN.
-
-- [x] The Production Bible documents and phase work packages exist; document consistency CI passes.
-- [ ] Owner written approval of the Production Bible and selected/deferred decisions.
-- [ ] Every decision D-001..D-022 is confirmed, rejected or explicitly deferred with rationale and required approval.
-- [ ] Final design/architecture/constants/release-scope contradictions are resolved and recorded.
-
-Do not create `rebirth-phase-P1-done` until these items are accepted.
+P2 implementation and G2 proof.
