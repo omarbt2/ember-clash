@@ -257,6 +257,14 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
     if (ci.grab_pressed) requested = AttackId::Grab;
     if (requested == AttackId::None) return false;
 
+    // Grab is directional. Resolve an explicit movement direction before
+    // creating its hitbox, but keep the standard facing order for aerials:
+    // BackAir relies on the previous facing to interpret back input.
+    if (requested == AttackId::Grab) {
+        if (mi.move_left && !mi.move_right) facing_ = -1;
+        else if (mi.move_right && !mi.move_left) facing_ = 1;
+    }
+
     const Attack& atk = get_attack(requested);
     if (atk.requires_ground && !grounded_) return false;
     if (atk.requires_air    &&  grounded_) return false;
@@ -758,11 +766,6 @@ void Fighter::update(const PlayerIntent& motion_intent,
         if (!grounded_) air_dodge_used_ = true;
     }
 
-    if (state_ == State::Idle) {
-        if (motion_intent.move_left && !motion_intent.move_right) facing_ = -1;
-        if (motion_intent.move_right && !motion_intent.move_left) facing_ = 1;
-    }
-
     // --- Try to start a new attack / guard from Idle -----------------------
     if (state_ == State::Idle) {
         if (!try_start_attack(motion_intent, combat_intent)
@@ -771,6 +774,11 @@ void Fighter::update(const PlayerIntent& motion_intent,
             state_ = State::Guard;
             guard_frames_ = 1;
         }
+    }
+
+    if (state_ == State::Idle) {
+        if (motion_intent.move_left && !motion_intent.move_right) facing_ = -1;
+        if (motion_intent.move_right && !motion_intent.move_left) facing_ = 1;
     }
 
     // --- Motion ------------------------------------------------------------
