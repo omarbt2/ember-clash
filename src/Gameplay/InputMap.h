@@ -11,6 +11,7 @@
 namespace ember {
 
 class InputManager;
+class Gamepad;
 
 // ------------------------------------------------------------------
 // KeyBindings
@@ -109,6 +110,8 @@ public:
         CombatIntent combat;
     };
     static Sample sample(const InputManager& input, int player_index);
+    static Sample sample(const InputManager& input, const Gamepad& gamepad,
+                         int player_index);
 
     // Active bindings for the two player slots. P1 is sampled for
     // the human-controlled fighter; P2's profile is retained for

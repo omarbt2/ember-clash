@@ -182,10 +182,15 @@ jobs:
           1. Extract the complete ZIP folder.
           2. Keep SDL3.dll, SDL3_image.dll and the assets folder beside EmberClash.exe.
           3. Double-click EmberClash.exe.
-          Controls:
-          A/D move; W or Space jump; S fast-fall; J jab; K forward tilt;
+          Keyboard:
+          A/D move; W or Space jump/double-jump; Left Ctrl + A/D run; S fast-fall;
+          hold S + press W/Space to drop through; J jab; K forward tilt;
           L neutral air; I aim up; U special; Left Shift smash modifier;
           O shield/parry; P dodge; Y Ember Surge; Esc pause/exit; R rematch.
+          Gamepad (P1):
+          Left Stick/D-pad move; A jump; Down+A drop-through; X jab; View forward tilt;
+          Y neutral air; RB special; LB/LT shield; RT smash modifier; B dodge;
+          Left Stick click run; Right Stick click Surge; Start pause.
           F3 toggles the development hitbox/hurtbox overlay during a match.
           Current playable mode: one human versus CPU. Local human-versus-human
           setup is a later phase and is not included in this build.

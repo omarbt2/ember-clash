@@ -58,12 +58,18 @@ void Gamepad::close() {
         for (auto& button : current_) button.reset();
         axis_lx_ = 0;
         axis_ly_ = 0;
+        axis_lt_ = 0;
+        axis_rt_ = 0;
+        left_trigger_state_.reset();
+        right_trigger_state_.reset();
     }
 }
 
 void Gamepad::update(const InputManager& input) {
     axis_lx_ = 0;
     axis_ly_ = 0;
+    axis_lt_ = 0;
+    axis_rt_ = 0;
 
     // Process detach events before attach events so a controller replaced in
     // one poll frame cannot leave the old handle selected.
@@ -97,6 +103,10 @@ void Gamepad::update(const InputManager& input) {
     }
     axis_lx_ = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFTX);
     axis_ly_ = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFTY);
+    axis_lt_ = std::max(0, static_cast<int>(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)));
+    axis_rt_ = std::max(0, static_cast<int>(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)));
+    left_trigger_state_.poll(axis_lt_ >= kTriggerThreshold);
+    right_trigger_state_.poll(axis_rt_ >= kTriggerThreshold);
 }
 
 bool Gamepad::held(SDL_GamepadButton b) const {
@@ -117,6 +127,8 @@ bool Gamepad::released(SDL_GamepadButton b) const {
 
 void Gamepad::consume_edges() {
     for (auto& button : current_) button.consume_edges();
+    left_trigger_state_.consume_edges();
+    right_trigger_state_.consume_edges();
 }
 
 float Gamepad::left_stick_x() const {
@@ -130,6 +142,12 @@ float Gamepad::left_stick_y() const {
     if (axis_ly_ >  kAxisDeadzone) return  (axis_ly_ - kAxisDeadzone) / (kMax - kAxisDeadzone);
     if (axis_ly_ < -kAxisDeadzone) return  (axis_ly_ + kAxisDeadzone) / (kMax - kAxisDeadzone);
     return 0.0f;
+}
+float Gamepad::left_trigger() const {
+    return std::clamp(static_cast<float>(axis_lt_) / 32767.0f, 0.0f, 1.0f);
+}
+float Gamepad::right_trigger() const {
+    return std::clamp(static_cast<float>(axis_rt_) / 32767.0f, 0.0f, 1.0f);
 }
 
 bool Gamepad::nav_left  () const { return held(SDL_GAMEPAD_BUTTON_DPAD_LEFT)  || left_stick_x() < -0.5f; }

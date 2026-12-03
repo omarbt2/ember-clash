@@ -24,6 +24,7 @@
 #include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -282,7 +283,13 @@ void App::update() {
     // stop the match from advancing so the player can take
     // their time deciding.
     if (match_ && menu_ && !menu_->blocks_simulation()) {
-        match_->update(*input_);
+        std::array<InputFrame, Match::kFighterCount> frames{};
+        for (int player = 0; player < Match::kFighterCount; ++player) {
+            const InputMap::Sample sample = InputMap::sample(*input_, *gamepad_, player);
+            frames[static_cast<std::size_t>(player)].motion = sample.motion;
+            frames[static_cast<std::size_t>(player)].combat = sample.combat;
+        }
+        match_->update(frames);
     }
 
     // M14 haptics: route game events to the controller. The

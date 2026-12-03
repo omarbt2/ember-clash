@@ -795,6 +795,10 @@ void Fighter::update(const PlayerIntent& motion_intent,
         jumps_remaining_ = out.jumps_remaining;
         jump_buffer_ticks_ = out.jump_buffer_ticks;
         coyote_ticks_ = out.coyote_ticks;
+        if (!effective_intent.jump_held && jumps_remaining_ == 1
+            && velocity_.y < physics::kJumpCutVelocity) {
+            velocity_.y = physics::kJumpCutVelocity;
+        }
     } else if (state_ == State::Tech) {
         velocity_.x *= 0.62;
         if (velocity_.x > -0.08 && velocity_.x < 0.08) velocity_.x = 0.0;

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | ENGINEERING PARTIAL — G2/D-002 CLOSED; manual acceptance started but Tester 1 reported unresolved issues and Tester 2 is pending. Do not create the phase-done tag. |
+| Status | ENGINEERING IN PROGRESS — primary controller wiring, run mapping, variable-height jump and left-edge AI recovery are being fixed. G2/D-002 remains CLOSED; manual acceptance is rejected/pending. Do not create the phase-done tag. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
@@ -58,11 +58,12 @@ This list describes source implementation, not proof that every platform or ever
 
 ## Remaining engineering work
 
-1. Triage and fix the source-audit gaps listed in [Tester 1's first-pass report](../evidence/p2-tester1-first-pass-2026-12-03.md): run mapping and short-hop behavior are missing from the current keyboard-to-simulation path; controller gameplay is not wired on this revision.
-2. Reproduce each Tester 1 ISSUE with exact steps. The report lacks the tested commit, environment, input-device details, and observations, so the ISSUE labels are not yet confirmed root causes.
-3. Complete Tester 2's independent session using [p2-two-tester-movement-feel-session-template.md](../evidence/p2-two-tester-movement-feel-session-template.md), and record the exact tested commit, OS/hardware, controller/keyboard type, observations, and accepted/rejected tuning proposals.
-4. Keep scope boundaries explicit: current source exposes only the keyboard P1 fighter path; local human-vs-human and controller fighter control are not wired in this revision and must be implemented or formally deferred with owner approval.
-5. After any simulation/input changes, add focused regression tests and rerun the native/WASM CI matrix without weakening the nine-trace D-002 gate.
+1. Integrate the primary SDL gamepad into the live P1 InputFrame path; the earlier code sent keyboard-only input to Match.
+2. Add held-jump input so releasing during the initial ascent creates a short hop without cutting double-jump, hitstun or special-move trajectories.
+3. Map run intent to Left Ctrl and gamepad left-stick click while preserving Shift for smash attacks.
+4. Fix AI off-stage detection symmetrically so it can recover beyond either horizontal stage edge.
+5. Add headless integration tests for gamepad sampling, variable-height jumping and left/right AI recovery. Re-run native/WASM CI and preserve the D-002 gate.
+6. Complete Tester 2's independent acceptance session, then repeat failed Tester 1 cases against the exact candidate commit.
 
 No Q16.16 migration is currently required: D-002's replacement implementation has passed the complete per-tick platform/optimization matrix. Revisit this decision if another supported compiler/architecture or an expanded replay corpus exposes a divergence.
 
@@ -74,7 +75,7 @@ No Q16.16 migration is currently required: D-002's replacement implementation ha
 
 ## Human movement-feel session (still required)
 
-The session is in progress, not accepted. Tester 1's partial results are documented in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); seven areas were marked ISSUE and jump buffer/coyote time was NOT TESTED. The record lacks reproduction notes and build/environment metadata. Tester 2 has not submitted results. Both testers must cover ground movement, jump/short-hop, double jump, jump buffer, coyote time, air control and hitstun DI separately, fast-fall and run/dash separately, drop-through, landing tech, main-stage ledge recovery, blast-zone behavior, and only those input devices actually supported by the build. Automated CTest cannot substitute for this acceptance evidence.
+The session is rejected, not accepted. Tester 1's partial results are documented in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); seven areas were marked ISSUE and jump buffer/coyote time was NOT TESTED. The code gaps found in source review are addressed in this candidate patch, but this does not retroactively convert failed playtest results into passes. Tester 2 has not submitted results. Both testers must repeat ground movement, variable jump/short-hop, double jump, jump buffer, coyote time, neutral air control and hitstun DI separately, fast-fall and run/dash separately, drop-through, landing tech, ledge recovery, blast-zone edges, keyboard and primary gamepad response. Automated CTest cannot substitute for acceptance evidence.
 
 ## Acceptance checklist
 

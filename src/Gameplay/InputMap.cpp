@@ -1,6 +1,7 @@
 #include "Gameplay/InputMap.h"
 
 #include "Input/InputManager.h"
+#include "Input/Gamepad.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_keycode.h>
@@ -108,13 +109,16 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     s.motion.move_left      = input.held(b.move_left);
     s.motion.move_right     = input.held(b.move_right);
     s.motion.jump_pressed   = input.pressed(b.jump);
+    s.motion.jump_held      = input.held(b.jump);
     // P1 keeps the SPACE escape hatch (space is common platformer
     // muscle memory) unless the user bound jump to space itself.
-    if (player_index == 0 && b.jump != SDLK_SPACE && input.pressed(SDLK_SPACE)) {
-        s.motion.jump_pressed = true;
+    if (player_index == 0 && b.jump != SDLK_SPACE) {
+        if (input.pressed(SDLK_SPACE)) s.motion.jump_pressed = true;
+        if (input.held(SDLK_SPACE)) s.motion.jump_held = true;
     }
     s.motion.fast_fall_held = input.held(b.fast_fall);
     s.motion.up_held        = input.held(b.up);
+    s.motion.run_held = input.held(SDLK_LCTRL) || input.held(SDLK_RCTRL);
 
     s.combat.grab_pressed    = input.pressed(b.jab) && input.held(b.shield);
     s.combat.jab_pressed     = input.pressed(b.jab) && !s.combat.grab_pressed;
@@ -130,6 +134,43 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
     s.combat.shield_pressed  = input.pressed(b.shield);
     s.combat.dodge_pressed   = input.pressed(b.dodge);
     s.combat.surge_pressed   = input.pressed(b.surge);
+    return s;
+}
+
+InputMap::Sample InputMap::sample(const InputManager& input,
+                                  const Gamepad& gamepad, int player_index) {
+    Sample s = sample(input, player_index);
+    if (player_index != 0 || !gamepad.has_input()) return s;
+
+    s.motion.move_left = s.motion.move_left || gamepad.nav_left();
+    s.motion.move_right = s.motion.move_right || gamepad.nav_right();
+    s.motion.jump_pressed |= gamepad.pressed(SDL_GAMEPAD_BUTTON_SOUTH);
+    s.motion.jump_held |= gamepad.held(SDL_GAMEPAD_BUTTON_SOUTH);
+    s.motion.fast_fall_held |= gamepad.nav_down();
+    s.motion.up_held |= gamepad.nav_up();
+    s.motion.run_held |= gamepad.held(SDL_GAMEPAD_BUTTON_LEFT_STICK);
+
+    const bool shield_held = gamepad.trigger_left_held()
+        || gamepad.held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    const bool shield_pressed = gamepad.trigger_left_pressed()
+        || gamepad.pressed(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    const bool jab_pressed = gamepad.pressed(SDL_GAMEPAD_BUTTON_WEST);
+    const bool ftilt_pressed = gamepad.pressed(SDL_GAMEPAD_BUTTON_BACK);
+    const bool special_pressed = gamepad.pressed(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    s.combat.grab_pressed |= jab_pressed && shield_held;
+    s.combat.jab_pressed |= jab_pressed && !shield_held;
+    s.combat.counter_pressed |= special_pressed && shield_held;
+    s.combat.reflector_pressed |= ftilt_pressed && shield_held;
+    s.combat.ftilt_pressed |= ftilt_pressed && !shield_held;
+    s.combat.nair_pressed |= gamepad.pressed(SDL_GAMEPAD_BUTTON_NORTH);
+    s.combat.special_pressed |= special_pressed && !shield_held;
+    s.combat.special_held |= gamepad.held(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    s.combat.special_released |= gamepad.released(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    s.combat.smash_held |= gamepad.trigger_right_held();
+    s.combat.shield_held |= shield_held;
+    s.combat.shield_pressed |= shield_pressed;
+    s.combat.dodge_pressed |= gamepad.pressed(SDL_GAMEPAD_BUTTON_EAST);
+    s.combat.surge_pressed |= gamepad.pressed(SDL_GAMEPAD_BUTTON_RIGHT_STICK);
     return s;
 }
 

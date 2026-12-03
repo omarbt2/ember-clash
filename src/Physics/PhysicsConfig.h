@@ -27,6 +27,8 @@ inline constexpr double kFirstJumpVelocity = -14.0;
 
 // Vertical velocity applied on the double jump (less powerful).
 inline constexpr double kDoubleJumpVelocity = -12.0;
+// Releasing jump during the initial ascent caps velocity for variable jump height.
+inline constexpr double kJumpCutVelocity = -7.0;
 
 // Air-control coefficient (0..1). Player can change horizontal velocity by
 // at most kAirControl * kWalkSpeed each tick while airborne.

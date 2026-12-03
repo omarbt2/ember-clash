@@ -79,20 +79,23 @@ bool AiController::in_nair_range(const Fighter& self, const Fighter& opp) {
 bool AiController::is_off_stage(const Fighter& self, const Arena& arena) {
     // A fighter is "off stage" when they have either:
     //   * fallen below the death zone (lost), or
-    //   * drifted past the rightmost platform's right edge while airborne.
+    //   * drifted beyond either horizontal edge while airborne.
     // The M4 AI recovers from "drifted off horizontally while in the air";
     // the Match itself still teleports truly-dead fighters back, so the
     // Recover state only fires in the brief window between launch and KO.
     if (self.body().y > arena.death_zone_y()) return true;
 
-    // Walk the platform list to find the rightmost platform edge.
+    float leftmost_x = 1.0e9f;
     float rightmost_x = -1.0e9f;
     for (const Platform& p : arena.platforms()) {
-        const float edge = p.aabb.x + p.aabb.w;
-        if (edge > rightmost_x) rightmost_x = edge;
+        leftmost_x = std::min(leftmost_x, p.aabb.x);
+        rightmost_x = std::max(rightmost_x, p.aabb.x + p.aabb.w);
     }
-    // Off-stage horizontally if the body is past the right edge AND airborne.
-    if (self.body().x + self.body().w > rightmost_x && !self.is_grounded()) {
+    // Both edges must transition to Recover; the old right-only test left
+    // a launched bot drifting left without a recovery state transition.
+    if (!self.is_grounded()
+        && (self.body().x < leftmost_x
+            || self.body().x + self.body().w > rightmost_x)) {
         return true;
     }
     return false;
@@ -398,6 +401,7 @@ void AiController::tick_approach(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_left = true;
     }
+    if (horizontal_gap(self, opp) > 140.0f) m.run_held = true;
 
     // Jump aggression: if the opponent is above us and we're grounded, jump
     // some fraction of the time. If we're already in the air, we can't

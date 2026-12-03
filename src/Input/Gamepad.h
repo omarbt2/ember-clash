@@ -41,6 +41,7 @@ public:
 
     // True if a controller is currently attached and open.
     bool is_attached() const { return gamepad_ != nullptr; }
+    bool has_input() const { return gamepad_ != nullptr || test_input_enabled_; }
 
     // The friendly name of the attached controller, or an empty
     // string if none. Used by the controls screen to show the
@@ -59,6 +60,12 @@ public:
     // constant movement.
     float left_stick_x() const;
     float left_stick_y() const;
+    float left_trigger() const;
+    float right_trigger() const;
+    bool trigger_left_held() const { return left_trigger_state_.held(); }
+    bool trigger_left_pressed() const { return left_trigger_state_.pressed(); }
+    bool trigger_right_held() const { return right_trigger_state_.held(); }
+    bool trigger_right_pressed() const { return right_trigger_state_.pressed(); }
 
     // Virtual button predicate: "left" is true when the left stick
     // is pushed past the deadzone to the left, OR when the d-pad
@@ -104,6 +111,7 @@ public:
     void set_held_for_test(SDL_GamepadButton b, bool is_down) {
         const int idx = static_cast<int>(b);
         if (idx < 0 || idx >= kMaxButtons) return;
+        test_input_enabled_ = true;
         current_[idx].set_for_test(is_down);
     }
     void poll_button_for_test(SDL_GamepadButton b, bool is_down) {
@@ -115,6 +123,19 @@ public:
     }
     void clear_for_test() {
         for (auto& button : current_) button.reset();
+        left_trigger_state_.reset();
+        right_trigger_state_.reset();
+        axis_lx_ = axis_ly_ = axis_lt_ = axis_rt_ = 0;
+        test_input_enabled_ = false;
+    }
+    void set_axes_for_test(int lx, int ly, int left_trigger, int right_trigger) {
+        test_input_enabled_ = true;
+        axis_lx_ = lx;
+        axis_ly_ = ly;
+        axis_lt_ = left_trigger;
+        axis_rt_ = right_trigger;
+        left_trigger_state_.set_for_test(axis_lt_ >= kTriggerThreshold);
+        right_trigger_state_.set_for_test(axis_rt_ >= kTriggerThreshold);
     }
     // Test seam: did the last rumble() call reach the SDL
     // backend? The headless harness can use this to assert that
@@ -127,6 +148,7 @@ public:
     int  test_stop_call_count()   const { return test_stop_call_count_; }
 
     static constexpr int kAxisDeadzone = 8000;  // ~25% of full range
+    static constexpr int kTriggerThreshold = 12000;
     static constexpr int kMaxButtons   = 32;    // SDL_GAMEPAD_BUTTON_MAX is 21, but we over-allocate for headroom
 
 private:
@@ -138,6 +160,11 @@ private:
 
     int  axis_lx_{0};
     int  axis_ly_{0};
+    int  axis_lt_{0};
+    int  axis_rt_{0};
+    InputEdgeState left_trigger_state_{};
+    InputEdgeState right_trigger_state_{};
+    bool test_input_enabled_{false};
 
     // Test instrumentation: a headless build with no SDL
     // joystick still records the arguments of every rumble

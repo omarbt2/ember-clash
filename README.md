@@ -69,7 +69,9 @@ The default match is a human player against the computer opponent. Keyboard cont
 |---|---|
 | Move | A / D |
 | Jump / double jump | W / Space |
+| Run / dash modifier | Left Ctrl + A / D |
 | Fast fall | S |
+| Drop through one-way platform | Hold S + press W / Space |
 | Jab | J |
 | Forward tilt | K |
 | Neutral air | L |
@@ -83,7 +85,9 @@ The default match is a human player against the computer opponent. Keyboard cont
 | Rematch | R |
 | Quit | Esc |
 
-All 13 fighter actions can be rebound per player in Settings. The P2 arrow-key / numpad profile is configurable, but a selectable local two-player mode is not yet implemented; P2 is still the AI opponent in the current release scope.
+**Primary gamepad (P1):** Left Stick / D-pad = move; A (South) = jump / double jump; hold Down + press A = drop through; Down = fast fall; X (West) = jab; View/Back = forward tilt; Y (North) = neutral air; RB = special; LB or LT = shield; RT = smash modifier; B (East) = dodge; click Left Stick = run; click Right Stick = Ember Surge; Start = pause. Keyboard and gamepad inputs can be mixed.
+
+All 13 keyboard fighter actions can be rebound per player in Settings. P2 remains the AI opponent in Versus CPU mode; local two-player uses the P2 keyboard profile.
 
 ## Tests
 
@@ -113,4 +117,4 @@ Keep gameplay rules independent from platform-specific input and rendering. Chan
 
 Open the latest successful **Ember Clash CI** run in GitHub Actions and download the `ember-clash-windows-x64` artifact. Extract the complete ZIP, keep `SDL3.dll`, `SDL3_image.dll` and the `assets` folder beside `EmberClash.exe`, then launch the executable. The archive includes `RUN_GAME.txt` with the keyboard controls. Do not move the executable out of its folder.
 
-The current playable mode is one human player versus the CPU. A selectable local human-versus-human mode is not included yet. Gamepad menu navigation is present, but full in-match gamepad input mapping is not yet a verified feature.
+The current playable mode is one human player versus the CPU. The primary gamepad is mapped to P1 in-match; P2 keyboard input is available in the selectable same-device local two-player mode. Multiple simultaneous gamepads and per-button gamepad rebinding remain future work.
