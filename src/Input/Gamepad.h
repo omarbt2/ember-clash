@@ -39,6 +39,7 @@ public:
     void update(const InputManager& input);
 
     // True if a controller is currently attached and open.
+    int player_slot() const { return player_slot_; }
     bool is_attached() const { return gamepad_ != nullptr; }
     bool has_input() const { return gamepad_ != nullptr || test_input_enabled_; }
 
