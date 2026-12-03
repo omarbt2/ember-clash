@@ -436,6 +436,13 @@ else()
                 -P ${CMAKE_SOURCE_DIR}/cmake/CopySDL3DLL.cmake
             COMMENT "Copying SDL3.dll next to EmberClash.exe"
         )
+        add_custom_command(
+            TARGET EmberClash POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:SDL3_image::SDL3_image>"
+                "$<TARGET_FILE_DIR:EmberClash>"
+            COMMENT "Copying SDL3_image.dll next to EmberClash.exe"
+        )
     endif()
 endif()
 

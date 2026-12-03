@@ -165,19 +165,22 @@ jobs:
           New-Item -ItemType Directory -Force $staging | Out-Null
           $game = Join-Path $runtime "EmberClash.exe"
           $sdl = Join-Path $runtime "SDL3.dll"
+          $sdlImage = Join-Path $runtime "SDL3_image.dll"
           $assets = Join-Path $runtime "assets"
           if (!(Test-Path $game)) { throw "EmberClash.exe not found: $game" }
           if (!(Test-Path $sdl)) { throw "SDL3.dll not found: $sdl" }
+          if (!(Test-Path $sdlImage)) { throw "SDL3_image.dll not found: $sdlImage" }
           if (!(Test-Path (Join-Path $assets "data\moves.json"))) { throw "Move catalog missing from runtime assets" }
           if (!(Test-Path (Join-Path $assets "data\fighters\kaelen.json"))) { throw "Kaelen move catalog missing from runtime assets" }
           if (!(Test-Path (Join-Path $assets "data\fighters\torga.json"))) { throw "Torga move catalog missing from runtime assets" }
           Copy-Item $game $staging
           Copy-Item $sdl $staging
+          Copy-Item $sdlImage $staging
           Copy-Item $assets $staging -Recurse -Force
           @"
           EMBER CLASH — WINDOWS x64
           1. Extract the complete ZIP folder.
-          2. Keep SDL3.dll and the assets folder beside EmberClash.exe.
+          2. Keep SDL3.dll, SDL3_image.dll and the assets folder beside EmberClash.exe.
           3. Double-click EmberClash.exe.
           Controls:
           A/D move; W or Space jump; S fast-fall; J jab; K forward tilt;

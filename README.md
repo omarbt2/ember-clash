@@ -111,6 +111,6 @@ Keep gameplay rules independent from platform-specific input and rendering. Chan
 
 ## Download a ready-to-run Windows build
 
-Open the latest successful **Ember Clash CI** run in GitHub Actions and download the `ember-clash-windows-x64` artifact. Extract the complete ZIP, keep `SDL3.dll` and the `assets` folder beside `EmberClash.exe`, then launch the executable. The archive includes `RUN_GAME.txt` with the keyboard controls. Do not move the executable out of its folder.
+Open the latest successful **Ember Clash CI** run in GitHub Actions and download the `ember-clash-windows-x64` artifact. Extract the complete ZIP, keep `SDL3.dll`, `SDL3_image.dll` and the `assets` folder beside `EmberClash.exe`, then launch the executable. The archive includes `RUN_GAME.txt` with the keyboard controls. Do not move the executable out of its folder.
 
 The current playable mode is one human player versus the CPU. A selectable local human-versus-human mode is not included yet. Gamepad menu navigation is present, but full in-match gamepad input mapping is not yet a verified feature.
