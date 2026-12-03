@@ -52,7 +52,7 @@ Roadmap [24](../24_PRODUCTION_ROADMAP.md), architecture [18](../18_TECHNICAL_ARC
 
 ## Tests
 
-At source/test commit `b3b7108211536bff39ae9a3147adc7d29838ec10`, CI [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46, WebAssembly Release build/artifact checks, Production Bible consistency and Fighter Art Pipeline.
+The original G3 source/test commit `b3b7108211536bff39ae9a3147adc7d29838ec10` passed CI #47091097626. The integrated branch head `880beff6ac9ce9ccb91301bcf3e498c84c9a0832` also passed CI [#502](https://github.com/omarbt2/ember-clash/actions/runs/47159447936): Linux Release CTest 50/50, Windows Release build/regression suites, WebAssembly Release build, Production Bible consistency, Fighter Art Pipeline, and cross-platform D-002 replay parity. The F3 overlay remains a manual owner visual-review item.
 
 Coverage includes all 19 baseline move definitions with frame-exact fixtures; priority/clank boundaries and shapes; projectile/trap lifecycle and defence cases; melee-vs-Armor; Grab-vs-Armor; re-hit timing; owner-death and piercing; and divergent entity-inclusive replay branches starting with a live Projectile and Trap. This is a representative high-risk regression matrix, not every theoretical pairwise permutation.
 
