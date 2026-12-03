@@ -198,6 +198,11 @@ public:
 
     // M5 accessors for the HUD and tests.
     Phase phase() const { return phase_; }
+    bool move_content_loaded_for_test() const {
+        return move_catalog_loaded_
+            && fighter_move_overrides_loaded_[0]
+            && fighter_move_overrides_loaded_[1];
+    }
     // Integer simulation ticks since the match ended. 0 while Fighting.
     int ko_banner_timer_ticks() const { return ko_banner_ticks_; }
     int respawn_timer_ticks_for_test(int fighter_index) const {
