@@ -386,3 +386,37 @@ Online وRanked ليسا شرطاً لإطلاق V1.0 المحلي، لكنهم�
 
 - **2026-11-26 — v2.0:** إعادة ترتيب خطة P0–P14 حسب evidence الحالي، تحديد V1 مقابل post-launch، إضافة execution sprints، gates، current build/network limitations، workflow GitHub/plugins، وDefinition of Done. الحالة مستمدة من `docs/rebirth/evidence/2026-11-26-full-plan-status.md` وHEAD `1e3175a`.
 - **2026-11-26 — v2.1:** إضافة تعليمات الاستئناف العملية وprompt handoff؛ توضيح الفرق بين commit الكود الذي دُققت حالته (`1e3175a`) وcommit الوثيقة (`d04b8a7`).
+
+
+---
+
+## 12. تحديث أولوية الجودة بعد تجربة المالك — 2026-12-03
+
+**هذا التحديث يعلو على أي ترتيب سابق يوحي بتأجيل مشاكل الإحساس أو الوضوح إلى مراحل متأخرة.** لا نعيد بناء المشروع ولا نضيف محتوى واسعاً قبل معالجة العيوب التي تمنع فهم القتال والتحكم فيه.
+
+تقرير المالك مسجل في [Issue #3 — Movement feel, attack readability, arena framing and clipped UI](https://github.com/omarbt2/ember-clash/issues/3)، والتفاصيل والقبول في [Live playtest triage](evidence/2026-12-03-live-playtest-triage.md).
+
+### 12.1 ترتيب الإصلاح الإلزامي
+
+1. **P2 — Movement feel/input:** الحركة أصبحت أثقل؛ وبعد الضربة يبدو أن اللاعب يتحرك/ينزلق دون قصد. هذا ليس تجميلاً. نسجل input/tick/state trace، ونحدد هل السبب input buffering أو attack lockout أو knockback أو friction أو air control أو state transition. نصلح السبب المحدد ونضيف regression test. ممنوع تغيير speed constants عشوائياً.
+2. **P3 — Combat feedback/readability:** يجب أن يستطيع اللاعب تمييز startup/active/recovery، hit-confirm، hitstun وknockback. نتحقق من تطابق توقيت وموضع hitboxes مع الحركة المرئية. يجب أن تكون قواعد العرض والقتال متسقة بين اللاعب البشري والـCPU؛ لا أفضلية بصرية للـAI.
+3. **P5 — Fighter art/animation:** نثبت silhouette واضحاً، وحجماً مناسباً على الشاشة، وposes مختلفة للهجمات، وتوقيت انتقالات مقروءاً. الـprototype الحالي لا يُعد art acceptance.
+4. **P7 — Arena/camera:** نراجع zoom/bounds، ظهور المقاتلين والمنصات، التباين، ازدحام الخلفية وراحة الكاميرا. أي framing يحجب القتال يُصلح فوراً ولا ينتظر اكتمال كل محتوى الساحات.
+5. **P9 — Controls/UI layout:** كل زر سرعة/تحكم يجب أن يحمل تسمية واضحة وسلوكاً صحيحاً. نختبر الدقات وأحجام النوافذ المدعومة ونمنع clipping أو عناصر خارج الشاشة.
+6. **P6 — Training explainability:** الدوائر والمؤثرات ذات المعنى القتالي يجب أن تكون مفهومة، مع legend/labels أو toggle في التدريب؛ لا نطلب من اللاعب حفظ رموز غير مشروحة.
+
+### 12.2 Gate جودة اللعب قبل توسيع المحتوى
+
+- [ ] إعادة إنتاج post-attack drift وتحديد السبب من trace؛ regression test ناجح.
+- [ ] الحركة الأرضية/الجوية والفرملة والاستجابة مقبولة بعد قياسها، لا بتغيير عام غير مبرر للسرعة.
+- [ ] الهجمات البشرية والـCPU واضحة ومتسقة، مع startup/active/recovery وhit-confirm مرئية.
+- [ ] حجم المقاتلين وsilhouettes والمؤثرات مقروءة على دقة اللعب المستهدفة.
+- [ ] الكاميرا تُظهر المقاتلين والمنصات المهمة دون zoom مزعج أو فقدان معلومات.
+- [ ] كل speed/control button مفهوم ويعمل، ولا يوجد UI clipped/off-screen في الدقات المدعومة.
+- [ ] المالك يعيد اختبار نسخة Windows المصححة؛ CI لا يغلق visual/game-feel acceptance.
+
+### 12.3 سياسة المراحل
+
+هذا لا يعني إعادة فتح P3 لإضافة ميزات غير مطلوبة أو إلغاء إنجازات engineering المثبتة. لكنه يعني أن أي regression حقيقي ضمن P2/P3 يعاد فتحه كـdefect محدد مع reproducer، ويمنع قبول تجربة اللعب المتأثرة حتى إصلاحه. أعمال P5/P7/P9 تبقى في مراحلها، لكن لا يجوز استخدامها لتأجيل خلل تحكم/قتال أو خلل عرض يحجب اللعب الآن.
+
+**الترتيب العملي التالي:** P2 post-attack drift + movement feel → P3 attack readability/feedback → P5 character scale/animation readability → P7 arena/camera comfort → P9 controls/layout → P6 training legend. نعمل بالتوازي فقط عندما لا يخفي ذلك regression أساسي، ولا نعلن هذه البنود منجزة قبل أدلة التنفيذ وإعادة الاختبار.
