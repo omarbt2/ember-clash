@@ -257,6 +257,7 @@ void Menu::rebuild_controls_entries() {
     controls_entries_.push_back(mkv("CONFIRM (MENU)", "ENTER / GAMEPAD A", Action::kNone));
     controls_entries_.push_back(mkv("CANCEL (MENU)", "ESC / GAMEPAD B", Action::kNone));
     controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
+    controls_entries_.push_back(mkv("F3 HITBOX DEBUG", "SHOW HIT / HURT BOXES", Action::kNone));
 }
 
 const std::vector<Menu::Entry>& Menu::entries_for_state(State s) const {
