@@ -37,6 +37,27 @@ int main() {
     data::ContentError error;
     assert(data::parse_move_catalog(kValid, catalog, error));
     assert(error.message.empty());
+
+    // Content identity must be independent of checkout newline convention.
+    std::string crlf_valid;
+    crlf_valid.reserve(sizeof(kValid) + 16U);
+    for (const char character : std::string{kValid}) {
+        if (character == '\n') crlf_valid += "\r\n";
+        else crlf_valid.push_back(character);
+    }
+    data::MoveCatalog crlf_catalog;
+    assert(data::parse_move_catalog(crlf_valid, crlf_catalog, error));
+    assert(crlf_catalog.content_hash == catalog.content_hash);
+
+    std::string cr_valid;
+    cr_valid.reserve(sizeof(kValid));
+    for (const char character : std::string{kValid}) {
+        if (character == '\n') cr_valid.push_back('\r');
+        else cr_valid.push_back(character);
+    }
+    data::MoveCatalog cr_catalog;
+    assert(data::parse_move_catalog(cr_valid, cr_catalog, error));
+    assert(cr_catalog.content_hash == catalog.content_hash);
     assert(catalog.schema == 1);
     assert(catalog.moves.size() == 2U);
     assert(catalog.moves[0].id == "jab");
