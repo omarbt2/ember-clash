@@ -38,16 +38,18 @@ int main(int argc, char** argv) {
         return 2;
     }
     using namespace ember;
-    Match match;
-    match.force_live_state_for_test();
-    if (!match.move_content_loaded_for_test()) {
+    // Match owns bounded recorder/snapshot state. Keep the large engine object
+    // off the small Emscripten C stack, especially in -O0 diagnostic builds.
+    auto match = std::make_unique<Match>();
+    match->force_live_state_for_test();
+    if (!match->move_content_loaded_for_test()) {
         std::fprintf(stderr,
             "D002 replay requires the shared move catalog and both fighter overrides\n");
         return 3;
     }
     ai::Difficulty difficulty = ai::kStandard;
     difficulty.seed = 0xD0022026u;
-    match.set_ai(1, std::make_unique<AiController>(difficulty));
+    match->set_ai(1, std::make_unique<AiController>(difficulty));
 
     std::uint32_t rng = 0xA341316Cu;
     bool previous_jump = false;
@@ -107,7 +109,7 @@ int main(int argc, char** argv) {
         p1.combat.dodge_pressed = dodge_edge;
         p1.combat.surge_pressed = surge_edge;
 
-        match.update(frames);
+        match->update(frames);
         previous_jump = jump;
         previous_jab = jab;
         previous_ftilt = ftilt;
@@ -116,7 +118,7 @@ int main(int argc, char** argv) {
         previous_shield = shield;
         previous_dodge = dodge;
         previous_surge = surge;
-        const std::uint64_t state = match.state_hash();
+        const std::uint64_t state = match->state_hash();
         if (trace) {
             std::printf("D002_TICK_HASH=%d:%016llx\n", tick + 1,
                 static_cast<unsigned long long>(state));
