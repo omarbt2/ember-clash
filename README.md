@@ -69,7 +69,7 @@ The default match is a human player against the computer opponent. Keyboard cont
 |---|---|
 | Move | A / D |
 | Jump / double jump | W / Space |
-| Run / dash modifier | Left Ctrl + A / D |
+| Run modifier | Left Ctrl + A / D |
 | Fast fall | S |
 | Drop through one-way platform | Hold S + press W / Space |
 | Jab | J |

@@ -557,7 +557,7 @@ void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
             ai_[i]->decide(self, opp, arena_,
                            live_ticks_,
                            motion, combat);
-            if (motion.jump_pressed) motion.jump_held = true;
+            motion.jump_held = true;
         } else {
             if (i == 0 && training_recorder_.playing()) {
                 training::RecordedFrame frame{};
