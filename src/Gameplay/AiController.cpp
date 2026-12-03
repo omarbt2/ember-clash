@@ -286,8 +286,10 @@ void AiController::tick_approach(const Fighter& self,
                 // Use the complete grounded input vocabulary, not only Jab.
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
-                const int grab_threshold =
-                    self.fighter_id() == FighterId::KaelenAshforge ? 48 : 24;
+                // Both fighters use the same grab preference. Kaelen's old
+                // 48% threshold caused nearly twice as many grab attempts as
+                // Torga, reducing his use of damaging grounded options.
+                constexpr int grab_threshold = 24;
                 // Keep the non-grab action distribution intact for both kits.
                 // Kaelen's higher grab preference used to swallow the absolute
                 // 24..47 smash bands, making all three smash attacks unreachable.
