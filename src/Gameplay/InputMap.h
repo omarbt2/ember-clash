@@ -42,6 +42,7 @@ struct KeyBindings {
     SDL_Keycode shield{SDLK_O};     // guard / parry
     SDL_Keycode dodge{SDLK_P};      // spot / directional dodge
     SDL_Keycode surge{SDLK_Y};      // Ember Surge
+    SDL_Keycode run{SDLK_LCTRL};    // hold to run; independently rebindable
 
     // Equality is value-wise so Settings can spot a real change
     // before flushing. SDL_Keycode is a 32-bit int, so a hand-rolled
@@ -59,11 +60,12 @@ struct KeyBindings {
                smash      == o.smash      &&
                shield     == o.shield     &&
                dodge      == o.dodge      &&
-               surge      == o.surge;
+               surge      == o.surge &&
+               run        == o.run;
     }
     bool operator!=(const KeyBindings& o) const { return !(*this == o); }
 
-    // Returns a pointer to the slot for the action `index` (0..12)
+    // Returns a pointer to the slot for the action `index` (0..13)
     // in declaration order, or nullptr if `index` is out of range.
     // The remap UI uses this to look up the active slot when the
     // user is editing a row without a switch in user code.
@@ -82,6 +84,7 @@ struct KeyBindings {
             case 10: return &shield;
             case 11: return &dodge;
             case 12: return &surge;
+            case 13: return &run;
             default: return nullptr;
         }
     }
@@ -91,7 +94,7 @@ struct KeyBindings {
 
     // Number of rebindable actions; used to size the remap menu
     // row list and to range-check `slot()`.
-    static constexpr int kActionCount = 13;
+    static constexpr int kActionCount = 14;
 };
 
 // Translates raw keyboard state into platform-agnostic player intents. This
@@ -123,7 +126,7 @@ public:
     // human player's live profile.
     static KeyBindings& p1_bindings() { return bindings(0); }
 
-    // Copies up to 13 integer keycodes from a Settings binding
+    // Copies up to 14 integer keycodes from a Settings binding
     // buffer into the live P1 KeyBindings. Called by App on init,
     // remap, defaults restore, and settings save. The signature uses a raw int32_t pointer +
     // count so Settings (Core) does not need to know about
