@@ -13,14 +13,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Keep the simulation's floating-point operation order stable across targets.
-# D-002 still requires cross-platform replay evidence; this flag is a constraint,
-# not a claim that constrained floats are already deterministic everywhere.
-if(MSVC)
-    add_compile_options(/fp:strict)
-else()
-    add_compile_options(-ffp-contract=off)
-endif()
+# Constrain floating-point evaluation only for Ember Clash simulation targets.
+# Third-party SDL3/SDL_image targets must keep their own supported compiler flags.
+# Passing D-002's replay matrix is still required before claiming determinism.
+function(ember_apply_deterministic_fp target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /fp:strict)
+    else()
+        target_compile_options(${target} PRIVATE -ffp-contract=off)
+    endif()
+endfunction()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -279,6 +281,7 @@ else()
 endif()
 
 add_executable(EmberClash ${EMBER_SOURCES})
+ember_apply_deterministic_fp(EmberClash)
 target_compile_definitions(EmberClash PRIVATE EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(EmberClash PRIVATE SDL3_image::SDL3_image)
 if(EMBER_ART_ASSETS_AVAILABLE)
@@ -448,6 +451,7 @@ if(NOT EMSCRIPTEN)
         set(EMBER_LIB_SOURCES ${EMBER_SOURCES})
         list(REMOVE_ITEM EMBER_LIB_SOURCES ${EMBER_DESKTOP_ENTRY})
         add_library(ember_lib STATIC ${EMBER_LIB_SOURCES})
+        ember_apply_deterministic_fp(ember_lib)
         target_include_directories(ember_lib PUBLIC ${CMAKE_SOURCE_DIR}/src)
         target_compile_definitions(ember_lib PRIVATE EMBER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
         target_link_libraries(ember_lib PUBLIC SDL3::SDL3 SDL3_image::SDL3_image)
@@ -483,6 +487,7 @@ if(NOT EMSCRIPTEN)
         # variants share the pinned SDL libraries but do not share game objects.
         foreach(variant IN ITEMS o0 o2)
             add_library(ember_lib_d002_${variant} STATIC ${EMBER_LIB_SOURCES})
+            ember_apply_deterministic_fp(ember_lib_d002_${variant})
             target_include_directories(ember_lib_d002_${variant} PUBLIC
                 ${CMAKE_SOURCE_DIR}/src
             )
@@ -546,6 +551,7 @@ if(EMSCRIPTEN)
         ${EMBER_D002_REPLAY_SOURCES}
         tests/ember_test_d002_float_replay.cpp
     )
+    ember_apply_deterministic_fp(ember_test_d002_float_replay)
     target_include_directories(ember_test_d002_float_replay PRIVATE
         ${CMAKE_SOURCE_DIR}/src
     )
@@ -573,6 +579,7 @@ if(EMSCRIPTEN)
             ${EMBER_D002_REPLAY_SOURCES}
             tests/ember_test_d002_float_replay.cpp
         )
+        ember_apply_deterministic_fp(ember_test_d002_float_replay_${variant})
         target_include_directories(ember_test_d002_float_replay_${variant} PRIVATE
             ${CMAKE_SOURCE_DIR}/src
         )
