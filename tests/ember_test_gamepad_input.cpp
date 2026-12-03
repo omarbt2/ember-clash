@@ -1,8 +1,10 @@
 #include "Gameplay/InputMap.h"
+#include "Gameplay/Match.h"
 #include "Input/Gamepad.h"
 #include "Input/InputManager.h"
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keycode.h>
+#include <array>
 #include <cassert>
 
 int main() {
@@ -46,5 +48,46 @@ int main() {
     assert(sample.motion.move_right && sample.motion.run_held);
     const auto p2 = InputMap::sample(keyboard, pad, 1);
     assert(!p2.motion.jump_pressed && !p2.combat.jab_pressed);
+
+    // End-to-end: sampled controller frames must affect the real Match fighter.
+    keyboard.clear_for_test();
+    Match match;
+    match.set_ai(1, nullptr);
+    match.force_live_state_for_test();
+    std::array<InputFrame, Match::kFighterCount> frames{};
+    for (int tick = 0; tick < 180; ++tick) match.update(frames);
+    assert(match.fighter(0).is_grounded());
+
+    pad.clear_for_test();
+    pad.set_axes_for_test(22000, 0, 0, 0);
+    auto live = InputMap::sample(keyboard, pad, 0);
+    frames[0].motion = live.motion;
+    frames[0].combat = live.combat;
+    match.update(frames);
+    assert(match.fighter(0).velocity().x > 0.0);
+
+    pad.set_axes_for_test(0, 0, 0, 0);
+    pad.set_held_for_test(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    live = InputMap::sample(keyboard, pad, 0);
+    frames[0].motion = live.motion;
+    match.update(frames);
+    assert(match.fighter(0).velocity().y < 0.0);
+    assert(match.fighter(0).jumps_remaining() == 1);
+
+    // Release A to cut the first jump, then press A again for a separate double jump.
+    pad.begin_frame_for_test();
+    pad.set_held_for_test(SDL_GAMEPAD_BUTTON_SOUTH, false);
+    live = InputMap::sample(keyboard, pad, 0);
+    frames[0].motion = live.motion;
+    match.update(frames);
+    assert(match.fighter(0).velocity().y > -10.0);
+
+    pad.begin_frame_for_test();
+    pad.set_held_for_test(SDL_GAMEPAD_BUTTON_SOUTH, true);
+    live = InputMap::sample(keyboard, pad, 0);
+    frames[0].motion = live.motion;
+    match.update(frames);
+    assert(match.fighter(0).jumps_remaining() == 0);
+    assert(match.fighter(0).velocity().y < physics::kJumpCutVelocity);
     return 0;
 }
