@@ -41,7 +41,7 @@ inline constexpr int kFighterBodyHeight = 64;
 // render pixels. At 1280x720 and a 48x64 fighter, kRenderPixelSize=2 gives
 // a 96x128 on-screen fighter, which reads well without dominating the
 // arena.
-inline constexpr int kRenderPixelSize = 2;
+inline constexpr int kRenderPixelSize = 3;
 
 // -----------------------------------------------------------------------------
 // Palette: per-fighter color tints.
