@@ -37,10 +37,29 @@ VISUAL_STYLE = {
     "pummel":"jab", "throw_f":"ftilt", "throw_b":"ftilt", "throw_u":"ftilt",
     "throw_d":"fsmash", "hit_heavy":"hit_light", "knockback":"hit_light",
     "respawn":"jump", "victory":"ftilt", "defeat":"ko", "surge_activate":"fsmash",
-    "jab":"jab", "ftilt":"ftilt", "utilt":"ftilt", "dtilt":"jab",
-    "fsmash":"fsmash", "usmash":"fsmash", "dsmash":"fsmash", "nair":"ftilt",
-    "fair":"ftilt", "bair":"ftilt", "uair":"ftilt", "dair":"fsmash",
-    "special_n":"fsmash", "special_s":"jab", "special_u":"jump", "special_d":"fsmash",
+}
+
+# Attack clips deliberately keep their own identity instead of collapsing into
+# a generic jab/tilt/smash pose. Each tuple is (startup, active, recovery) and
+# offsets the fighter's silhouette in the corresponding authored phase.
+# Hitbox timing remains owned by moves.json; these are presentation-only poses.
+ATTACK_POSES = {
+    "jab":       {"lift":(0,0,0),   "reach":(0,15,6),  "lean":(0,3,1)},
+    "ftilt":     {"lift":(0,0,0),   "reach":(0,20,7),  "lean":(0,5,1)},
+    "utilt":     {"lift":(0,9,3),   "reach":(0,10,3),  "lean":(-2,-3,0)},
+    "dtilt":     {"lift":(-4,-2,0), "reach":(0,9,3),   "lean":(0,5,1)},
+    "fsmash":    {"lift":(0,0,0),   "reach":(0,15,6),  "lean":(-5,8,1)},
+    "usmash":    {"lift":(0,12,4),  "reach":(0,9,3),   "lean":(-2,-5,0)},
+    "dsmash":    {"lift":(-5,-2,0), "reach":(0,17,6),  "lean":(0,7,1)},
+    "nair":      {"lift":(0,3,0),   "reach":(0,8,2),   "lean":(-3,0,0)},
+    "fair":      {"lift":(0,3,0),   "reach":(0,19,7),  "lean":(0,5,1)},
+    "bair":      {"lift":(0,0,0),   "reach":(0,-5,0),  "lean":(-6,-7,-2)},
+    "uair":      {"lift":(0,11,4),  "reach":(0,9,3),   "lean":(0,-4,0)},
+    "dair":      {"lift":(-6,-2,0), "reach":(0,12,4),  "lean":(0,6,1)},
+    "special_n": {"lift":(0,4,0),   "reach":(0,0,0),   "lean":(0,0,0)},
+    "special_s": {"lift":(0,0,0),   "reach":(0,22,9),  "lean":(0,8,2)},
+    "special_u": {"lift":(0,15,5),  "reach":(0,10,3),  "lean":(0,-3,0)},
+    "special_d": {"lift":(-8,-3,0), "reach":(0,13,4),  "lean":(0,7,1)},
 }
 
 
@@ -163,9 +182,15 @@ def draw_action_marks(d: ImageDraw.ImageDraw, palette: dict, clip: str, phase: i
 def frame(fid: str, clip: str, phase: int) -> Image.Image:
     p=PAL[fid]; im=Image.new("RGBA",(128,128),(0,0,0,0)); d=ImageDraw.Draw(im)
     style=VISUAL_STYLE.get(clip, clip)
-    lift=8+phase*3 if style=="jump" else 0
-    reach=(0,15,6)[phase] if style in ("jab","ftilt","fsmash") else (4 if phase==0 else -2) if style in ("walk","run") else 0
-    lean=(0,3,1)[phase] if style in ("jab","ftilt") else (-5,8,1)[phase] if style=="fsmash" else (2 if phase==0 else -2) if style in ("walk","run") else 0
+    pose=ATTACK_POSES.get(clip)
+    if pose is not None:
+        lift=pose["lift"][phase]
+        reach=pose["reach"][phase]
+        lean=pose["lean"][phase]
+    else:
+        lift=8+phase*3 if style=="jump" else 0
+        reach=(0,15,6)[phase] if style in ("jab","ftilt","fsmash") else (4 if phase==0 else -2) if style in ("walk","run") else 0
+        lean=(0,3,1)[phase] if style in ("jab","ftilt") else (-5,8,1)[phase] if style=="fsmash" else (2 if phase==0 else -2) if style in ("walk","run") else 0
     if style=="hit_light": lean=-5+phase*3
     if style=="ko":
         y=92+phase
