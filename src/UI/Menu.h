@@ -239,6 +239,19 @@ private:
     // Keyboard navigation predicates are edge-triggered. Gamepad direction
     // pulses are sampled centrally by update() with hysteresis and delayed repeat.
 
+    // Per-direction gamepad navigation pulse state. The counters are UI-frame
+    // based (not simulation ticks) and are reset when the corresponding input
+    // returns to neutral. A fresh press emits immediately; held input repeats
+    // only after the initial delay configured in Menu::update().
+    bool pad_nav_up_pulse_{false};
+    bool pad_nav_down_pulse_{false};
+    bool pad_nav_left_pulse_{false};
+    bool pad_nav_right_pulse_{false};
+    int pad_nav_up_held_ticks_{0};
+    int pad_nav_down_held_ticks_{0};
+    int pad_nav_left_held_ticks_{0};
+    int pad_nav_right_held_ticks_{0};
+
     // Tick counter for the title-screen pulse animation.
     int  title_pulse_ticks_{0};
 
