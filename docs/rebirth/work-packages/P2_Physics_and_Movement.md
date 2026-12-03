@@ -38,7 +38,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 1. Reconcile/rebaseline the replay source so it isolates D-001 from later P2/P3 code; record the required 20 scripted sequences.
 2. Review and sign off (or revise) the observed 31-vs-30 respawn event-tick difference; only then close D-001.
 3. Implement the numeric gate runner and decide D-002.
-4. Continue the movement integration matrix and feel tuning for DI/tech/ledge; core implementations and focused edge-case tests are now present, while 4P ledge contention remains open. Keep the blast-zone/no-tunnel coverage.
+4. Continue the movement integration matrix and feel tuning for DI/tech/ledge; core implementations and focused edge-case tests are present. The production simulation now accepts SDL-free `InputFrame` values; keyboard/gamepad sampling is isolated in `MatchInputAdapter.cpp`. Four-player ledge contention is deferred to the later local-multiplayer gate, not claimed complete. Keep blast-zone/no-tunnel coverage.
 5. Review the POD MatchState + state-hash implementation for cross-platform parity; value snapshots and restore/replay tests are now present, but Windows/WASM hash parity remains open.
 6. Run Linux/Windows/WASM CI and full Release + CTest on real dependencies.
 7. Complete feel session with 2 testers.
@@ -85,3 +85,16 @@ P2 is still **OPEN**:
 7. A dated two-tester movement-feel session is not recorded.
 
 Current 20-script/same-build replay evidence and CTest 46/46 results are useful, but they do not replace D-002. Do not tag P2 complete.
+
+
+## Input boundary refactor — 2026-12-03
+
+The platform-specific input boundary is now implemented in source:
+
+- `Gameplay/InputFrame.h` defines a trivially-copyable input value containing movement and combat intents; it includes no SDL headers.
+- `Match::update(const std::array<InputFrame, kFighterCount>&)` is the simulation entry point.
+- `Gameplay/MatchInputAdapter.cpp` translates the existing keyboard/gamepad InputManager through InputMap and calls the new simulation entry point.
+- `Match.cpp` no longer includes InputMap/InputManager or SDL filesystem headers. Executable-path lookup used for content loading is isolated in `Data/ContentPaths.cpp`, and the SDL-allocated path is released with `SDL_free`.
+- The 100,000-tick D-002 harness now constructs InputFrame directly, so the replay input sequence is independent of keyboard keycodes.
+
+This refactor has source commits but remains subject to the CI run above. It does not claim full SDL-free linkage for every gameplay header or cross-platform parity before CI evidence.
