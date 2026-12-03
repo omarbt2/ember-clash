@@ -187,9 +187,9 @@ void Menu::rebuild_settings_entries() {
         settings_entries_.push_back(mkv("AI DIFFICULTY",
             std::string(settings_->ai_difficulty.data()).c_str(),
             Action::kNone));
-        settings_entries_.push_back(mkv("INTERNAL RES",
+        settings_entries_.push_back(mkv("GAME ZOOM",
             (std::string("x") + std::to_string(settings_->render_scale)
-                + "  (1x = 1280x720)").c_str(),
+                + "  (world scale)").c_str(),
             Action::kApplyRenderScale));
         // M13 / M13.1: P1 and P2 rebindable keys. The label
         // and value are read from the live settings struct so
