@@ -298,20 +298,13 @@ void AiController::tick_approach(const Fighter& self,
                     // Grab is a core part of both kits. Its authored AABB is
                     // short, so close the last gap before committing and do
                     // not spend the attack cooldown on an out-of-range whiff.
-                    const bool facing_opponent = my_cx < opp_cx
-                        ? self.facing() > 0 : self.facing() < 0;
-                    if (!facing_opponent) {
-                        // Fighter::update resolves facing after the attack
-                        // start check. Spend one tick turning before a grab;
-                        // otherwise a crossing opponent can make the grab
-                        // start facing away and miss every active frame.
-                        if (my_cx < opp_cx) m.move_right = true;
-                        else if (my_cx > opp_cx) m.move_left = true;
-                        return;
-                    }
+                    // Set facing intent on the same tick as Grab. Fighter
+                    // now resolves facing before starting an Idle attack, so
+                    // a target crossing behind the bot no longer causes a
+                    // backwards grab whiff.
+                    if (my_cx < opp_cx) m.move_right = true;
+                    else if (my_cx > opp_cx) m.move_left = true;
                     if (horizontal_gap(self, opp) > ai::kGrabRangePx) {
-                        if (my_cx < opp_cx) m.move_right = true;
-                        else if (my_cx > opp_cx) m.move_left = true;
                         if (self.fighter_id() == FighterId::TorgaStonehide
                             && horizontal_gap(self, opp) > 10.0f) {
                             m.run_held = true;

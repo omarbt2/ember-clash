@@ -758,6 +758,11 @@ void Fighter::update(const PlayerIntent& motion_intent,
         if (!grounded_) air_dodge_used_ = true;
     }
 
+    if (state_ == State::Idle) {
+        if (motion_intent.move_left && !motion_intent.move_right) facing_ = -1;
+        if (motion_intent.move_right && !motion_intent.move_left) facing_ = 1;
+    }
+
     // --- Try to start a new attack / guard from Idle -----------------------
     if (state_ == State::Idle) {
         if (!try_start_attack(motion_intent, combat_intent)
@@ -766,11 +771,6 @@ void Fighter::update(const PlayerIntent& motion_intent,
             state_ = State::Guard;
             guard_frames_ = 1;
         }
-    }
-
-    if (state_ == State::Idle) {
-        if (motion_intent.move_left && !motion_intent.move_right) facing_ = -1;
-        if (motion_intent.move_right && !motion_intent.move_left) facing_ = 1;
     }
 
     // --- Motion ------------------------------------------------------------
