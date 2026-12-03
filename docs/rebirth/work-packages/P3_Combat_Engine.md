@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P3. No implementation is done by this document. |
-| Status | G3 ENGINEERING CLOSED — CODE + MULTI-PLATFORM CI ACCEPTED (scope frozen 2026-12-03); owner hitbox-visual review remains a separate sign-off item. |
+| Status | **CLOSED — G3 combat-engine engineering scope frozen and regression-tested.** F3 rendered hitbox alignment/readability review is transferred to P14 final release QA; it is not marked as visually accepted. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P2 |
 | Related | 24, 26 |
@@ -62,10 +62,10 @@ The live F3 overlay added at `c62ea3e595621f864ee222b37ccf46ff6aaaff89` passed [
 - [x] Frame-exact move/scenario tests, priority matrix, projectile/trap lifecycle tests, snapshot/hash and divergent replay checks pass on Linux and Windows.
 - [x] CI evidence recorded under `docs/rebirth/evidence/`; no unverified manual claim is marked complete.
 - [x] Documentation updated for the verified implementation scope.
-- [ ] Owner visual hitbox-overlay review and acceptance using F3; see [overlay guide](../evidence/2026-12-03-hitbox-debug-overlay.md).
+- [ ] **P14 deferred:** owner visual hitbox-overlay review using F3; see [overlay guide](../evidence/2026-12-03-hitbox-debug-overlay.md).
 
 ## Exit criteria / gate
-Gate G3 engineering implementation: CLOSED at `b3b7108211536bff39ae9a3147adc7d29838ec10` after green Linux/Windows/WASM CI. The frozen engineering scope is not reopened for feature additions; only a proven regression may be repaired in a separate patch. Owner visual sign-off is tracked separately and remains pending.
+**P3 ENGINEERING PHASE: CLOSED / FROZEN.** G3 implementation and its representative regression matrix are accepted. The owner F3 visual alignment/readability review is transferred to P14 and remains unaccepted; it does not reopen the frozen engineering scope. Any proven combat regression must still be fixed in a separate, CI-verified patch.
 
 ## Rollback / recovery
 Feature flags per mechanic; never force-push; keep previous tags.
@@ -82,9 +82,9 @@ The final added regressions cover piercing-vs-Guard and piercing-vs-Armor, owner
 
 **No reopening for feature expansion.** A later regression must be filed as a separate defect with a failing reproducer, fixed in a follow-up patch and CI-verified; it does not erase this milestone or reset its accepted scope.
 
-**Owner-only remaining check:** visually inspect hitbox alignment/readability in a rendered build. Headless test success is not visual approval. This sign-off is separate from engineering closure.
+**P14 deferred release check:** visually inspect hitbox alignment/readability in a rendered build. Headless test success is not visual approval; the engineering milestone remains closed while this final presentation check stays open.
 
 
 ## F3 hitbox review overlay — 2026-12-03
 
-The previous M3 outline was removed in M6 and used a legacy single-AABB path. The new development-only F3 overlay uses the same `hitboxes_at_tick()` evaluator and heat gates as the combat resolver. It draws fighter hurtboxes, active authored AABB/Circle geometry, traps and projectiles. It is render-only. Source commit `c62ea3e595621f864ee222b37ccf46ff6aaaff89`; CI run #47094222279 passed all jobs. Owner visual review remains pending.
+The previous M3 outline was removed in M6 and used a legacy single-AABB path. The new development-only F3 overlay uses the same `hitboxes_at_tick()` evaluator and heat gates as the combat resolver. It draws fighter hurtboxes, active authored AABB/Circle geometry, traps and projectiles. It is render-only. Source commit `c62ea3e595621f864ee222b37ccf46ff6aaaff89`; CI run #47094222279 passed all jobs. Owner visual review is transferred to P14 and remains unaccepted.

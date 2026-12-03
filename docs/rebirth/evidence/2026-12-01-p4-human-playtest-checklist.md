@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Capture supervised owner-led gameplay evidence for the P4 fighter pair. |
-| Status | BLOCKED — OWNER PLAYTEST REQUIRED; 0 manual sessions recorded. |
+| Status | **DEFERRED TO P14 FINAL RELEASE QA — 0 manual sessions recorded.** P4 engineering is closed; this checklist remains open and is not counted as accepted. |
 | Owner | Project owner (omarbt2). |
 | Revision date | 2026-12-03 |
 
@@ -14,16 +14,16 @@
 - Run at 60 Hz; capture at least one complete match with sides swapped.
 - Automated evidence at the build above: `ember_test_p4_fighter_reachability` passed 72/72 checks; the complete Linux and Windows CTest suites passed 46/46; AI matchup aggregate 41.01% over three 300-match seeds. One seed is at 38.1%, so review actual gameplay rather than treating the AI metric as conclusive.
 
-## P3 owner visual confirmation — combat hitboxes
+## P14 deferred visual confirmation — combat hitboxes
 
-This is a manual owner sign-off item. The automated/headless tests do not prove rendered hitbox alignment or readability.
+This remains a manual owner sign-off item transferred to P14. Automated/headless tests do not prove rendered hitbox alignment or readability.
 
 - [ ] Inspect the actual rendered hitbox geometry against the fighter hurtboxes for representative Jab, Smash, aerial, special, projectile and trap cases.
 - [ ] Confirm facing/mirroring, active-window timing and multi-hit follow-up alignment are visually consistent with the authored move data.
 - [ ] Record screenshots/video and any offsets or clipping discrepancies.
 - [x] F3 live hitbox overlay is implemented. Press F3 during a match to toggle it; follow [Hitbox Debug Overlay guide](2026-12-03-hitbox-debug-overlay.md).
 
-## Session A — Kaelen vs Torga
+## P14 Session A — Kaelen vs Torga
 - [ ] Kaelen as P1 vs Torga as P2.
 - [ ] Swap sides: Torga as P1 vs Kaelen as P2.
 - [ ] Walk, run, turn, short-hop, double-jump, fast-fall, landing and ledge recovery feel responsive.
@@ -43,7 +43,7 @@ This is a manual owner sign-off item. The automated/headless tests do not prove 
 - [ ] Knockback, hitstun, DI, edge/ledge recovery and KO fairness are acceptable.
 - [ ] Neither fighter has an unavoidable loop, dominant option or unfair recovery lock.
 
-## Session B — Repeatability and readability
+## P14 Session B — Repeatability and readability
 - [ ] Repeat the matchup with player slots and stage sides swapped.
 - [ ] Repeat with the preferred controller(s) and confirm remapping.
 - [ ] Verify key attacks remain readable at 720p and 1080p.
@@ -75,4 +75,4 @@ Copy one block per issue or observation.
 - Manual matches completed: `0` (none recorded).
 - Reviewer / owner: `PENDING`.
 - Result: `BLOCKED — OWNER PLAYTEST REQUIRED`.
-- Do not mark G4 complete until the owner records and reviews actual gameplay evidence.
+- P4 engineering is closed; do not mark the P14 human acceptance checklist complete until the owner records and reviews actual gameplay evidence.

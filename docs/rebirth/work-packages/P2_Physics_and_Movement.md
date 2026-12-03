@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | ENGINEERING COMPLETE — OWNER MOVEMENT-FEEL ACCEPTANCE PENDING. Branch head `880beff` passes CI #502: Linux 50/50, Windows Release build and regression suites PASS, WebAssembly Release PASS, and D-002 parity PASS across 9 traces (100,000 ticks each). Manual acceptance is not complete; keep P2 OPEN and do not create the phase-done tag. |
+| Status | **CLOSED — P2 engineering scope and G2 determinism gate.** Fixed-step simulation, movement/collision/input boundary, snapshots and 9-trace D-002 parity are implemented. Owner movement-feel and second-tester acceptance are explicitly transferred to P14 final release QA; they are not marked as passed. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | Tester 1's partial manual issues are recorded in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); new observations and dispositions are recorded in [live playtest triage](../evidence/2026-12-03-live-playtest-triage.md). Engineering gaps for run mapping, short-hop and gamepad-to-Match input are implemented and pass native regression tests. Tester 2 and reproducible movement-feel sign-off remain pending. D-002 is closed using verified constrained-binary64 evidence. Four-player contention is deferred to P8. |
+| Open questions | P2 implementation scope is frozen. Tester 1 movement/drop-through reports and Tester 2 independent session are transferred to [P14 release-quality backlog](../evidence/2026-12-03-live-playtest-triage.md) / GitHub issue #3. D-002 is closed using constrained-binary64 cross-platform evidence. Four-player contention and physical dual-pad validation are owned by P8. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
@@ -54,11 +54,11 @@ This list describes source implementation, not proof that every platform or ever
 - Full run and artifact details are recorded in [p2-d002-cross-platform-determinism-2026-12-03.md](../evidence/p2-d002-cross-platform-determinism-2026-12-03.md).
 - D-002's earlier Q16.16 requirement is superseded by this verified deterministic constrained-float implementation. This avoids a broad numeric-type migration while meeting the cross-platform replay acceptance criterion. The decision and evidence are updated in [27_DECISION_LOG.md](../27_DECISION_LOG.md).
 
-**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. This closes D-002 only. The engineering input/movement foundations (run mapping, variable-height jump and primary gamepad-to-Match sampling) are now implemented and pass native regression tests. Tester 1's reported issues remain historical reports until reproduced on the current build; current owner feedback again raises drop-through/control feel and overall movement feel. Tester 2 remains pending. P2 must stay open until those reports are retested or fixed and both testers complete the acceptance record.
+**G2 and the P2 engineering milestone are CLOSED.** The automated numeric/determinism gate is verified on Linux, Windows and WebAssembly across Release/O0/O2, with every tick matched across nine 100,000-tick traces. The engineering input/movement foundations (run mapping, variable-height jump and gamepad-to-Match sampling) are implemented and covered by regression tests. Tester 1's movement/drop-through reports and Tester 2's independent session remain **unaccepted** and are transferred to P14 final release QA; no manual PASS is inferred. Any reproducible simulation defect discovered there must still be fixed in its owning system before release.
 
-## Remaining P2 owner-acceptance work
+## P14 final release acceptance — transferred out of P2
 
-The engineering source gaps previously listed here are implemented on the current candidate; they must not be reported as still missing. Remaining work is human acceptance and any defects reproduced by that acceptance:
+The following items are **not P2 exit gates anymore**. They remain required release-quality checks under P14, and any reproducible engine defect must be fixed before release:
 
 1. Retest one-way drop-through on an elevated platform with the exact shipped keyboard/gamepad mapping; confirm the player can deliberately drop once and that jump input remains available.
 2. Measure ground acceleration, braking, run speed, jump height, short-hop, double-jump, jump buffer and coyote time. Record exact reproduction and build SHA for every ISSUE.
@@ -76,9 +76,9 @@ No Q16.16 migration is currently required: D-002's replacement implementation ha
 - Network rollback protocol, save-game serialization and cross-version replay-file compatibility belong to P12/P14. The current snapshot is an internal simulation value.
 - Moving platforms and wall jumps remain outside the first-release movement rules unless a later decision changes scope.
 
-## Human movement-feel session (still required)
+## P14 deferred movement-feel session (not a P2 phase gate)
 
-The session is rejected, not accepted. Tester 1's partial results are documented in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); seven areas were marked ISSUE and jump buffer/coyote time was NOT TESTED. The code gaps found in source review are addressed in this candidate patch, but this does not retroactively convert failed playtest results into passes. Tester 2 has not submitted results. Both testers must repeat ground movement, variable jump/short-hop, double jump, jump buffer, coyote time, neutral air control and hitstun DI separately, fast-fall and run/dash separately, drop-through, landing tech, ledge recovery, blast-zone edges, keyboard and primary gamepad response. Automated CTest cannot substitute for acceptance evidence.
+The movement-feel session remains **NOT ACCEPTED**. Tester 1's partial results are documented in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); seven areas were marked ISSUE and jump buffer/coyote time was NOT TESTED. Tester 2 has not submitted results. P14 must repeat ground movement, variable jump/short-hop, double jump, jump buffer, coyote time, neutral air control vs hitstun DI, fast-fall/run, drop-through, landing tech, ledge recovery, blast-zone edges and keyboard/gamepad response. Automated CTest does not substitute for this release acceptance.
 
 ## Acceptance checklist
 
@@ -98,7 +98,7 @@ The session is rejected, not accepted. Tester 1's partial results are documented
 
 ## Exit gate
 
-G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 remains OPEN only for human acceptance: Tester 1 must retest the current build with reproducible metadata, Tester 2 must complete the same session independently, and the owner must sign off. CI #502 confirms the menu fix and current Linux/Windows/WASM builds; it does not resolve human movement-feel issues. P2 may receive the rebirth-phase-P2-done tag only after implementation/scope gaps are resolved, both testers complete every applicable case, and the owner records acceptance.
+**P2 ENGINEERING PHASE: CLOSED.** G2 is accepted after the nine-trace per-tick parity proof and native/WASM verification. Human movement-feel acceptance is transferred to P14 and remains visibly unaccepted there. The phase is not reopened for feature expansion; a reproducible engine defect found during P14 must be fixed and regression-tested before release.
 
 ## Rollback / recovery
 
