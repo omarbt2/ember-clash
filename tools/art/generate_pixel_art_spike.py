@@ -137,8 +137,20 @@ def draw_action_marks(d: ImageDraw.ImageDraw, palette: dict, clip: str, phase: i
     elif clip == "nair":
         d.arc((19, 17, 116, 116), 15, 345, fill=glow if active else light, width=4 if active else 2)
     elif clip == "special_n":
-        d.ellipse((19, 20, 116, 117), outline=glow, width=4 if active else 2)
-        if active: d.ellipse((34, 35, 101, 102), outline=light, width=2)
+        # Ember Burst is a directional flame burst, not another generic
+        # circular shield. The irregular silhouette reads as an attack
+        # expanding outward; Shield keeps the clean protective ellipse.
+        flame = [
+            (65, 7), (76, 27), (91, 17), (85, 42), (111, 38),
+            (92, 59), (116, 73), (89, 80), (94, 108), (68, 91),
+            (51, 116), (47, 88), (18, 96), (39, 69), (13, 53),
+            (43, 48), (34, 24), (56, 39),
+        ]
+        d.polygon(flame, outline=glow)
+        if active:
+            d.line((65, 20, 65, 2), fill=light, width=4)
+            d.line((37, 51, 20, 40), fill=light, width=3)
+            d.line((92, 51, 111, 39), fill=light, width=3)
     elif clip == "special_s":
         for y in (42, 58, 74): d.line((6, y+7, 43, y, 88, y+3, 126, y-8), fill=glow, width=3 if active else 1)
     elif clip == "special_u":
