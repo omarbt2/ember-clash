@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
     match.force_live_state_for_test();
     if (!match.move_content_loaded_for_test()) {
         std::fprintf(stderr,
-            "D002 replay requires the shared move catalog and both fighter overrides\\n");
+            "D002 replay requires the shared move catalog and both fighter overrides\n");
         return 3;
     }
     ai::Difficulty difficulty = ai::kStandard;
