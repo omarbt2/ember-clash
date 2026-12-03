@@ -12,7 +12,7 @@
 
 | # | Player observation | Assessment | Owning phase | Decision |
 |---:|---|---|---|---|
-| 1 | D-pad / analog menu movement skips several rows and can wrap unexpectedly. | Confirmed source defect: Menu::navigate used held gamepad direction as a per-frame navigation event. The candidate now samples one pulse per tap, applies analog hysteresis, and repeats only after a 20-frame delay at 7-frame intervals. | P9 — Modes and Full UI | **Implemented in `731a10d`.** Dedicated `ember_test_menu_navigation` covers analog tap, D-pad tap, held-repeat delay and settings left/right. Await Linux, Windows and WebAssembly CI before calling it verified. |
+| 1 | D-pad / analog menu movement skips several rows and can wrap unexpectedly. | Confirmed source defect: Menu::navigate used held gamepad direction as a per-frame navigation event. The candidate now samples one pulse per tap, applies analog hysteresis, and repeats only after a 20-frame delay at 7-frame intervals. | P9 — Modes and Full UI | **Implemented in `731a10d`.** Dedicated `ember_test_menu_navigation` covers analog tap, D-pad tap, held-repeat delay and settings left/right. Verified by CI #502 on Linux, Windows and WebAssembly. |
 | 2 | Drop-through is not behaving like the expected familiar control. | Not yet reproducible from the spoken report. Current gamepad mapping is Down + Jump (D-pad/stick down + A/South); test it on an elevated one-way platform, not the main floor. | P2 — Physics and Movement | **Do not defer.** Retest exact mapping. If the mechanic fails, fix P2. If it works but another mapping is preferred, record a P9 controls/remapping decision. |
 | 3 | Ground/air movement feels poor or does not feel coordinated with the stage. | Valid acceptance concern, but it does not identify whether acceleration, braking, air steering, DI, fast-fall or collision is wrong. Automated tests are green; feel is not accepted. | P2 — Physics and Movement; camera/stage presentation split to P7 | **Keep P2 open.** Run measured feel tests with both testers. Tune only against named symptoms; do not make blind global speed changes. |
 | 4 | CPU opponent appears stuck at the island edge / does not fall or recover naturally. | Gameplay defect report; exact arena, side, state and duration are missing. AI off-stage recovery exists, but this may involve ledge-hang policy or edge navigation. | P6 — Advanced AI and Training; pull into P4 owner acceptance if it blocks a fair match. | **Do not mark acceptable.** Reproduce and fix before AI acceptance. Schedule in P6 only if it does not block the P4 owner playtest. |
@@ -22,7 +22,7 @@
 
 ## Immediate action in this candidate
 
-1. Verify the P9 menu navigation repeat fix (`731a10d`) with the dedicated regression test and Linux, Windows and WebAssembly CI.
+1. P9 menu navigation repeat fix (`731a10d`) is verified by CI #502, including the dedicated regression test and Linux, Windows and WebAssembly jobs.
 2. Keep P2 OPEN. The prior automated results (49/49 native tests and D-002 parity) are verified but cannot substitute for two-tester manual movement-feel acceptance.
 3. Keep AI edge-stall in the P6 defect queue; promote it to a P4 blocker if it makes CPU opponent unable to participate in the owner playtest.
 4. Defer production sprite/animation polish and Training Ring art/layout to P5/P7.
