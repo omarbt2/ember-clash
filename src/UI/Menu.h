@@ -45,7 +45,7 @@ class Audio;
 class Menu {
 public:
     static constexpr int kSettingsBindStartIndex = 11;
-    static constexpr int kSettingsActionsPerPlayer = 13;
+    static constexpr int kSettingsActionsPerPlayer = 14;
     static constexpr int kSettingsRestoreDefaultsIndex =
         kSettingsBindStartIndex + 2 * kSettingsActionsPerPlayer;
     static constexpr int kSettingsBackIndex = kSettingsRestoreDefaultsIndex + 1;
@@ -236,9 +236,21 @@ private:
     // never owns a copy.
     Settings* settings_{nullptr};
 
-    // Cached button-press detection. The menu's navigate() reads
-    // menu_up / menu_down from the input manager, which are
-    // already edge-triggered; no extra debounce is needed.
+    // Keyboard navigation predicates are edge-triggered. Gamepad direction
+    // pulses are sampled centrally by update() with hysteresis and delayed repeat.
+
+    // Per-direction gamepad navigation pulse state. The counters are UI-frame
+    // based (not simulation ticks) and are reset when the corresponding input
+    // returns to neutral. A fresh press emits immediately; held input repeats
+    // only after the initial delay configured in Menu::update().
+    bool pad_nav_up_pulse_{false};
+    bool pad_nav_down_pulse_{false};
+    bool pad_nav_left_pulse_{false};
+    bool pad_nav_right_pulse_{false};
+    int pad_nav_up_held_ticks_{0};
+    int pad_nav_down_held_ticks_{0};
+    int pad_nav_left_held_ticks_{0};
+    int pad_nav_right_held_ticks_{0};
 
     // Tick counter for the title-screen pulse animation.
     int  title_pulse_ticks_{0};
@@ -248,7 +260,7 @@ private:
     //
     // When the user confirms one of the P1/P2 BIND rows in
     // kSettings, the menu transitions to kRemapCapture and
-    // records which slot (0..12, see KeyBindings::kActionCount)
+    // records which slot (0..13, see KeyBindings::kActionCount)
     // is being edited. The next key-down commits the new
     // keycode; ESC cancels. The commit emits Action::kApplyRemap
     // with the slot + keycode so App can write the change back

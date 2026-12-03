@@ -11,6 +11,7 @@
 #include "Gameplay/InputMap.h"
 #include "Gameplay/Match.h"
 #include "Gameplay/Fighter.h"
+#include "Gameplay/FighterProfile.h"
 #include "Graphics/Renderer.h"
 #include "Graphics/Window.h"
 #include "Input/Gamepad.h"
@@ -23,9 +24,12 @@
 #include <SDL3/SDL_keycode.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
+#include <utility>
 
 namespace ember {
 
@@ -70,6 +74,28 @@ bool App::initialize() {
         return false;
     }
 
+    // Load the generated PNG/JSON atlases from beside the executable (or
+    // from Emscripten's embedded /assets directory). The procedural sprite
+    // remains the fallback if files are missing or fail metadata validation.
+    const char* base_path = SDL_GetBasePath();
+    const std::filesystem::path asset_root = base_path != nullptr
+        ? std::filesystem::path{base_path} : std::filesystem::path{};
+    const std::filesystem::path fighter_root = asset_root / "assets" / "fighters";
+    for (const auto& [id, name] : {
+             std::pair{FighterId::KaelenAshforge, "kaelen"},
+             std::pair{FighterId::TorgaStonehide, "torga"}}) {
+        const std::filesystem::path folder = fighter_root / name;
+        std::string atlas_error;
+        if (!renderer_->load_fighter_atlas(
+                id, (folder / "atlas.png").string(),
+                (folder / "anim.json").string(), atlas_error)) {
+            Logger::warn(std::string{"Fighter atlas unavailable for "} + name
+                         + ": " + atlas_error + " (procedural fallback active)");
+        } else {
+            Logger::info(std::string{"Loaded fighter atlas: "} + name);
+        }
+    }
+
     // Apply the saved render scale on boot. Settings stores an
     // integer (1..4); the renderer clamps internally. A value of
     // 1 is the 1:1 identity default; higher values cause
@@ -80,7 +106,8 @@ bool App::initialize() {
 
     clock_   = std::make_unique<Clock>();
     input_   = std::make_unique<InputManager>();
-    gamepad_ = std::make_unique<Gamepad>();
+    gamepad_ = std::make_unique<Gamepad>(0);
+    gamepad_p2_ = std::make_unique<Gamepad>(1);
     // M14: Haptics binds to the gamepad so play_*() can route
     // rumble effects. The Haptics instance is constructed
     // before the Audio object so its destructor runs after
@@ -103,16 +130,9 @@ bool App::initialize() {
     // Fighter construction time.
     art::set_color_blind(settings_.color_blind_palette);
 
-    // M13 / M13.1: push the saved P1 and P2 key bindings
-    // into the live InputMap. The InputMap's static storage
-    // starts at the compile-time defaults; without this call
-    // a user who rebinds A to a non-default key would still
-    // see the fighter responding to the old key on the very
-    // first frame. P2 is consumed by the AI in V1.0 so the
-    // remap has no immediate in-game effect, but the AI
-    // controller reads the same KeyBindings storage for
-    // future 2P local mode and the settings file must round-
-    // trip the values regardless.
+    // Push both saved keyboard profiles into InputMap before the
+    // first frame. In local 2P, P1 and P2 use independent bindings;
+    // in Versus CPU, the P2 AI simply overrides its sampled frame.
     InputMap::apply_p1_from_ints(
         settings_.p1_bindings.data(),
         settings_.p1_bindings.size());
@@ -184,6 +204,7 @@ void App::request_exit() {
 void App::handle_events() {
     input_->update();
     gamepad_->update(*input_);
+    gamepad_p2_->update(*input_);
 }
 
 void App::update() {
@@ -196,6 +217,15 @@ void App::update() {
     const bool prev_hit_valid = match_
         ? match_->last_hit_position_for_test().valid
         : false;
+
+    // F3 is a render-only development aid. It never changes simulation state
+    // or consumes any gameplay binding.
+    if (input_ && input_->pressed(SDLK_F3)) {
+        hitbox_debug_overlay_ = !hitbox_debug_overlay_;
+        Logger::info(hitbox_debug_overlay_
+            ? "Hitbox debug overlay enabled (F3)."
+            : "Hitbox debug overlay disabled (F3).");
+    }
 
     // Capture this before the menu consumes Escape/Start: when the user
     // resumes from a paused screen, the menu may transition back to kPlay
@@ -248,7 +278,14 @@ void App::update() {
     // stop the match from advancing so the player can take
     // their time deciding.
     if (match_ && menu_ && !menu_->blocks_simulation()) {
-        match_->update(*input_);
+        std::array<InputFrame, Match::kFighterCount> frames{};
+        for (int player = 0; player < Match::kFighterCount; ++player) {
+            const Gamepad& player_pad = player == 0 ? *gamepad_ : *gamepad_p2_;
+            const InputMap::Sample sample = InputMap::sample(*input_, player_pad, player);
+            frames[static_cast<std::size_t>(player)].motion = sample.motion;
+            frames[static_cast<std::size_t>(player)].combat = sample.combat;
+        }
+        match_->update(frames);
     }
 
     // M14 haptics: route game events to the controller. The
@@ -303,6 +340,7 @@ void App::update() {
     // key/button presses survive until this tick has seen them.
     input_->consume_edges();
     gamepad_->consume_edges();
+    gamepad_p2_->consume_edges();
 }
 
 void App::render() {
@@ -343,9 +381,15 @@ void App::render() {
         // shows below and the sky above.
         focus_y += 120.0;
 
-        // 2) Smooth toward the focus. A 1.0 factor would snap;
-        //    0.18 feels responsive but not jittery at 60Hz.
-        const double kFollowStrength = 0.18;
+        // 2) Smooth toward the focus with a time-based exponential
+        //    response. A fixed per-render-frame factor made the camera
+        //    follow differently on 60Hz and 144Hz displays.
+        const double frame_dt = clock_
+            ? std::clamp(clock_->delta_seconds(), 0.0, 0.1)
+            : (1.0 / 60.0);
+        constexpr double kFollowTimeConstant = 0.084; // ~0.18 at 60Hz
+        const double kFollowStrength =
+            1.0 - std::exp(-frame_dt / kFollowTimeConstant);
         // P17: the render scale is settings_.render_scale (1 by
         // default) times the match-zoom 1.3x. The visible viewport
         // in world space is therefore (kRenderWidth / world_scale)
@@ -418,6 +462,20 @@ void App::render() {
             static_cast<float>(settings_.render_scale));
     }
 
+    const auto flush_animation_events = [this]() {
+        if (!renderer_ || !match_) return;
+        for (const gfx::RuntimeAnimationEvent& event : renderer_->take_animation_events()) {
+            if (event.name == "sfx_attack" && audio_) {
+                audio_->play(SfxId::HitLight);
+            } else if (event.name == "vfx_impact") {
+                renderer_->spawn_impact_vfx(event.x, event.y, event.simulation_tick);
+            }
+            // hit_active_start remains an authored timing marker. The
+            // combat engine's authoritative hitboxes still come from JSON.
+        }
+        renderer_->render_animation_vfx(match_->live_ticks());
+    };
+
     // Decide what to draw: in kPlay we just draw the match. In
     // every other state we draw the match behind a translucent
     // menu overlay so the screen does not jump to a flat panel.
@@ -427,16 +485,20 @@ void App::render() {
             // HUD in a single call, so the zoom above applies to
             // all of them. The menu (which is screen-space and
             // would look wrong at 1.3x) is reset to 1.0 below.
-            match_->render(*renderer_);
+            match_->render(*renderer_, hitbox_debug_overlay_);
+            flush_animation_events();
         }
         // P17: reset the render scale BEFORE the menu so the
         // menu UI is drawn at the user's selected render_scale
         // (1.0 by default), not the match-zoom 1.3x.
-        renderer_->set_render_scale(
-            static_cast<float>(settings_.render_scale));
+        // Menus are screen-space UI. Never magnify them with the
+        // gameplay camera/render scale; doing so clips settings and control
+        // rows when the user selects a larger world scale.
+        renderer_->set_render_scale(1.0f);
         menu_->render(*renderer_);
     } else if (match_) {
         match_->render(*renderer_);
+        flush_animation_events();
         if (free_training_) {
             char status[96]{};
             const char* state = match_->training_is_recording() ? "REC"
@@ -659,6 +721,10 @@ void App::shutdown() {
     match_.reset();
     menu_.reset();
     audio_.reset();
+    // Haptics holds a non-owning pointer to P1's Gamepad. Stop and
+    // destroy it before either controller handle is released.
+    haptics_.reset();
+    gamepad_p2_.reset();
     gamepad_.reset();
     renderer_.reset();
     window_.reset();

@@ -338,6 +338,17 @@ def _validate_manifest_v2(root_data: dict[str, Any], manifest_path: Path,
                         f"{clip_ctx}: duration is {total_ticks}; move {move_id!r} requires {expected}")
                 if "hit_active_start" not in all_events:
                     raise ValidationError(f"{clip_ctx}: attack clip must declare hit_active_start event")
+            aliases = clip.get("move_aliases", [])
+            if not isinstance(aliases, list):
+                raise ValidationError(f"{clip_ctx}.move_aliases: expected an array")
+            seen_aliases: set[str] = set()
+            for alias_index, alias_value in enumerate(aliases):
+                alias = _nonempty_string(alias_value, f"{clip_ctx}.move_aliases[{alias_index}]")
+                if alias not in moves:
+                    raise ValidationError(f"{clip_ctx}.move_aliases: {alias!r} missing from move catalog")
+                if alias == move_id or alias in seen_aliases:
+                    raise ValidationError(f"{clip_ctx}.move_aliases: duplicate or primary move id {alias!r}")
+                seen_aliases.add(alias)
         summaries.append(
             f"{atlas_id}: {len(clips)} clips, {frame_count} frames, "
             f"{width}x{height} RGBA8 premultiplied PNG ({width * height * 4} bytes VRAM)")

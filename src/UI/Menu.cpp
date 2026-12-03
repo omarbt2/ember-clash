@@ -187,9 +187,9 @@ void Menu::rebuild_settings_entries() {
         settings_entries_.push_back(mkv("AI DIFFICULTY",
             std::string(settings_->ai_difficulty.data()).c_str(),
             Action::kNone));
-        settings_entries_.push_back(mkv("INTERNAL RES",
+        settings_entries_.push_back(mkv("GAME ZOOM",
             (std::string("x") + std::to_string(settings_->render_scale)
-                + "  (1x = 1280x720)").c_str(),
+                + "  (world scale)").c_str(),
             Action::kApplyRenderScale));
         // M13 / M13.1: P1 and P2 rebindable keys. The label
         // and value are read from the live settings struct so
@@ -207,10 +207,10 @@ void Menu::rebuild_settings_entries() {
                 ? settings_->p1_bindings.data()
                 : settings_->p2_bindings.data();
             const char* pfx = (player == 0) ? "P1 " : "P2 ";
-            static constexpr const char* kActionLabels[13] = {
+            static constexpr const char* kActionLabels[14] = {
                 "MOVE LEFT", "MOVE RIGHT", "JUMP", "FAST FALL", "JAB",
                 "FORWARD TILT", "NEUTRAL AIR", "AIM UP", "SPECIAL",
-                "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE"
+                "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE", "RUN (HOLD)"
             };
             for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
                 char full_lbl[32];
@@ -230,10 +230,10 @@ void Menu::rebuild_settings_entries() {
 }
 
 void Menu::rebuild_controls_entries() {
-    static constexpr const char* kActionLabels[13] = {
+    static constexpr const char* kActionLabels[14] = {
         "MOVE LEFT", "MOVE RIGHT", "JUMP", "FAST FALL", "JAB",
         "FORWARD TILT", "NEUTRAL AIR", "AIM UP", "SPECIAL",
-        "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE"
+        "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE", "RUN (HOLD)"
     };
 
     Settings defaults;
@@ -242,20 +242,27 @@ void Menu::rebuild_controls_entries() {
     const auto& p2 = settings_ ? settings_->p2_bindings : defaults.p2_bindings;
 
     controls_entries_.clear();
-    controls_entries_.reserve(29);
-    for (int i = 0; i < 13; ++i) {
+    controls_entries_.reserve(37);
+    for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P1 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
     }
-    for (int i = 0; i < 13; ++i) {
+    for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P2 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p2[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
     }
-    controls_entries_.push_back(mkv("PAUSE", "ESC / GAMEPAD START", Action::kNone));
-    controls_entries_.push_back(mkv("CONFIRM (MENU)", "ENTER / GAMEPAD A", Action::kNone));
-    controls_entries_.push_back(mkv("CANCEL (MENU)", "ESC / GAMEPAD B", Action::kNone));
+    // This screen doubles as the two-player gamepad setup guide. SDL
+    // assigns the first connected controller to P1 and the second to P2.
+    controls_entries_.push_back(mkv("GAMEPAD SETUP", "PAD 1 = P1 / PAD 2 = P2", Action::kNone));
+    controls_entries_.push_back(mkv("MOVE / AIM", "LEFT STICK OR D-PAD", Action::kNone));
+    controls_entries_.push_back(mkv("JUMP / FAST FALL", "A / DOWN", Action::kNone));
+    controls_entries_.push_back(mkv("JAB / TILT / NAIR", "X / BACK / Y", Action::kNone));
+    controls_entries_.push_back(mkv("SPECIAL / SHIELD", "RB / LB OR LT", Action::kNone));
+    controls_entries_.push_back(mkv("SMASH / DODGE / RUN / SURGE", "RT / B / L3 / R3", Action::kNone));
+    controls_entries_.push_back(mkv("PAUSE / MENU", "START / A / B", Action::kNone));
+    controls_entries_.push_back(mkv("F3 HITBOX DEBUG", "SHOW HIT / HURT BOXES", Action::kNone));
     controls_entries_.push_back(mkv("BACK TO TITLE", "BACK (MENU)", Action::kReturnToTitle));
 }
 
@@ -311,11 +318,11 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
     auto& entries = entries_for_state(state_);
     if (entries.empty()) return Action::kNone;
 
-    // Up / down cycle through the entry list. The "menu up" /
-    // "menu down" predicates from InputManager are already edge-
-    // triggered, so a single press advances one row.
-    const bool up   = input.menu_up()    || pad.nav_up();
-    const bool down = input.menu_down()  || pad.nav_down();
+    // Keyboard predicates are edge-triggered. Gamepad navigation has already
+    // been converted to press/repeat pulses by update(), so a held stick or
+    // d-pad cannot advance the cursor every render frame.
+    const bool up   = input.menu_up()    || pad_nav_up_pulse_;
+    const bool down = input.menu_down()  || pad_nav_down_pulse_;
     if (up) {
         selected_index_ = (selected_index_ - 1 + static_cast<int>(entries.size()))
                           % static_cast<int>(entries.size());
@@ -589,8 +596,8 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
     // 0 does nothing. This matches the platform-fighter norm
     // and matches what the user expects from a volume slider.
     if (state_ == State::kSettings && settings_) {
-        const bool left  = input.menu_left()  || pad.nav_left();
-        const bool right = input.menu_right() || pad.nav_right();
+        const bool left  = input.menu_left()  || pad_nav_left_pulse_;
+        const bool right = input.menu_right() || pad_nav_right_pulse_;
         if (left || right) {
             const int delta = right ? +10 : -10;
             bool changed = false;
@@ -646,6 +653,40 @@ Menu::Action Menu::navigate(const InputManager& input, const Gamepad& pad,
 Menu::State Menu::update(const InputManager& input, const Gamepad& pad,
                          Audio& audio) {
     ++title_pulse_ticks_;
+
+    // A navigation tap moves exactly one item. Holding a direction starts
+    // repeat only after 20 fixed UI frames, then repeats every 7 frames.
+    // The analog threshold uses hysteresis (0.60 to engage / 0.30 to release)
+    // so stick noise around the boundary cannot generate several false taps.
+    const auto navigation_pulse = [](bool digital_held, float axis,
+                                     int& held_ticks, bool negative) {
+        constexpr int kRepeatDelayTicks = 20;
+        constexpr int kRepeatIntervalTicks = 7;
+        const bool was_held = held_ticks > 0;
+        const bool stick_held = negative
+            ? axis < (was_held ? -0.30f : -0.60f)
+            : axis > (was_held ?  0.30f :  0.60f);
+        const bool active = digital_held || stick_held;
+        const bool pulse = active
+            && (held_ticks == 0
+                || (held_ticks >= kRepeatDelayTicks
+                    && (held_ticks - kRepeatDelayTicks) % kRepeatIntervalTicks == 0));
+        held_ticks = active ? held_ticks + 1 : 0;
+        return pulse;
+    };
+
+    pad_nav_up_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_UP), pad.left_stick_y(),
+        pad_nav_up_held_ticks_, true);
+    pad_nav_down_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_DOWN), pad.left_stick_y(),
+        pad_nav_down_held_ticks_, false);
+    pad_nav_left_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_LEFT), pad.left_stick_x(),
+        pad_nav_left_held_ticks_, true);
+    pad_nav_right_pulse_ = navigation_pulse(
+        pad.held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), pad.left_stick_x(),
+        pad_nav_right_held_ticks_, false);
 
     // The play state is dormant: input still flows to App (which
     // pumps it into Match), the menu just doesn't react.
@@ -869,7 +910,7 @@ void Menu::render_settings(Renderer& r) const {
 void Menu::render_controls(Renderer& r) const {
     r.draw_filled_rect({0, 0, static_cast<float>(kScreenW),
                         static_cast<float>(kScreenH)}, kBgColor);
-    draw_text_centered(r, 120, "CONTROLS", kTitleColor);
+    draw_text_centered(r, 120, "CONTROLS & GAMEPAD SETUP", kTitleColor);
 
     // Two columns side by side: P1 on the left, P2 on the right.
     // Each column is half-width. We render labels only (values
@@ -898,7 +939,7 @@ void Menu::render_controls(Renderer& r) const {
                                 static_cast<float>(y + 6), 8.0f, 8.0f},
                                kFocusColor);
         }
-        y += 24;
+        y += is_meta ? 16 : 20;
         if (is_meta) {
             y_p1 = y;
             y_p2 = y;
@@ -935,6 +976,7 @@ void Menu::render_remap_capture(Renderer& r) const {
         case 10: action_name = "SHIELD"; break;
         case 11: action_name = "DODGE"; break;
         case 12: action_name = "EMBER SURGE"; break;
+        case 13: action_name = "RUN (HOLD)"; break;
     }
     const std::string line = std::string(remap_player_ == 0 ? "P1 " : "P2 ") + action_name;
     draw_text_centered(r, 300, line, config::kHudTextColor);

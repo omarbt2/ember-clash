@@ -13,7 +13,8 @@
 
 namespace ember {
 
-Gamepad::Gamepad() {
+Gamepad::Gamepad(int player_slot)
+    : player_slot_{player_slot < 0 ? 0 : player_slot} {
     // Initialise the gamepad subsystem. Safe to call multiple times
     // (SDL_InitSubSystem is reference-counted).
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
@@ -58,38 +59,46 @@ void Gamepad::close() {
         for (auto& button : current_) button.reset();
         axis_lx_ = 0;
         axis_ly_ = 0;
+        axis_lt_ = 0;
+        axis_rt_ = 0;
+        left_trigger_state_.reset();
+        right_trigger_state_.reset();
     }
 }
 
 void Gamepad::update(const InputManager& input) {
     axis_lx_ = 0;
     axis_ly_ = 0;
+    axis_lt_ = 0;
+    axis_rt_ = 0;
 
-    // Process detach events before attach events so a controller replaced in
-    // one poll frame cannot leave the old handle selected.
-    for (int i = 0; i < input.gamepad_removed_count(); ++i) {
-        if (gamepad_ && input.gamepad_removed_id(i) == instance_id_) close();
-    }
-    if (!gamepad_) {
-        for (int i = 0; i < input.gamepad_added_count(); ++i) {
-            open_device(input.gamepad_added_id(i));
-            if (gamepad_) break;
-        }
-    }
-
-    // Also discover controllers that were connected before SDL's first event
-    // poll. SDL_GetGamepads returns device IDs, not transient array positions.
-    if (!gamepad_) {
+    // Re-enumerate only at startup or on a hot-plug event. Both player
+    // slots use the same ordered device list, so a disconnected first pad
+    // cannot leave the second pad duplicated across P1 and P2.
+    const bool refresh_devices = !device_list_initialized_
+        || input.gamepad_added_count() > 0
+        || input.gamepad_removed_count() > 0;
+    if (refresh_devices) {
         int count = 0;
         SDL_JoystickID* ids = SDL_GetGamepads(&count);
         if (ids) {
-            for (int i = 0; i < count && !gamepad_; ++i) {
-                open_device(static_cast<std::int32_t>(ids[i]));
+            const bool slot_available = player_slot_ < count;
+            if (gamepad_
+                && (!slot_available || ids[player_slot_] != instance_id_)) {
+                close();
             }
-            SDL_free(ids);
+            if (!gamepad_ && slot_available) {
+                open_device(static_cast<std::int32_t>(ids[player_slot_]));
+            }
+            device_list_initialized_ = true;
+        } else if (count == 0) {
+            // No devices are present. A null list with a positive count is
+            // treated as a transient enumeration failure and retried later.
+            if (gamepad_) close();
+            device_list_initialized_ = true;
         }
+        if (ids) SDL_free(ids);
     }
-
     if (!gamepad_) return;
     for (int i = 0; i < kMaxButtons; ++i) {
         current_[i].poll(SDL_GetGamepadButton(
@@ -97,6 +106,10 @@ void Gamepad::update(const InputManager& input) {
     }
     axis_lx_ = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFTX);
     axis_ly_ = SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFTY);
+    axis_lt_ = std::max(0, static_cast<int>(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)));
+    axis_rt_ = std::max(0, static_cast<int>(SDL_GetGamepadAxis(gamepad_, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)));
+    left_trigger_state_.poll(axis_lt_ >= kTriggerThreshold);
+    right_trigger_state_.poll(axis_rt_ >= kTriggerThreshold);
 }
 
 bool Gamepad::held(SDL_GamepadButton b) const {
@@ -117,6 +130,8 @@ bool Gamepad::released(SDL_GamepadButton b) const {
 
 void Gamepad::consume_edges() {
     for (auto& button : current_) button.consume_edges();
+    left_trigger_state_.consume_edges();
+    right_trigger_state_.consume_edges();
 }
 
 float Gamepad::left_stick_x() const {
@@ -130,6 +145,12 @@ float Gamepad::left_stick_y() const {
     if (axis_ly_ >  kAxisDeadzone) return  (axis_ly_ - kAxisDeadzone) / (kMax - kAxisDeadzone);
     if (axis_ly_ < -kAxisDeadzone) return  (axis_ly_ + kAxisDeadzone) / (kMax - kAxisDeadzone);
     return 0.0f;
+}
+float Gamepad::left_trigger() const {
+    return std::clamp(static_cast<float>(axis_lt_) / 32767.0f, 0.0f, 1.0f);
+}
+float Gamepad::right_trigger() const {
+    return std::clamp(static_cast<float>(axis_rt_) / 32767.0f, 0.0f, 1.0f);
 }
 
 bool Gamepad::nav_left  () const { return held(SDL_GAMEPAD_BUTTON_DPAD_LEFT)  || left_stick_x() < -0.5f; }

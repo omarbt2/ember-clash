@@ -135,6 +135,32 @@ inline constexpr int kDodgeInvulnStart    = 2;
 inline constexpr int kDodgeInvulnEnd      = 15;   // exclusive
 inline constexpr int kDodgeCooldownFrames = 40;
 inline constexpr double kDodgeSpeed       = 7.0;
+// P3: grab hold, pummel, and directional throw.
+inline constexpr int kGrabHoldBaseTicks = 24;
+inline constexpr int kGrabHoldDamageBonusDivisor = 25;
+inline constexpr int kGrabHoldMaxTicks = 40;
+inline constexpr int kGrabPummelDamage = 2;
+inline constexpr int kGrabPummelCooldownTicks = 12;
+inline constexpr int kGrabThrowDamage = 8;
+inline constexpr int kGrabThrowHitstun = 24;
+
+// P3: defensive windows and projectile simulation.
+inline constexpr int kCounterActiveTicks = 8;
+inline constexpr int kCounterCooldownTicks = 90;
+inline constexpr int kCounterAttackerStunTicks = 18;
+inline constexpr int kCounterSurgeGain = 20;
+inline constexpr int kReflectorActiveTicks = 10;
+inline constexpr int kReflectorCooldownTicks = 90;
+inline constexpr int kProjectileMaxLifetimeTicks = 600;
+inline constexpr int kMaxProjectileReflects = 2;
+
+// P3: maximum content-authored hit-group re-hit cooldown.
+inline constexpr int kMaxMoveRehitTicks = 300;
+
+// P3: direct active-hitbox collisions.
+inline constexpr int kClankPriorityThreshold = 9;
+inline constexpr int kClankRecoveryTicks = 10;
+
 // --- Ember Surge ------------------------------------------------------------
 // Meter 0..kSurgeMeterMax. Filled by dealing damage, taking damage (smaller),
 // blocking, parrying and landing a dodge-punish. At full, the player may

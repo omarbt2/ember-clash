@@ -14,6 +14,8 @@ int main() {
         PlayerIntent motion{};
         motion.move_right = (i % 2) == 0;
         motion.jump_pressed = i == 3;
+        motion.jump_held = i >= 3 && i <= 6;
+        motion.jump_released = i == 7;
         CombatIntent combat{};
         combat.jab_pressed = i == 5;
         assert(recorder.record(motion, combat));
@@ -28,6 +30,8 @@ int main() {
         assert(recorder.next(frame));
         assert(frame.motion.move_right == ((i % 2) == 0));
         assert(frame.motion.jump_pressed == (i == 3));
+        assert(frame.motion.jump_held == (i >= 3 && i <= 6));
+        assert(frame.motion.jump_released == (i == 7));
         assert(frame.combat.jab_pressed == (i == 5));
     }
     training::RecordedFrame end{};

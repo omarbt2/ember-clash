@@ -20,7 +20,7 @@ BASE_CLIPS = [
     ("fsmash_charge", [5,5], True, None, None), ("usmash_charge", [5,5], True, None, None),
     ("dsmash_charge", [5,5], True, None, None),
     ("shield", [4,4], True, None, None), ("parry", [2,4], False, None, None),
-    ("dodge", [3,3,4], False, None, None), ("grab", [4,4,6], False, None, None),
+    ("dodge", [3,3,4], False, None, None), ("grab", [6,3,24], False, "grab", 1),
     ("pummel", [3,3], True, None, None),
     ("throw_f", [5,4,10], False, None, None), ("throw_b", [5,4,10], False, None, None),
     ("throw_u", [5,4,10], False, None, None), ("throw_d", [5,4,10], False, None, None),
@@ -37,10 +37,29 @@ VISUAL_STYLE = {
     "pummel":"jab", "throw_f":"ftilt", "throw_b":"ftilt", "throw_u":"ftilt",
     "throw_d":"fsmash", "hit_heavy":"hit_light", "knockback":"hit_light",
     "respawn":"jump", "victory":"ftilt", "defeat":"ko", "surge_activate":"fsmash",
-    "jab":"jab", "ftilt":"ftilt", "utilt":"ftilt", "dtilt":"jab",
-    "fsmash":"fsmash", "usmash":"fsmash", "dsmash":"fsmash", "nair":"ftilt",
-    "fair":"ftilt", "bair":"ftilt", "uair":"ftilt", "dair":"fsmash",
-    "special_n":"fsmash", "special_s":"jab", "special_u":"jump", "special_d":"fsmash",
+}
+
+# Attack clips deliberately keep their own identity instead of collapsing into
+# a generic jab/tilt/smash pose. Each tuple is (startup, active, recovery) and
+# offsets the fighter's silhouette in the corresponding authored phase.
+# Hitbox timing remains owned by moves.json; these are presentation-only poses.
+ATTACK_POSES = {
+    "jab":       {"lift":(0,0,0),   "reach":(0,15,6),  "lean":(0,3,1)},
+    "ftilt":     {"lift":(0,0,0),   "reach":(0,20,7),  "lean":(0,5,1)},
+    "utilt":     {"lift":(0,9,3),   "reach":(0,10,3),  "lean":(-2,-3,0)},
+    "dtilt":     {"lift":(-4,-2,0), "reach":(0,9,3),   "lean":(0,5,1)},
+    "fsmash":    {"lift":(0,0,0),   "reach":(0,15,6),  "lean":(-5,8,1)},
+    "usmash":    {"lift":(0,12,4),  "reach":(0,9,3),   "lean":(-2,-5,0)},
+    "dsmash":    {"lift":(-5,-2,0), "reach":(0,17,6),  "lean":(0,7,1)},
+    "nair":      {"lift":(0,3,0),   "reach":(0,8,2),   "lean":(-3,0,0)},
+    "fair":      {"lift":(0,3,0),   "reach":(0,19,7),  "lean":(0,5,1)},
+    "bair":      {"lift":(0,0,0),   "reach":(0,-5,0),  "lean":(-6,-7,-2)},
+    "uair":      {"lift":(0,11,4),  "reach":(0,9,3),   "lean":(0,-4,0)},
+    "dair":      {"lift":(-6,-2,0), "reach":(0,12,4),  "lean":(0,6,1)},
+    "special_n": {"lift":(0,4,0),   "reach":(0,0,0),   "lean":(0,0,0)},
+    "special_s": {"lift":(0,0,0),   "reach":(0,22,9),  "lean":(0,8,2)},
+    "special_u": {"lift":(0,15,5),  "reach":(0,10,3),  "lean":(0,-3,0)},
+    "special_d": {"lift":(-8,-3,0), "reach":(0,13,4),  "lean":(0,7,1)},
 }
 
 
@@ -49,6 +68,9 @@ EXPECTED_MOVE_IDS = frozenset({
     "fair", "bair", "uair", "dair", "special_n", "special_s", "special_u",
     "special_d",
 })
+EXTRA_CATALOG_MOVE_IDS = frozenset({"grab", "jab2", "jab3"})
+# Jab2/Jab3 reuse the Jab visual. Grab remains a base clip, but its frame timing
+# is now checked against the real Grab move definition in the shared catalog.
 
 
 def build_clip_specs(root: Path):
@@ -58,10 +80,11 @@ def build_clip_specs(root: Path):
         raise ValueError(f"Invalid move catalog: {catalog_path}")
     move_entries = catalog["moves"]
     move_ids = [move.get("id") for move in move_entries if isinstance(move, dict)]
-    if len(move_ids) != 16 or set(move_ids) != EXPECTED_MOVE_IDS:
+    expected_catalog_ids = EXPECTED_MOVE_IDS | EXTRA_CATALOG_MOVE_IDS
+    if len(move_ids) != 19 or set(move_ids) != expected_catalog_ids:
         actual = set(move_ids)
-        missing = sorted(EXPECTED_MOVE_IDS - actual)
-        unexpected = sorted(actual - EXPECTED_MOVE_IDS)
+        missing = sorted(expected_catalog_ids - actual)
+        unexpected = sorted(actual - expected_catalog_ids)
         raise ValueError(
             f"Move catalog IDs do not match the fighter animation contract; "
             f"missing={missing}, unexpected={unexpected}, entries={len(move_entries)}")
@@ -69,11 +92,18 @@ def build_clip_specs(root: Path):
     seen = {item[0] for item in specs}
     for move in move_entries:
         move_id = move["id"]
-        if move_id in seen:
-            raise ValueError(f"Duplicate animation clip id: {move_id}")
         durations = [move["startup"], move["active"], move["recovery"]]
         if any(not isinstance(value, int) or value < 1 for value in durations):
             raise ValueError(f"Move {move_id} needs positive startup/active/recovery ticks")
+        if move_id == "grab":
+            grab_spec = next((item for item in specs if item[0] == "grab"), None)
+            if grab_spec is None or grab_spec[1] != durations:
+                raise ValueError("Grab base clip timing must match the move catalog")
+            continue
+        if move_id in ("jab2", "jab3"):
+            continue
+        if move_id in seen:
+            raise ValueError(f"Duplicate animation clip id: {move_id}")
         specs.append((move_id, durations, False, move_id, 1))
         seen.add(move_id)
     if len(specs) != 47:
@@ -107,8 +137,20 @@ def draw_action_marks(d: ImageDraw.ImageDraw, palette: dict, clip: str, phase: i
     elif clip == "nair":
         d.arc((19, 17, 116, 116), 15, 345, fill=glow if active else light, width=4 if active else 2)
     elif clip == "special_n":
-        d.ellipse((19, 20, 116, 117), outline=glow, width=4 if active else 2)
-        if active: d.ellipse((34, 35, 101, 102), outline=light, width=2)
+        # Ember Burst is a directional flame burst, not another generic
+        # circular shield. The irregular silhouette reads as an attack
+        # expanding outward; Shield keeps the clean protective ellipse.
+        flame = [
+            (65, 7), (76, 27), (91, 17), (85, 42), (111, 38),
+            (92, 59), (116, 73), (89, 80), (94, 108), (68, 91),
+            (51, 116), (47, 88), (18, 96), (39, 69), (13, 53),
+            (43, 48), (34, 24), (56, 39),
+        ]
+        d.polygon(flame, outline=glow)
+        if active:
+            d.line((65, 20, 65, 2), fill=light, width=4)
+            d.line((37, 51, 20, 40), fill=light, width=3)
+            d.line((92, 51, 111, 39), fill=light, width=3)
     elif clip == "special_s":
         for y in (42, 58, 74): d.line((6, y+7, 43, y, 88, y+3, 126, y-8), fill=glow, width=3 if active else 1)
     elif clip == "special_u":
@@ -152,9 +194,15 @@ def draw_action_marks(d: ImageDraw.ImageDraw, palette: dict, clip: str, phase: i
 def frame(fid: str, clip: str, phase: int) -> Image.Image:
     p=PAL[fid]; im=Image.new("RGBA",(128,128),(0,0,0,0)); d=ImageDraw.Draw(im)
     style=VISUAL_STYLE.get(clip, clip)
-    lift=8+phase*3 if style=="jump" else 0
-    reach=(0,15,6)[phase] if style in ("jab","ftilt","fsmash") else (4 if phase==0 else -2) if style in ("walk","run") else 0
-    lean=(0,3,1)[phase] if style in ("jab","ftilt") else (-5,8,1)[phase] if style=="fsmash" else (2 if phase==0 else -2) if style in ("walk","run") else 0
+    pose=ATTACK_POSES.get(clip)
+    if pose is not None:
+        lift=pose["lift"][phase]
+        reach=pose["reach"][phase]
+        lean=pose["lean"][phase]
+    else:
+        lift=8+phase*3 if style=="jump" else 0
+        reach=(0,15,6)[phase] if style in ("jab","ftilt","fsmash") else (4 if phase==0 else -2) if style in ("walk","run") else 0
+        lean=(0,3,1)[phase] if style in ("jab","ftilt") else (-5,8,1)[phase] if style=="fsmash" else (2 if phase==0 else -2) if style in ("walk","run") else 0
     if style=="hit_light": lean=-5+phase*3
     if style=="ko":
         y=92+phase
@@ -200,6 +248,15 @@ def generate(root: Path) -> None:
     total=sum(len(d) for _,d,*_ in clip_specs); rows=(total+COLS-1)//COLS
     manifest={"version":2,"atlases":[]}; inventory=[]
     for fid in ("kaelen","torga"):
+        # Guard against future refactors silently mapping several attacks to
+        # the same active pose. The visual signature check is deterministic
+        # and deliberately separate from the authoritative hitbox schedule.
+        active_signatures = {
+            frame(fid, move_id, 1).tobytes() for move_id in EXPECTED_MOVE_IDS
+        }
+        if len(active_signatures) != len(EXPECTED_MOVE_IDS):
+            raise ValueError(
+                f"{fid} attack clips do not have distinct active-frame artwork")
         folder=root/"assets"/"fighters"/fid; folder.mkdir(parents=True,exist_ok=True)
         atlas=Image.new("RGBA",(COLS*CELL,rows*CELL),(0,0,0,0)); clips={}; cursor=0
         for name,durations,loop,move_id,event_frame in clip_specs:
@@ -210,6 +267,8 @@ def generate(root: Path) -> None:
                 events=["hit_active_start","sfx_attack","vfx_impact"] if event_frame==i else []
                 frames.append({"x":x,"y":y,"w":CELL,"h":CELL,"duration_ticks":duration,"anchor":dict(ANCHOR),"events":events}); cursor+=1
             clips[name]={"fps":60,"loop":loop,"frames":frames,**({"move_id":move_id} if move_id else {})}
+            if name == "jab":
+                clips[name]["move_aliases"] = ["jab2", "jab3"]
         atlas.save(folder/"atlas.png",format="PNG",optimize=True,compress_level=9)
         animation={"version":1,"atlas_id":fid,"texture_size":[COLS*CELL,rows*CELL],"cell_size":CELL,"anchor_space":"frame-local-pixels","clips":clips}
         (folder/"anim.json").write_text(json.dumps(animation,indent=2)+"\n",encoding="utf-8")

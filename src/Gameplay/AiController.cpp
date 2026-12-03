@@ -6,6 +6,7 @@
 #include "Gameplay/Fighter.h"
 #include "World/Arena.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ember {
@@ -79,20 +80,23 @@ bool AiController::in_nair_range(const Fighter& self, const Fighter& opp) {
 bool AiController::is_off_stage(const Fighter& self, const Arena& arena) {
     // A fighter is "off stage" when they have either:
     //   * fallen below the death zone (lost), or
-    //   * drifted past the rightmost platform's right edge while airborne.
+    //   * drifted beyond either horizontal edge while airborne.
     // The M4 AI recovers from "drifted off horizontally while in the air";
     // the Match itself still teleports truly-dead fighters back, so the
     // Recover state only fires in the brief window between launch and KO.
     if (self.body().y > arena.death_zone_y()) return true;
 
-    // Walk the platform list to find the rightmost platform edge.
+    float leftmost_x = 1.0e9f;
     float rightmost_x = -1.0e9f;
     for (const Platform& p : arena.platforms()) {
-        const float edge = p.aabb.x + p.aabb.w;
-        if (edge > rightmost_x) rightmost_x = edge;
+        leftmost_x = std::min(leftmost_x, p.aabb.x);
+        rightmost_x = std::max(rightmost_x, p.aabb.x + p.aabb.w);
     }
-    // Off-stage horizontally if the body is past the right edge AND airborne.
-    if (self.body().x + self.body().w > rightmost_x && !self.is_grounded()) {
+    // Both edges must transition to Recover; the old right-only test left
+    // a launched bot drifting left without a recovery state transition.
+    if (!self.is_grounded()
+        && (self.body().x < leftmost_x
+            || self.body().x + self.body().w > rightmost_x)) {
         return true;
     }
     return false;
@@ -268,26 +272,141 @@ void AiController::tick_approach(const Fighter& self,
     const bool in_cooldown = (live_ticks - last_attack_tick_)
                            <  combat::kAiAttackCooldownTicks;
     if (!in_cooldown) {
-        // In jab range: commit to a jab (most of the time) or ftilt if slightly
-        // further. attack_frequency is the probability of committing once in
-        // range; the rest of the time the bot keeps approaching.
+        const float my_cx = self.body().x + self.body().w * 0.5f;
+        const float opp_cx = opp.body().x + opp.body().w * 0.5f;
+        const float my_cy = self.body().y + self.body().h * 0.5f;
+        const float opp_cy = opp.body().y + opp.body().h * 0.5f;
+        const bool opponent_above = opp_cy < my_cy - 12.0f;
+        const bool opponent_below = opp_cy > my_cy + 12.0f;
+        const bool move_forward = my_cx < opp_cx
+            ? self.facing() > 0 : self.facing() < 0;
+
         if (in_jab_range(self, opp) && self.is_grounded()) {
             if (rand_percent() < difficulty_.attack_frequency) {
-                c.jab_pressed = true;
+                // Use the complete grounded input vocabulary, not only Jab.
+                // The seeded branch choice keeps the policy reproducible.
+                const int choice = rand_percent();
+                // Both fighters use the same grab preference. Kaelen's old
+                // 48% threshold caused nearly twice as many grab attempts as
+                // Torga, reducing his use of damaging grounded options.
+                constexpr int grab_threshold = 24;
+                // Keep the non-grab action distribution intact for both kits.
+                // Kaelen's higher grab preference used to swallow the absolute
+                // 24..47 smash bands, making all three smash attacks unreachable.
+                const int action_choice = choice < grab_threshold
+                    ? 24
+                    : 24 + ((choice - grab_threshold) * 76)
+                        / (100 - grab_threshold);
+                if (!opp.is_grounded() && choice < 60) {
+                    // NAir is selected after a setup jump when the opponent
+                    // is already airborne; avoid starting a grounded attack
+                    // into a target that cannot be reached by it.
+                    m.jump_pressed = true;
+                    return;
+                } else if (opp.armor_active()
+                           || opp.state() == Fighter::State::Guard
+                           || choice < grab_threshold) {
+                    // Grab is a core part of both kits. Its authored AABB is
+                    // short, so close the last gap before committing and do
+                    // not spend the attack cooldown on an out-of-range whiff.
+                    // Set facing intent on the same tick as Grab. Fighter
+                    // now resolves facing before starting an Idle attack, so
+                    // a target crossing behind the bot no longer causes a
+                    // backwards grab whiff.
+                    if (my_cx < opp_cx) m.move_right = true;
+                    else if (my_cx > opp_cx) m.move_left = true;
+                    if (horizontal_gap(self, opp) > ai::kGrabRangePx) {
+                        if (self.fighter_id() == FighterId::TorgaStonehide
+                            && horizontal_gap(self, opp) > 10.0f) {
+                            m.run_held = true;
+                        }
+                        return;
+                    }
+                    c.grab_pressed = true;
+                } else if (action_choice < 34) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                } else if (action_choice < 40) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                    m.up_held = true;
+                } else if (action_choice < 46) {
+                    c.ftilt_pressed = true;
+                    c.smash_held = true;
+                    m.fast_fall_held = true;
+                } else if (action_choice < 58) {
+                    c.special_pressed = true;
+                    m.fast_fall_held = true;
+                } else if (action_choice < 76) {
+                    // Neutral Special is a charge tool for both fighters.
+                    // The held state is carried into the next Attack ticks;
+                    // tick_attack releases it after the character's charge cap.
+                    c.special_pressed = true;
+                    c.special_held = true;
+                } else if (action_choice < 78) {
+                    c.jab_pressed = true;
+                    m.up_held = true;
+                } else if (action_choice < 80) {
+                    c.jab_pressed = true;
+                    m.fast_fall_held = true;
+                } else if (action_choice < 95) {
+                    // Jump first; the airborne branch will select NAir once
+                    // the fighter has left the floor and remains in range.
+                    m.jump_pressed = true;
+                    return;
+                } else if (action_choice < 99) {
+                    // Fighter-specific Side Special: Flare Dash / Boulder
+                    // Charge. Re-pressing Special during Kaelen's follow-up
+                    // window is handled by tick_attack().
+                    c.special_pressed = true;
+                    m.move_left = self.facing() < 0;
+                    m.move_right = self.facing() > 0;
+                } else {
+                    c.jab_pressed = true;
+                }
+
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
             }
         } else if (in_ftilt_range(self, opp) && self.is_grounded()) {
             if (rand_percent() < difficulty_.attack_frequency) {
-                c.ftilt_pressed = true;
+                if (rand_percent() < 55) {
+                    c.ftilt_pressed = true;
+                } else {
+                    // Fighter-specific Side Special: Flare Dash / Boulder Charge.
+                    c.special_pressed = true;
+                    if (move_forward) {
+                        m.move_left = self.facing() < 0;
+                        m.move_right = self.facing() > 0;
+                    } else {
+                        m.move_left = self.facing() > 0;
+                        m.move_right = self.facing() < 0;
+                    }
+                }
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
             }
-        } else if (in_nair_range(self, opp)) {
+        } else if (in_nair_range(self, opp)
+                   || (!self.is_grounded() && in_jab_range(self, opp))) {
             if (rand_percent() < difficulty_.attack_frequency) {
                 c.nair_pressed = true;
+                // No direction means a true Neutral Air. Alternate the
+                // selection by deterministic match-time attack windows so
+                // air choice does not consume an extra PRNG value or perturb
+                // later Grab/special decisions for the same seed.
+                if (((live_ticks / combat::kAiAttackCooldownTicks) & 1) != 0) {
+                    if (opponent_above) m.up_held = true;
+                    else if (opponent_below) m.fast_fall_held = true;
+                    else if (move_forward) {
+                        m.move_left = self.facing() < 0;
+                        m.move_right = self.facing() > 0;
+                    } else {
+                        m.move_left = self.facing() > 0;
+                        m.move_right = self.facing() < 0;
+                    }
+                }
                 last_attack_tick_ = live_ticks;
                 enter_state(State::Attack);
                 return;
@@ -308,6 +427,10 @@ void AiController::tick_approach(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_left = true;
     }
+    // Sprint only while traversing long neutral space. Release the run
+    // modifier before entering authored jab/tilt ranges so stronger approach
+    // speed does not carry the bot through a narrow punish window.
+    if (horizontal_gap(self, opp) > 140.0f) m.run_held = true;
 
     // Jump aggression: if the opponent is above us and we're grounded, jump
     // some fraction of the time. If we're already in the air, we can't
@@ -322,13 +445,66 @@ void AiController::tick_approach(const Fighter& self,
 void AiController::tick_attack(const Fighter& self,
                                const Fighter& opp,
                                const Arena& arena,
-                               PlayerIntent& m, CombatIntent& /*c*/) {
+                               PlayerIntent& m, CombatIntent& c) {
     // Stay in Attack state for the full swing. While a swing is in progress
     // the Fighter ignores new combat intents, so we just stop issuing them.
     // (The CombatIntent fields stay false from the previous tick; the
     // Fighter won't see them as a new rising edge.)
     if (self.state() == Fighter::State::Attacking) {
-        return;  // let the swing finish
+        // Grab follow-ups are Match-level intents, not new Fighter attacks.
+        // Pummel when its cooldown permits, then choose a directional throw
+        // before the victim's deterministic escape timer expires.
+        if (self.current_attack_id() == AttackId::Grab && self.attack_has_hit()
+            && opp.is_grabbed()
+            && opp.grabbed_by_player() == self.player_index()) {
+            if (opp.grab_hold_ticks() > 15
+                && opp.grab_pummel_cooldown_ticks() == 0) {
+                c.jab_pressed = true;
+            } else if (opp.grab_hold_ticks() <= 15) {
+                const int throw_choice = rand_percent();
+                c.ftilt_pressed = true;
+                if (throw_choice < 25) {
+                    m.up_held = true;
+                } else if (throw_choice < 50) {
+                    m.fast_fall_held = true;
+                } else if (throw_choice < 75) {
+                    m.move_left = self.facing() > 0;
+                    m.move_right = self.facing() < 0;
+                }
+                // Remaining quarter intentionally selects a forward throw.
+            }
+            return;
+        }
+
+        // Follow the authored Jab string cancel windows, so AI and human play
+        // exercise the same Jab -> Jab2 -> Jab3 path.
+        if (self.current_attack_id() == AttackId::Jab
+            && self.attack_frame() >= 5 && self.attack_frame() <= 8) {
+            c.jab_pressed = true;
+        } else if (self.current_attack_id() == AttackId::Jab2
+                   && self.attack_frame() >= 6 && self.attack_frame() <= 10) {
+            c.jab_pressed = true;
+        }
+
+        // Charge attacks freeze attack_frame while held. Use the actual
+        // snapshot-backed hook counters or the AI would never release them.
+        if (self.current_attack_id() == AttackId::NeutralSpecial) {
+            if (self.fighter_id() == FighterId::KaelenAshforge
+                && self.ember_burst_charging()) {
+                c.special_held = self.ember_burst_charge_ticks() < 40;
+                c.special_released = !c.special_held;
+            } else if (self.fighter_id() == FighterId::TorgaStonehide
+                       && self.stone_guard_charging()) {
+                c.special_held = self.stone_guard_charge_ticks() < 60;
+                c.special_released = !c.special_held;
+            }
+        } else if (self.fighter_id() == FighterId::KaelenAshforge
+                   && self.current_attack_id() == AttackId::SideSpecial
+                   && self.flare_followup_available()) {
+            // Flare Dash permits one re-press during its 10-tick follow-up window.
+            c.special_pressed = true;
+        }
+        return;  // let the swing / special finish
     }
 
     // Off-stage after a swing (we were launched) -> Recover.
@@ -392,7 +568,7 @@ void AiController::tick_retreat(const Fighter& self,
 void AiController::tick_recover(const Fighter& self,
                                 const Fighter& opp,
                                 const Arena& arena,
-                                PlayerIntent& m, CombatIntent& /*c*/) {
+                                PlayerIntent& m, CombatIntent& c) {
     // Aim at the nearest platform centre. recovery_priority gates the
     // jump: at 100% we always jump the first frame we're airborne; at 0%
     // we never jump and the fighter SDs. Default 80.
@@ -425,6 +601,13 @@ void AiController::tick_recover(const Fighter& self,
     if (best_dx > 1.0f) m.move_right = true;
     else if (best_dx < -1.0f) m.move_left = true;
 
+    // Use the fighter-specific up special when available while airborne.
+    // Fighter runtime enforces once-per-airtime rules and owns the actual hook.
+    if (!self.is_grounded() && self.state() == Fighter::State::Idle) {
+        m.up_held = true;
+        c.special_pressed = true;
+    }
+
     // If we're below the platform and falling, jump to clear the edge.
     // recovery_priority is the per-tick probability of issuing the jump.
     if (best_dy > 0.0f && self.velocity().y >= -0.1f
@@ -449,8 +632,11 @@ void AiController::tick_defend(const Fighter& self,
         return;
     }
 
-    // Opponent finished their swing early -> re-evaluate from Idle.
-    if (opp.state() != Fighter::State::Attacking) {
+    // Keep a short minimum retreat even if the opponent's hitbox expires
+    // early. This makes the defensive state visibly create space instead
+    // of switching to Idle before braking can reverse existing momentum.
+    if (opp.state() != Fighter::State::Attacking
+        && state_ticks_ >= ai::kDefendMinimumRetreatTicks) {
         enter_state(State::Idle);
         return;
     }
@@ -465,6 +651,7 @@ void AiController::tick_defend(const Fighter& self,
     } else if (my_cx > opp_cx) {
         m.move_right = true;
     }
+    m.run_held = true;
 
     // Cap the defend window at the configured duration so a frozen
     // opponent (e.g. invulnerable) cannot keep us retreating forever.

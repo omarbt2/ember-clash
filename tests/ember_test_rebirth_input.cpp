@@ -6,7 +6,7 @@
 // drives the REAL path: InputManager (synthetic keys) -> InputMap::sample ->
 // Match::update -> Fighter state, for both players as humans.
 //
-// Covers: 13-key layout parity (KeyBindings vs Settings defaults), settings
+// Covers: 14-key layout parity (KeyBindings vs Settings defaults), settings
 // persistence incl. legacy 7-key files, per-key intent mapping, player
 // isolation, rebinding, and every new move family reaching Fighter state.
 // -----------------------------------------------------------------------------
@@ -57,7 +57,7 @@ int main() {
     // 0) Regression: keycodes >= 512 (arrows, keypad, shift...) must not alias.
     {
         const SDL_Keycode ks[] = {SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_KP_0, SDLK_KP_1,
-                                  SDLK_KP_4, SDLK_KP_8, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LCTRL,
+                                  SDLK_KP_4, SDLK_KP_8, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LCTRL, SDLK_RCTRL,
                                   SDLK_A, SDLK_SPACE, SDLK_RETURN, SDLK_ESCAPE};
         const int n = static_cast<int>(sizeof(ks) / sizeof(ks[0]));
         bool distinct = true, roundtrip = true;
@@ -112,46 +112,52 @@ int main() {
         bool ok1 = true;
         for (int i = 0; i < KeyBindings::kActionCount; ++i)
             ok1 = ok1 && (static_cast<std::int32_t>(*p1.slot(i)) == d.p1_bindings[i]);
-        check(ok1, "Settings P1 defaults == KeyBindings defaults (all 13)");
+        check(ok1, "Settings P1 defaults == KeyBindings defaults (all 14)");
         const KeyBindings& p2 = InputMap::bindings(1);
         Rig r;  // ensures live P2 = Settings P2 defaults
         bool ok2 = true;
         for (int i = 0; i < KeyBindings::kActionCount; ++i)
             ok2 = ok2 && (static_cast<std::int32_t>(*p2.slot(i)) == d.p2_bindings[i]);
-        check(ok2, "live P2 bindings == Settings P2 defaults (all 13)");
+        check(ok2, "live P2 bindings == Settings P2 defaults (all 14)");
         bool unique = true;
-        for (int i = 0; i < 13; ++i) for (int j = i + 1; j < 13; ++j) {
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) for (int j = i + 1; j < KeyBindings::kActionCount; ++j) {
             if (d.p1_bindings[i] == d.p1_bindings[j]) unique = false;
             if (d.p2_bindings[i] == d.p2_bindings[j]) unique = false;
         }
-        check(unique, "no duplicate keys within a player's 13 defaults");
+        check(unique, "no duplicate keys within a player's 14 defaults");
         bool disjoint = true;
-        for (int i = 0; i < 13; ++i) for (int j = 0; j < 13; ++j)
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) for (int j = 0; j < KeyBindings::kActionCount; ++j)
             if (d.p1_bindings[i] == d.p2_bindings[j]) disjoint = false;
         check(disjoint, "P1 and P2 default keys are disjoint");
     }
 
-    // 2) Persistence: 13 keys round-trip; a legacy 7-key file keeps new defaults.
+    // 2) Persistence: 14 keys round-trip; a legacy 7-key file keeps new defaults.
     {
         Settings s; s.reset_to_defaults();
         s.p1_bindings[8]  = SDLK_Q;
         s.p2_bindings[12] = SDLK_Z;
+        s.p1_bindings[13] = SDLK_V;
+        s.p2_bindings[13] = SDLK_N;
         const std::string path = "ember_test_rebirth_input.ini";
         check(save_settings_to_file(path, s), "settings saved");
         const Settings r = load_settings_from_file(path);
-        check(r.p1_bindings[8] == SDLK_Q && r.p2_bindings[12] == SDLK_Z,
+        check(r.p1_bindings[8] == SDLK_Q && r.p2_bindings[12] == SDLK_Z
+              && r.p1_bindings[13] == SDLK_V
+              && r.p2_bindings[13] == SDLK_N,
               "new-slot bindings round-trip through save/load");
         check(r.p1_bindings == s.p1_bindings && r.p2_bindings == s.p2_bindings,
-              "all 26 bindings round-trip exactly");
+              "all 28 bindings round-trip exactly");
         std::ofstream(path, std::ios::trunc)
             << "p1_special=2147483647\n" << "p2_dodge=-5\n";
         const Settings sanitized = load_settings_from_file(path);
         check(sanitized.p1_bindings[8] == d.p1_bindings[8] &&
-              sanitized.p2_bindings[11] == d.p2_bindings[11],
+              sanitized.p2_bindings[11] == d.p2_bindings[11]
+              && sanitized.p1_bindings[13] == d.p1_bindings[13],
               "corrupt keycodes restore the affected action defaults");
         std::ofstream(path) << "p1_move_left=97\np1_jab=106\n";   // legacy-style file
         const Settings l = load_settings_from_file(path);
-        check(l.p1_bindings[8] == d.p1_bindings[8] && l.p1_bindings[12] == d.p1_bindings[12],
+        check(l.p1_bindings[8] == d.p1_bindings[8] && l.p1_bindings[12] == d.p1_bindings[12]
+              && l.p1_bindings[13] == d.p1_bindings[13],
               "legacy file without new keys keeps the new-key defaults");
         std::remove(path.c_str());
     }
@@ -168,14 +174,27 @@ int main() {
         r.in.set_held_for_test(p1.dodge, true);
         r.in.set_held_for_test(p1.surge, true);
         auto a = InputMap::sample(r.in, 0);
-        check(a.combat.special_pressed && a.motion.up_held && a.combat.shield_held &&
-              a.combat.smash_held && a.combat.dodge_pressed && a.combat.surge_pressed,
-              "P1 keys produce all six new intents");
+        check(!a.combat.special_pressed && a.combat.counter_pressed
+              && !a.combat.reflector_pressed && a.motion.up_held
+              && a.combat.shield_held && a.combat.smash_held
+              && a.combat.dodge_pressed && a.combat.surge_pressed,
+              "P1 Special+Shield maps to Counter while other intents remain isolated");
         auto b = InputMap::sample(r.in, 1);
-        check(!b.combat.special_pressed && !b.motion.up_held && !b.combat.shield_held &&
-              !b.combat.smash_held && !b.combat.dodge_pressed && !b.combat.surge_pressed,
+        check(!b.combat.special_pressed && !b.combat.counter_pressed
+              && !b.combat.reflector_pressed && !b.motion.up_held
+              && !b.combat.shield_held && !b.combat.smash_held
+              && !b.combat.dodge_pressed && !b.combat.surge_pressed,
               "P1 keys leak nothing into P2's sample");
         r.in.clear_for_test();
+        r.in.set_held_for_test(p1.run, true);
+        check(InputMap::sample(r.in, 0).motion.run_held
+              && !InputMap::sample(r.in, 1).motion.run_held,
+              "P1 run binding is rebindable and isolated from P2");
+        r.in.clear_for_test();
+        r.in.set_held_for_test(p2.run, true);
+        check(InputMap::sample(r.in, 1).motion.run_held
+              && !InputMap::sample(r.in, 0).motion.run_held,
+              "P2 run binding is rebindable and isolated from P1");
         r.in.set_held_for_test(p2.special, true);
         auto c = InputMap::sample(r.in, 0);
         auto e = InputMap::sample(r.in, 1);
@@ -260,11 +279,11 @@ int main() {
     // 6) Rebinding changes behaviour: old key dead, new key live.
     {
         Rig r;
-        std::int32_t keys[13];
-        for (int i = 0; i < 13; ++i) keys[i] = static_cast<std::int32_t>(*InputMap::bindings(0).slot(i));
+        std::int32_t keys[KeyBindings::kActionCount];
+        for (int i = 0; i < KeyBindings::kActionCount; ++i) keys[i] = static_cast<std::int32_t>(*InputMap::bindings(0).slot(i));
         const SDL_Keycode old_key = InputMap::bindings(0).special;
         keys[8] = SDLK_Q;
-        InputMap::apply_p1_from_ints(keys, 13);
+        InputMap::apply_p1_from_ints(keys, KeyBindings::kActionCount);
         r.in.clear_for_test(); r.in.set_held_for_test(old_key, true);
         tick(r.m, r.in);
         check(r.m.fighter(0).state() == Fighter::State::Idle, "old special key is dead after rebind");
@@ -272,6 +291,20 @@ int main() {
         r.in.set_held_for_test(SDLK_Q, true);
         tick(r.m, r.in);
         check(r.m.fighter(0).current_attack_id() == AttackId::NeutralSpecial, "new special key works after rebind");
+
+        const SDL_Keycode old_run = InputMap::bindings(0).run;
+        for (int i = 0; i < KeyBindings::kActionCount; ++i)
+            keys[i] = static_cast<std::int32_t>(*InputMap::bindings(0).slot(i));
+        keys[13] = SDLK_V;
+        InputMap::apply_p1_from_ints(keys, KeyBindings::kActionCount);
+        r.in.clear_for_test();
+        r.in.set_held_for_test(old_run, true);
+        check(!InputMap::sample(r.in, 0).motion.run_held,
+              "old run key stops working after rebind");
+        r.in.clear_for_test();
+        r.in.set_held_for_test(SDLK_V, true);
+        check(InputMap::sample(r.in, 0).motion.run_held,
+              "new run key works after rebind");
     }
 
     std::printf("\n=== REBIRTH-INPUT: %d pass, %d fail ===\n", g_pass, g_fail);

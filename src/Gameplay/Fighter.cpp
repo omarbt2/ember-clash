@@ -1,4 +1,5 @@
 #include "Gameplay/Fighter.h"
+#include "Core/DeterministicMath.h"
 
 #include "Gameplay/CombatConfig.h"
 #include "Graphics/Renderer.h"
@@ -7,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace ember {
 
@@ -18,43 +20,64 @@ namespace {
 // into a downward trajectory. Gravity is applied separately afterwards.
 Vec2 apply_directional_influence(Vec2 velocity, Vec2 launch,
                                   double input_x, double input_y) {
-    constexpr double kPi = 3.14159265358979323846;
-    const double current_speed = std::hypot(velocity.x, velocity.y);
+    const double current_speed = std::sqrt(
+        velocity.x * velocity.x + velocity.y * velocity.y);
     if (current_speed <= 1e-9 || (input_x == 0.0 && input_y == 0.0))
         return velocity;
 
-    Vec2 candidate{
+    const Vec2 candidate{
         velocity.x + input_x * physics::kDirectionalInfluenceAcceleration,
         velocity.y + input_y * physics::kDirectionalInfluenceAcceleration,
     };
-    const double candidate_speed = std::hypot(candidate.x, candidate.y);
+    const double candidate_speed = std::sqrt(
+        candidate.x * candidate.x + candidate.y * candidate.y);
     if (candidate_speed <= 1e-9) return velocity;
 
-    const double launch_angle = std::atan2(launch.y, launch.x);
-    const double candidate_angle = std::atan2(candidate.y, candidate.x);
-    const double delta = std::remainder(candidate_angle - launch_angle, 2.0 * kPi);
-    const double max_rotation = physics::kDirectionalInfluenceMaxRotationDegrees
-                              * (kPi / 180.0);
-    const double clamped_angle = launch_angle
-        + std::clamp(delta, -max_rotation, max_rotation);
+    const double launch_length = std::sqrt(
+        launch.x * launch.x + launch.y * launch.y);
+    if (launch_length <= 1e-9) return velocity;
 
-    candidate.x = current_speed * std::cos(clamped_angle);
-    candidate.y = current_speed * std::sin(clamped_angle);
+    // Compare directions using dot/cross products instead of atan2/remainder.
+    // This avoids platform-specific libm angle rounding in the simulation.
+    const double dot = launch.x * candidate.x + launch.y * candidate.y;
+    const double cross = launch.x * candidate.y - launch.y * candidate.x;
+    constexpr math::SinCos kMaxRotation = math::sin_cos_degrees(
+        static_cast<int>(physics::kDirectionalInfluenceMaxRotationDegrees));
+    const bool within_cone = dot > 0.0
+        && std::abs(cross) * kMaxRotation.cos <= dot * kMaxRotation.sin;
+
+    Vec2 steered{};
+    if (within_cone) {
+        steered = Vec2{
+            candidate.x * (current_speed / candidate_speed),
+            candidate.y * (current_speed / candidate_speed),
+        };
+    } else {
+        const double sign = cross >= 0.0 ? 1.0 : -1.0;
+        const double inverse_launch_length = 1.0 / launch_length;
+        const double launch_x = launch.x * inverse_launch_length;
+        const double launch_y = launch.y * inverse_launch_length;
+        steered = Vec2{
+            current_speed * (launch_x * kMaxRotation.cos
+                - sign * launch_y * kMaxRotation.sin),
+            current_speed * (launch_y * kMaxRotation.cos
+                + sign * launch_x * kMaxRotation.sin),
+        };
+    }
 
     // DI may make a downward launch less downward, but must never exceed the
-    // original launch's downward component. An upward launch cannot be turned
-    // into a downward trajectory. Gravity is applied separately afterwards.
+    // original launch's downward component. Gravity is applied separately.
     const double max_downward_component = launch.y > 0.0
         ? velocity.y : 0.0;
-    if (candidate.y > max_downward_component) {
-        candidate.y = max_downward_component;
+    if (steered.y > max_downward_component) {
+        steered.y = max_downward_component;
         const double horizontal = std::sqrt(std::max(
             0.0, current_speed * current_speed
-                 - candidate.y * candidate.y));
-        const double direction = candidate.x != 0.0 ? candidate.x : launch.x;
-        candidate.x = std::copysign(horizontal, direction);
+                 - steered.y * steered.y));
+        const double direction = steered.x != 0.0 ? steered.x : launch.x;
+        steered.x = std::copysign(horizontal, direction);
     }
-    return candidate;
+    return steered;
 }
 
 // Apply gravity (and fast-fall, when held mid-air) to v without touching
@@ -76,13 +99,19 @@ Vec2 apply_gravity_only(Vec2 v, bool fast_fall_held) {
 } // namespace
 
 Fighter::Fighter(int player_index, const Arena& arena)
+    : Fighter(player_index, arena, default_fighter_for_slot(player_index)) {}
+
+Fighter::Fighter(int player_index, const Arena& arena, FighterId fighter_id)
     : player_index_(player_index),
+      fighter_id_(fighter_id),
       sprite_(std::make_unique<Sprite>(Sprite::build_animation_strip(
           art::palette_for(player_index, art::color_blind_enabled())))) {
+    reset_fighter_hooks(hooks_);
     respawn(arena);
 }
 
 void Fighter::respawn(const Arena& arena) {
+    reset_fighter_hooks(hooks_);
     body_.x = arena.spawn_x(player_index_);
     body_.y = arena.spawn_y() - kHeight;  // feet flush with the spawn y
     body_.w = kWidth;
@@ -94,10 +123,17 @@ void Fighter::respawn(const Arena& arena) {
     dead_           = false;
     damage_percent_ = 0;
     facing_         = (player_index_ == 0) ? 1 : -1;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
     state_          = State::Idle;
     current_attack_id_ = AttackId::None;
     attack_frame_      = 0;
     attack_has_hit_    = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     hitstun_frames_    = 0;
     invuln_frames_     = 0;
     shield_ = combat::kShieldMax; guard_frames_ = 0; dodge_frame_ = 0;
@@ -132,8 +168,16 @@ void Fighter::set_respawn_invuln_ticks(int ticks) {
 // Used by Match::reset() to wipe a rematch's per-fighter state back to a
 // fresh match. Resets stocks, damage, and any in-progress attack/hitstun.
 void Fighter::reset_for_rematch() {
+    reset_fighter_hooks(hooks_);
     stocks_        = combat::kStartingStocks;
     surge_meter_   = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    stale_move_history_.fill(AttackId::None);
+    stale_history_count_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
     shield_ = combat::kShieldMax; guard_frames_ = 0; dodge_frame_ = 0;
     dodge_cooldown_ = 0; surge_frames_ = 0; parry_flash_ = 0;
     up_special_used_ = false; air_dodge_used_ = false;
@@ -150,6 +194,8 @@ void Fighter::reset_for_rematch() {
     current_attack_id_ = AttackId::None;
     attack_frame_      = 0;
     attack_has_hit_    = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
 }
 
 // P15: rebuild the per-fighter sprite from the current color-blind
@@ -208,25 +254,81 @@ bool Fighter::try_start_attack(const PlayerIntent& mi, const CombatIntent& ci) {
         else if (fwd || back)  requested = AttackId::SideSpecial;
         else                   requested = AttackId::NeutralSpecial;
     }
+    if (ci.grab_pressed) requested = AttackId::Grab;
     if (requested == AttackId::None) return false;
+
+    // Grab is directional. Resolve an explicit movement direction before
+    // creating its hitbox, but keep the standard facing order for aerials:
+    // BackAir relies on the previous facing to interpret back input.
+    if (requested == AttackId::Grab) {
+        if (mi.move_left && !mi.move_right) facing_ = -1;
+        else if (mi.move_right && !mi.move_left) facing_ = 1;
+    }
 
     const Attack& atk = get_attack(requested);
     if (atk.requires_ground && !grounded_) return false;
     if (atk.requires_air    &&  grounded_) return false;
     if (atk.once_per_airtime && up_special_used_) return false;
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && requested == AttackId::NeutralSpecial && !grounded_) return false;
 
     if (requested == AttackId::SideSpecial && back) facing_ = -facing_;
 
     current_attack_id_ = requested;
+    staleness_multiplier_for_current_swing_ = staleness_multiplier_for(requested);
+    staleness_recorded_this_swing_ = false;
     attack_frame_      = 0;
     attack_has_hit_    = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     state_             = State::Attacking;
     if (atk.self_vx != 0.0f) velocity_.x = static_cast<double>(atk.self_vx) * facing_;
     if (atk.self_vy != 0.0f) {
         velocity_.y = static_cast<double>(atk.self_vy);
         if (atk.self_vy < 0.0f) grounded_ = false;
     }
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && requested == AttackId::SideSpecial) {
+        // Boulder Charge is heavier and slower than Kaelen's Flare Dash.
+        velocity_.x = 6.0 * static_cast<double>(facing_);
+    } else if (fighter_id_ == FighterId::TorgaStonehide
+               && requested == AttackId::UpSpecial) {
+        // Rockfall Leap is deliberately shorter and weaker than Rising Phoenix.
+        velocity_.y = -8.5;
+        grounded_ = false;
+    }
     if (atk.once_per_airtime) up_special_used_ = true;
+    fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
+    return true;
+}
+
+bool Fighter::cancel_attack_into(AttackId requested) {
+    if (state_ != State::Attacking || requested == AttackId::None
+        || requested == AttackId::Count) return false;
+
+    const Attack& attack = get_attack(requested);
+    if (!attack_is_well_formed(attack)
+        || (attack.requires_ground && !grounded_)
+        || (attack.requires_air && grounded_)
+        || (attack.once_per_airtime && up_special_used_)) {
+        return false;
+    }
+
+    current_attack_id_ = requested;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = staleness_multiplier_for(requested);
+    fighter_hook_attack_started(fighter_id_, hooks_, requested, surge_frames_ > 0);
+    if (attack.self_vx != 0.0f)
+        velocity_.x = static_cast<double>(attack.self_vx) * facing_;
+    if (attack.self_vy != 0.0f) {
+        velocity_.y = static_cast<double>(attack.self_vy);
+        if (attack.self_vy < 0.0f) grounded_ = false;
+    }
+    if (attack.once_per_airtime) up_special_used_ = true;
     return true;
 }
 
@@ -244,16 +346,37 @@ void Fighter::stun_for(int frames) {
     }
     tech_buffer_ticks_ = 0;
     tech_frames_ = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     di_reference_velocity_ = velocity_;
     hitstun_frames_ = frames < combat::kMinHitstunFrames ? combat::kMinHitstunFrames : frames;
     state_ = State::Hitstun;
     current_attack_id_ = AttackId::None;
     attack_frame_ = 0;
     attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
     guard_frames_ = 0;
+    hooks_.armor_frames = 0;
+    hooks_.special_heat_snapshot = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
 }
 
-Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing) {
+Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int attacker_facing, bool is_grab) {
     if (dead_ || invuln_frames_ > 0) return HitOutcome::Ignored;
     if (dodge_invulnerable()) {
         add_surge(combat::kSurgeGainDodge);
@@ -274,9 +397,97 @@ Fighter::HitOutcome Fighter::receive_hit(int damage, Vec2 kb, int hitstun, int a
         }
         return HitOutcome::Blocked;
     }
+    if (fighter_hook_absorb_armor(fighter_id_, hooks_, damage, is_grab)) {
+        damage_percent_ = std::min(combat::kMaxDamagePercent, damage_percent_ + damage);
+        add_surge(damage * combat::kSurgeGainPerDamageTaken);
+        return HitOutcome::Armored;
+    }
     apply_hit(damage, kb, hitstun);
     add_surge(damage * combat::kSurgeGainPerDamageTaken);
     return HitOutcome::Hit;
+}
+
+Fighter::HitOutcome Fighter::receive_grab(int attacker_player, int hold_ticks) {
+    if (dead_ || invuln_frames_ > 0 || attacker_player < 0
+        || attacker_player >= 2 || attacker_player == player_index_
+        || state_ == State::Grabbed) {
+        return HitOutcome::Ignored;
+    }
+    if (dodge_invulnerable()) {
+        add_surge(combat::kSurgeGainDodge);
+        return HitOutcome::Dodged;
+    }
+
+    // A grab bypasses guard and armor. It interrupts a move and holds the
+    // target in place; the attacker owns the pummel/throw decision.
+    tech_buffer_ticks_ = 0;
+    tech_frames_ = 0;
+    state_ = State::Grabbed;
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+    velocity_ = Vec2{0.0, 0.0};
+    di_reference_velocity_ = Vec2{0.0, 0.0};
+    guard_frames_ = 0;
+    hooks_.armor_frames = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
+    grabbed_by_player_ = attacker_player;
+    grab_hold_ticks_ = std::clamp(hold_ticks, 1, combat::kGrabHoldMaxTicks);
+    grab_pummel_cooldown_ticks_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
+    return HitOutcome::Grabbed;
+}
+
+void Fighter::cancel_grab_hold() {
+    if (state_ != State::Grabbed) return;
+    state_ = State::Idle;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    velocity_ = Vec2{0.0, 0.0};
+}
+
+bool Fighter::apply_grab_pummel(int damage) {
+    if (state_ != State::Grabbed || grab_hold_ticks_ <= 0
+        || grab_pummel_cooldown_ticks_ > 0 || damage <= 0) return false;
+    damage_percent_ = std::min(combat::kMaxDamagePercent, damage_percent_ + damage);
+    grab_pummel_cooldown_ticks_ = combat::kGrabPummelCooldownTicks;
+    return true;
+}
+
+bool Fighter::apply_grab_throw(int damage, Vec2 knockback_velocity, int hitstun_frames) {
+    if (state_ != State::Grabbed || grab_hold_ticks_ <= 0) return false;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    apply_hit(damage, knockback_velocity, hitstun_frames);
+    return state_ == State::Hitstun;
+}
+
+void Fighter::finish_grab_attack() {
+    if (state_ != State::Attacking || current_attack_id_ != AttackId::Grab) return;
+    state_ = State::Idle;
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
 }
 
 void Fighter::advance_attack() {
@@ -287,6 +498,21 @@ void Fighter::advance_attack() {
         current_attack_id_ = AttackId::None;
         attack_frame_      = 0;
         attack_has_hit_    = false;
+        hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+        hooks_.special_heat_snapshot = 0;
+        hooks_.stone_guard_charging = false;
+        hooks_.stone_guard_released = false;
+        hooks_.stone_guard_charge_ticks = 0;
+        hooks_.ember_burst_charging = false;
+        hooks_.ember_burst_released = false;
+        hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
+        staleness_recorded_this_swing_ = false;
+        staleness_multiplier_for_current_swing_ = 1.0;
     }
 }
 
@@ -295,12 +521,122 @@ void Fighter::update(const PlayerIntent& motion_intent,
                      const Arena& arena) {
     if (dead_) return;
 
+    // Re-hit cooldowns advance on simulation ticks, not render frames.
+    for (int& ticks : hit_group_rehit_ticks_) {
+        if (ticks > 0) --ticks;
+    }
+
     // --- Tick-based defensive windows -------------------------------------
     if (invuln_frames_ > 0) --invuln_frames_;
     if (dodge_cooldown_ > 0) --dodge_cooldown_;
     if (parry_flash_ > 0) --parry_flash_;
     if (surge_frames_ > 0) --surge_frames_;
+    tick_fighter_hooks(fighter_id_, hooks_);
     if (ledge_lockout_ticks_ > 0) --ledge_lockout_ticks_;
+
+    if (counter_cooldown_ticks_ > 0) --counter_cooldown_ticks_;
+    if (reflector_cooldown_ticks_ > 0) --reflector_cooldown_ticks_;
+    if (counter_frames_ > 0) --counter_frames_;
+    if (reflector_frames_ > 0) --reflector_frames_;
+
+    // Counter and Reflector chord actions replace Guard and are unavailable
+    // while the fighter is attacking, grabbed, or in hitstun.
+    if ((state_ == State::Idle || state_ == State::Guard)
+        && combat_intent.counter_pressed && counter_cooldown_ticks_ == 0) {
+        state_ = State::Idle;
+        guard_frames_ = 0;
+        counter_frames_ = combat::kCounterActiveTicks;
+        counter_cooldown_ticks_ = combat::kCounterCooldownTicks;
+    } else if ((state_ == State::Idle || state_ == State::Guard)
+               && combat_intent.reflector_pressed
+               && reflector_cooldown_ticks_ == 0) {
+        state_ = State::Idle;
+        guard_frames_ = 0;
+        reflector_frames_ = combat::kReflectorActiveTicks;
+        reflector_cooldown_ticks_ = combat::kReflectorCooldownTicks;
+    }
+
+    // A grabbed fighter is held still while the attacker chooses to pummel
+    // or throw. The hold timeout provides a deterministic escape if no
+    // follow-up arrives; no movement/gravity input is applied during it.
+    if (state_ == State::Grabbed) {
+        if (grab_pummel_cooldown_ticks_ > 0) --grab_pummel_cooldown_ticks_;
+        if (grab_hold_ticks_ > 0) --grab_hold_ticks_;
+        if (grab_hold_ticks_ <= 0) {
+            state_ = State::Idle;
+            grabbed_by_player_ = -1;
+            grab_hold_ticks_ = 0;
+            grab_pummel_cooldown_ticks_ = 0;
+        }
+        const anim::Context grabbed_context{
+            /*.grounded=*/ grounded_,
+            /*.dead=*/ dead_,
+            /*.attacking=*/ false,
+            /*.in_hitstun=*/ false,
+            /*.horizontal_speed=*/ 0.0f,
+        };
+        anim_driver_.tick(grabbed_context);
+        if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
+        return;
+    }
+
+    // Torga's Stone Guard freezes its attack clock while the special button
+    // is held. Armor is refreshed during the hold unless stamina is broken.
+    if (fighter_id_ == FighterId::TorgaStonehide
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::NeutralSpecial
+        && hooks_.stone_guard_charging) {
+        if (combat_intent.special_released || !combat_intent.special_held) {
+            hooks_.stone_guard_charging = false;
+            hooks_.stone_guard_released = true;
+            hooks_.armor_frames = 0;
+            attack_frame_ = 0;
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+        } else {
+            if (hooks_.stone_guard_charge_ticks < 60)
+                ++hooks_.stone_guard_charge_ticks;
+            hooks_.armor_frames =
+                hooks_.armor_cooldown_ticks == 0 && hooks_.armor_stamina > 0
+                ? 20 : 0;
+        }
+    }
+
+    // Kaelen can hold Ember Burst for up to 40 ticks. The move clock
+    // pauses during charge; the captured Forge Heat is already consumed.
+    if (fighter_id_ == FighterId::KaelenAshforge
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::NeutralSpecial
+        && hooks_.ember_burst_charging) {
+        if (combat_intent.special_released || !combat_intent.special_held) {
+            hooks_.ember_burst_charging = false;
+            hooks_.ember_burst_released = true;
+            attack_frame_ = 0;
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+        } else if (hooks_.ember_burst_charge_ticks < 40) {
+            ++hooks_.ember_burst_charge_ticks;
+        }
+    }
+
+    // Flare Dash grants a single 10-tick cancel window. Re-pressing
+    // Special converts it into a short three-tick follow-up slash.
+    if (fighter_id_ == FighterId::KaelenAshforge
+        && state_ == State::Attacking
+        && current_attack_id_ == AttackId::SideSpecial
+        && hooks_.flare_followup_available) {
+        if (combat_intent.special_pressed) {
+            hooks_.flare_followup_available = false;
+            hooks_.flare_followup_window_ticks = 0;
+            hooks_.flare_followup_active_ticks = 3;
+        } else if (hooks_.flare_followup_window_ticks > 0) {
+            --hooks_.flare_followup_window_ticks;
+            if (hooks_.flare_followup_window_ticks == 0)
+                hooks_.flare_followup_available = false;
+        }
+    }
 
     const bool started_tick_in_air_hitstun = state_ == State::Hitstun && !grounded_;
     if (started_tick_in_air_hitstun && combat_intent.shield_pressed) {
@@ -317,7 +653,17 @@ void Fighter::update(const PlayerIntent& motion_intent,
             di_reference_velocity_ = Vec2{0.0, 0.0};
         }
     }
-    if (state_ == State::Attacking) advance_attack();
+    bool cancelled_into_followup = false;
+    if (state_ == State::Attacking
+        && combat_intent.cancel_attack_id > static_cast<int>(AttackId::None)
+        && combat_intent.cancel_attack_id < static_cast<int>(AttackId::Count)) {
+        cancelled_into_followup = cancel_attack_into(
+            static_cast<AttackId>(combat_intent.cancel_attack_id));
+    }
+    if (state_ == State::Attacking && !cancelled_into_followup
+        && !hooks_.stone_guard_charging && !hooks_.ember_burst_charging
+        && !(current_attack_id_ == AttackId::Grab && attack_has_hit_))
+        advance_attack();
     if (state_ == State::Dodge) {
         if (++dodge_frame_ >= combat::kDodgeFrames) {
             dodge_frame_ = 0;
@@ -423,6 +769,7 @@ void Fighter::update(const PlayerIntent& motion_intent,
     // --- Try to start a new attack / guard from Idle -----------------------
     if (state_ == State::Idle) {
         if (!try_start_attack(motion_intent, combat_intent)
+            && !combat_intent.counter_pressed && !combat_intent.reflector_pressed
             && combat_intent.shield_held && grounded_ && shield_ > 0) {
             state_ = State::Guard;
             guard_frames_ = 1;
@@ -451,11 +798,15 @@ void Fighter::update(const PlayerIntent& motion_intent,
         if (drop_through) effective_intent.jump_pressed = false;
         const MotionState in{velocity_, grounded_, jumps_remaining_,
                              jump_buffer_ticks_, coyote_ticks_};
-        const MotionResult out = step_motion(in, effective_intent);
+        const MotionResult out = step_motion(in, effective_intent, profile().motion);
         velocity_ = out.velocity;
         jumps_remaining_ = out.jumps_remaining;
         jump_buffer_ticks_ = out.jump_buffer_ticks;
         coyote_ticks_ = out.coyote_ticks;
+        if (effective_intent.jump_released && jumps_remaining_ == 1
+            && velocity_.y < physics::kJumpCutVelocity) {
+            velocity_.y = physics::kJumpCutVelocity;
+        }
     } else if (state_ == State::Tech) {
         velocity_.x *= 0.62;
         if (velocity_.x > -0.08 && velocity_.x < 0.08) velocity_.x = 0.0;
@@ -467,6 +818,22 @@ void Fighter::update(const PlayerIntent& motion_intent,
         velocity_.x = combat::kDodgeSpeed * dodge_dir_;
         if (grounded_) velocity_ = apply_gravity_only(velocity_, false);
         else velocity_.y = 0.0;
+    } else if (state_ == State::Attacking) {
+        // Ground attacks are committed actions, but they must not preserve
+        // stale run momentum indefinitely. Without directional input, bleed
+        // horizontal speed using the same per-tick ground-friction rule as
+        // normal movement. Side Special is the one authored horizontal
+        // lunge in the starter kit (Kaelen's Flare Dash / Torga's Boulder
+        // Charge), so its designed propulsion remains untouched.
+        const bool committed_lunge = current_attack_id_ == AttackId::SideSpecial;
+        if (grounded_ && !committed_lunge
+            && !motion_intent.move_left && !motion_intent.move_right) {
+            const double speed = std::abs(velocity_.x);
+            velocity_.x = speed <= physics::kGroundFriction
+                ? 0.0
+                : std::copysign(speed - physics::kGroundFriction, velocity_.x);
+        }
+        velocity_ = apply_gravity_only(velocity_, motion_intent.fast_fall_held);
     } else {
         // Directional influence is applied only in airborne hitstun. It is
         // clamped to the original knockback angle and cannot steer further
@@ -488,6 +855,12 @@ void Fighter::update(const PlayerIntent& motion_intent,
             && motion_intent.fast_fall_held && motion_intent.jump_pressed
             && arena.supported_by_one_way(body_);
         const bool was_grounded = grounded_;
+        const bool torga_boulder_charge =
+            fighter_id_ == FighterId::TorgaStonehide
+            && state_ == State::Attacking
+            && current_attack_id_ == AttackId::SideSpecial;
+        const float boulder_start_x = body_.x;
+        const double boulder_expected_dx = velocity_.x;
         if (state_ == State::Tech) {
             // Tech movement is a grounded horizontal roll. Probe one pixel
             // below the feet afterwards so walking off the platform ends the
@@ -500,6 +873,27 @@ void Fighter::update(const PlayerIntent& motion_intent,
             if (!grounded_) state_ = State::Idle;
         } else {
             grounded_ = arena.move_and_resolve(body_, velocity_, drop_through);
+        }
+
+        // Boulder Charge stops at a wall or when it leaves the platform.
+        // The ordinary ledge-grab logic below still gets a chance to catch
+        // Torga after the move is cancelled at the lip.
+        if (torga_boulder_charge) {
+            const double moved_x = static_cast<double>(body_.x - boulder_start_x);
+            const bool wall_contact = std::abs(moved_x) + 0.5
+                                    < std::abs(boulder_expected_dx);
+            if (wall_contact || !grounded_) {
+                state_ = State::Idle;
+                current_attack_id_ = AttackId::None;
+                attack_frame_ = 0;
+                attack_has_hit_ = false;
+                hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+                velocity_.x = 0.0;
+                hooks_.armor_frames = 0;
+                staleness_recorded_this_swing_ = false;
+                staleness_multiplier_for_current_swing_ = 1.0;
+            }
         }
 
         // A fresh shield press buffered during airborne hitstun becomes a
@@ -532,6 +926,8 @@ void Fighter::update(const PlayerIntent& motion_intent,
                 current_attack_id_ = AttackId::None;
                 attack_frame_ = 0;
                 attack_has_hit_ = false;
+                hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
                 ledge_climb_x_ = ledge.climb_x;
                 ledge_platform_top_ = ledge.platform_top;
                 ledge_hang_ticks_ = 0;
@@ -568,22 +964,69 @@ void Fighter::update(const PlayerIntent& motion_intent,
 
 Fighter::Snapshot Fighter::capture_state() const {
     return Snapshot{
-        player_index_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
+        player_index_, fighter_id_, body_, velocity_, di_reference_velocity_, grounded_, jumps_remaining_,
         jump_buffer_ticks_, coyote_ticks_, dead_, damage_percent_, facing_,
-        state_, current_attack_id_, attack_frame_, attack_has_hit_,
-        hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
+        state_, current_attack_id_, attack_frame_, attack_has_hit_, hit_groups_,
+        hit_group_rehit_ticks_, stale_move_history_, stale_history_count_, staleness_recorded_this_swing_,
+        staleness_multiplier_for_current_swing_, hitstun_frames_, stocks_, invuln_frames_, shield_, guard_frames_,
         dodge_frame_, dodge_cooldown_, dodge_dir_, surge_meter_, surge_frames_,
         parry_flash_, up_special_used_, air_dodge_used_,
         ledge_invulnerability_used_, tech_buffer_ticks_,
         tech_frames_, ledge_lockout_ticks_, ledge_hang_ticks_,
-        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture()
+        ledge_climb_x_, ledge_platform_top_, anim_driver_.capture(), hooks_,
+        grabbed_by_player_, grab_hold_ticks_, grab_pummel_cooldown_ticks_,
+        counter_frames_, counter_cooldown_ticks_, reflector_frames_,
+        reflector_cooldown_ticks_
     };
 }
 
 bool Fighter::restore_state(const Snapshot& snapshot) {
     if (snapshot.player_index != player_index_
+        || snapshot.fighter_id != fighter_id_
+        || !fighter_hook_state_is_valid_for(fighter_id_, snapshot.hooks)
+        || snapshot.stale_history_count < 0 || snapshot.stale_history_count > 8
+        || !std::isfinite(snapshot.staleness_multiplier_for_current_swing)
+        || snapshot.staleness_multiplier_for_current_swing < 0.60
+        || snapshot.staleness_multiplier_for_current_swing > 1.0
+        || ((snapshot.state != State::Attacking)
+            && (snapshot.staleness_recorded_this_swing
+                || snapshot.staleness_multiplier_for_current_swing != 1.0))
+        || ((snapshot.hooks.stone_guard_charging
+             || snapshot.hooks.stone_guard_released)
+            && (fighter_id_ != FighterId::TorgaStonehide
+                || snapshot.state != State::Attacking
+                || snapshot.current_attack_id != AttackId::NeutralSpecial))
+        || ((snapshot.hooks.ember_burst_charging
+             || snapshot.hooks.ember_burst_released
+             || snapshot.hooks.ember_ring_spawned)
+            && (fighter_id_ != FighterId::KaelenAshforge
+                || snapshot.state != State::Attacking
+                || snapshot.current_attack_id != AttackId::NeutralSpecial))
+        || (snapshot.hooks.ember_ring_spawned
+            && (!snapshot.hooks.ember_burst_released
+                || snapshot.hooks.special_heat_snapshot < kForgeHeatMax))
         || static_cast<int>(snapshot.state) < static_cast<int>(State::Idle)
-        || static_cast<int>(snapshot.state) > static_cast<int>(State::LedgeHang)
+        || static_cast<int>(snapshot.state) > static_cast<int>(State::Grabbed)
+        || snapshot.grabbed_by_player < -1 || snapshot.grabbed_by_player >= 2
+        || snapshot.grab_hold_ticks < 0
+        || snapshot.grab_hold_ticks > combat::kGrabHoldMaxTicks
+        || snapshot.grab_pummel_cooldown_ticks < 0
+        || snapshot.grab_pummel_cooldown_ticks > combat::kGrabPummelCooldownTicks
+        || snapshot.counter_frames < 0
+        || snapshot.counter_frames > combat::kCounterActiveTicks
+        || snapshot.counter_cooldown_ticks < 0
+        || snapshot.counter_cooldown_ticks > combat::kCounterCooldownTicks
+        || snapshot.reflector_frames < 0
+        || snapshot.reflector_frames > combat::kReflectorActiveTicks
+        || snapshot.reflector_cooldown_ticks < 0
+        || snapshot.reflector_cooldown_ticks > combat::kReflectorCooldownTicks
+        || (snapshot.state == State::Grabbed
+            && (snapshot.grabbed_by_player < 0
+                || snapshot.grabbed_by_player == player_index_
+                || snapshot.grab_hold_ticks <= 0))
+        || (snapshot.state != State::Grabbed
+            && (snapshot.grabbed_by_player != -1 || snapshot.grab_hold_ticks != 0
+                || snapshot.grab_pummel_cooldown_ticks != 0))
         || static_cast<int>(snapshot.current_attack_id) < static_cast<int>(AttackId::None)
         || static_cast<int>(snapshot.current_attack_id) >= static_cast<int>(AttackId::Count)
         || !std::isfinite(snapshot.body.x) || !std::isfinite(snapshot.body.y)
@@ -621,6 +1064,19 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
             && snapshot.current_attack_id != AttackId::None)) {
         return false;
     }
+    for (const int ticks : snapshot.hit_group_rehit_ticks) {
+        if (ticks < 0 || ticks > combat::kMaxMoveRehitTicks) return false;
+    }
+    for (int i = 0; i < 8; ++i) {
+        const AttackId id = snapshot.stale_move_history[static_cast<std::size_t>(i)];
+        const bool in_history = i < snapshot.stale_history_count;
+        if (static_cast<int>(id) < static_cast<int>(AttackId::None)
+            || static_cast<int>(id) >= static_cast<int>(AttackId::Count)
+            || (in_history && id == AttackId::None)
+            || (!in_history && id != AttackId::None)) {
+            return false;
+        }
+    }
 
     // Validate animation data before mutating the fighter.
     anim::Driver candidate;
@@ -640,6 +1096,12 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     current_attack_id_ = snapshot.current_attack_id;
     attack_frame_ = snapshot.attack_frame;
     attack_has_hit_ = snapshot.attack_has_hit;
+    hit_groups_ = snapshot.hit_groups;
+    hit_group_rehit_ticks_ = snapshot.hit_group_rehit_ticks;
+    stale_move_history_ = snapshot.stale_move_history;
+    stale_history_count_ = snapshot.stale_history_count;
+    staleness_recorded_this_swing_ = snapshot.staleness_recorded_this_swing;
+    staleness_multiplier_for_current_swing_ = snapshot.staleness_multiplier_for_current_swing;
     hitstun_frames_ = snapshot.hitstun_frames;
     stocks_ = snapshot.stocks;
     invuln_frames_ = snapshot.invuln_frames;
@@ -661,8 +1123,73 @@ bool Fighter::restore_state(const Snapshot& snapshot) {
     ledge_climb_x_ = snapshot.ledge_climb_x;
     ledge_platform_top_ = snapshot.ledge_platform_top;
     anim_driver_ = candidate;
+    hooks_ = snapshot.hooks;
+    grabbed_by_player_ = snapshot.grabbed_by_player;
+    grab_hold_ticks_ = snapshot.grab_hold_ticks;
+    grab_pummel_cooldown_ticks_ = snapshot.grab_pummel_cooldown_ticks;
+    counter_frames_ = snapshot.counter_frames;
+    counter_cooldown_ticks_ = snapshot.counter_cooldown_ticks;
+    reflector_frames_ = snapshot.reflector_frames;
+    reflector_cooldown_ticks_ = snapshot.reflector_cooldown_ticks;
     if (sprite_) sprite_->set_current_frame(anim_driver_.global_frame());
     return true;
+}
+
+bool Fighter::consume_counter() {
+    if (counter_frames_ <= 0) return false;
+    counter_frames_ = 0;
+    return true;
+}
+
+bool Fighter::consume_reflector() const {
+    return reflector_frames_ > 0;
+}
+
+void Fighter::on_ko() {
+    dead_ = true;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
+    reset_fighter_hooks(hooks_);
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
+    current_attack_id_ = AttackId::None;
+    attack_frame_ = 0;
+    attack_has_hit_ = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
+}
+
+double Fighter::staleness_multiplier_for(AttackId move) const {
+    if (move == AttackId::None || move == AttackId::Count) return 1.0;
+    int occurrences = 0;
+    for (int i = 0; i < stale_history_count_; ++i) {
+        if (stale_move_history_[static_cast<std::size_t>(i)] == move)
+            ++occurrences;
+    }
+    const double multiplier = 1.0 - 0.05 * static_cast<double>(occurrences);
+    return multiplier < 0.60 ? 0.60 : multiplier;
+}
+
+void Fighter::record_successful_hit(AttackId move) {
+    fighter_hook_successful_hit(fighter_id_, hooks_);
+    if (move == AttackId::None || move == AttackId::Count
+        || state_ != State::Attacking || current_attack_id_ != move
+        || staleness_recorded_this_swing_) return;
+
+    if (stale_history_count_ < static_cast<int>(stale_move_history_.size())) {
+        stale_move_history_[static_cast<std::size_t>(stale_history_count_++)] = move;
+    } else {
+        for (std::size_t i = 1; i < stale_move_history_.size(); ++i)
+            stale_move_history_[i - 1] = stale_move_history_[i];
+        stale_move_history_.back() = move;
+    }
+    staleness_recorded_this_swing_ = true;
 }
 
 void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
@@ -681,6 +1208,9 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     }
     tech_buffer_ticks_ = 0;
     tech_frames_ = 0;
+    grabbed_by_player_ = -1;
+    grab_hold_ticks_ = 0;
+    grab_pummel_cooldown_ticks_ = 0;
     velocity_        = knockback_velocity;
     di_reference_velocity_ = knockback_velocity;
     hitstun_frames_  = hitstun < combat::kMinHitstunFrames
@@ -692,6 +1222,24 @@ void Fighter::apply_hit(int damage, Vec2 knockback_velocity, int hitstun) {
     current_attack_id_ = AttackId::None;
     attack_frame_      = 0;
     attack_has_hit_    = false;
+    hit_groups_.fill(0);
+    hit_group_rehit_ticks_.fill(0);
+    hooks_.armor_frames = 0;
+    hooks_.special_heat_snapshot = 0;
+    hooks_.stone_guard_charging = false;
+    hooks_.stone_guard_released = false;
+    hooks_.stone_guard_charge_ticks = 0;
+    hooks_.ember_burst_charging = false;
+    hooks_.ember_burst_released = false;
+    hooks_.ember_burst_charge_ticks = 0;
+    hooks_.ember_ring_spawned = false;
+    hooks_.flare_followup_available = false;
+    hooks_.flare_followup_window_ticks = 0;
+    hooks_.flare_followup_active_ticks = 0;
+    counter_frames_ = 0;
+    reflector_frames_ = 0;
+    staleness_recorded_this_swing_ = false;
+    staleness_multiplier_for_current_swing_ = 1.0;
 }
 
 Aabb Fighter::active_hitbox() const {
@@ -710,32 +1258,95 @@ Aabb Fighter::active_hitbox() const {
     };
 }
 
-void Fighter::render(Renderer& renderer) const {
-    if (dead_) {
-        return;
+namespace {
+
+std::string_view animation_clip_for_attack(AttackId id) {
+    switch (id) {
+        case AttackId::Jab: return "jab";
+        case AttackId::Jab2: return "jab2";
+        case AttackId::Jab3: return "jab3";
+        case AttackId::ForwardTilt: return "ftilt";
+        case AttackId::UpTilt: return "utilt";
+        case AttackId::DownTilt: return "dtilt";
+        case AttackId::ForwardSmash: return "fsmash";
+        case AttackId::UpSmash: return "usmash";
+        case AttackId::DownSmash: return "dsmash";
+        case AttackId::NeutralAir: return "nair";
+        case AttackId::ForwardAir: return "fair";
+        case AttackId::BackAir: return "bair";
+        case AttackId::UpAir: return "uair";
+        case AttackId::DownAir: return "dair";
+        case AttackId::NeutralSpecial: return "special_n";
+        case AttackId::SideSpecial: return "special_s";
+        case AttackId::UpSpecial: return "special_u";
+        case AttackId::DownSpecial: return "special_d";
+        case AttackId::Grab: return "grab";
+        case AttackId::None:
+        case AttackId::Count: return "idle";
+    }
+    return "idle";
+}
+
+} // namespace
+
+void Fighter::render(Renderer& renderer, int match_tick) const {
+    if (dead_) return;
+
+    std::string_view clip = "idle";
+    int clip_tick = match_tick < 0 ? 0 : match_tick;
+    if (state_ == State::Attacking) {
+        clip = animation_clip_for_attack(current_attack_id_);
+        clip_tick = attack_frame_;
+    } else if (state_ == State::Hitstun) {
+        clip = damage_percent_ >= 30 ? "hit_heavy" : "hit_light";
+        clip_tick = 12 - (hitstun_frames_ < 12 ? hitstun_frames_ : 12);
+    } else if (state_ == State::Guard) {
+        clip = in_parry_window() ? "parry" : "shield";
+        clip_tick = match_tick;
+    } else if (state_ == State::Dodge) {
+        clip = "dodge";
+        clip_tick = dodge_frame_;
+    } else if (state_ == State::Tech) {
+        clip = "land";
+        clip_tick = tech_frames_;
+    } else if (state_ == State::LedgeHang) {
+        clip = "ledge_hang";
+        clip_tick = ledge_hang_ticks_;
+    } else if (state_ == State::Grabbed) {
+        clip = "grab";
+        clip_tick = grab_hold_ticks_;
+    } else if (!grounded_) {
+        if (velocity_.y < -0.1) {
+            clip = jumps_remaining_ == 0 ? "double_jump" : "jump";
+        } else if (velocity_.y > 5.0) {
+            clip = "fast_fall";
+        } else {
+            clip = "fall";
+        }
+    } else if (std::abs(velocity_.x) > 2.5) {
+        clip = "run";
+    } else if (std::abs(velocity_.x) > 0.05) {
+        clip = "walk";
     }
 
-    // M6-A: blit the procedural sprite. The sprite is drawn centered on
-    // the body box (which is 48x64 source pixels), with the extra 8 px of
-    // margin on each side giving room for the silhouette to extend (e.g.
-    // attack frames in M6-B). The flip parameter mirrors the sprite so the
-    // fighter faces the opponent without needing a second texture.
-    if (sprite_) {
-        const float sprite_w = static_cast<float>(
-            Sprite::kSize * art::kRenderPixelSize);
-        const float sprite_h = static_cast<float>(
-            Sprite::kSize * art::kRenderPixelSize);
-        // Anchor: place the sprite so its 48x64 body region lines up with
-        // body_. The body_ is 48x64 in render-space; we offset the sprite
-        // by half the (sprite - body) width to keep the body region
-        // centered inside the sprite.
+    const bool atlas_drawn = !art::color_blind_enabled()
+        && renderer.draw_fighter_animation(
+            fighter_id_, player_index_, clip, clip_tick, match_tick,
+            {body_.x, body_.y, body_.w, body_.h},
+            art::kRenderPixelSize, facing_ < 0);
+
+    // Keep the procedural palette sprite as the guaranteed fallback for
+    // missing assets, unsupported clips, color-blind palette mode and tests.
+    if (!atlas_drawn && sprite_) {
+        const float sprite_w = static_cast<float>(Sprite::kSize * art::kRenderPixelSize);
+        const float sprite_h = static_cast<float>(Sprite::kSize * art::kRenderPixelSize);
         const float dx = (sprite_w - body_.w) * 0.5f;
         const float dy = (sprite_h - body_.h) * 0.5f;
         renderer.draw_sprite(
             *sprite_,
             { body_.x - dx, body_.y - dy, sprite_w, sprite_h },
             art::kRenderPixelSize,
-            /*flip_horizontal=*/facing_ < 0);
+            facing_ < 0);
     }
 
     // M5: flashing outline during post-respawn invulnerability. The exact

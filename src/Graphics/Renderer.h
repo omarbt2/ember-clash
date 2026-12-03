@@ -1,10 +1,15 @@
 #pragma once
 
 #include "Core/Config.h"
+#include "Gameplay/FighterProfile.h"
+#include "Graphics/AnimationCatalog.h"
+#include "Graphics/AnimationEventQueue.h"
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 struct SDL_Renderer;
 struct SDL_Texture;
@@ -45,6 +50,10 @@ public:
     // Draws a 1-pixel-thick rectangle outline.
     void draw_rect_outline(const Rect& rect, config::Color color);
 
+    // Draws a true circle outline from its bounding square; used by the
+    // authoritative JSON hitbox debug overlay.
+    void draw_circle_outline(const Rect& bounds, config::Color color);
+
     // Blits a Sprite (procedural 64x64 RGBA) into the destination rect.
     // The texture is uploaded lazily and cached by Sprite identity so the
     // cost is amortized to a single SDL_UpdateTexture per Sprite per App
@@ -54,6 +63,21 @@ public:
                      const Rect& dst,
                      int pixel_size,
                      bool flip_horizontal);
+
+    // Loads one fighter's PNG atlas and schema-v1 anim.json. A failed load
+    // leaves the procedural sprite path available as a fallback.
+    bool load_fighter_atlas(FighterId fighter, const std::string& png_path,
+                            const std::string& metadata_path, std::string& error);
+    bool draw_fighter_animation(FighterId fighter, int player_index,
+                                std::string_view clip, int clip_tick,
+                                int simulation_tick, const Rect& body,
+                                int pixel_size, bool flip_horizontal);
+
+    // Animation metadata emits one-shot events on simulation ticks, never
+    // once per render frame. App consumes the queue after Match::render().
+    std::vector<gfx::RuntimeAnimationEvent> take_animation_events();
+    void spawn_impact_vfx(float x, float y, int simulation_tick);
+    void render_animation_vfx(int simulation_tick);
 
     // Fills the back buffer with a vertical gradient (top -> bottom).
     // M6-A: used by Arena::render() to give the background a soft
@@ -101,6 +125,19 @@ private:
     int           out_w_{0};
     int           out_h_{0};
     std::array<SpriteCacheSlot, kSpriteCacheSlots> sprite_cache_{};
+    struct FighterAtlas {
+        SDL_Texture* texture{nullptr};
+        gfx::AnimationCatalog catalog;
+    };
+    std::array<FighterAtlas, 2> fighter_atlases_{};
+    gfx::AnimationEventQueue animation_event_queue_;
+    struct ImpactVfx {
+        bool active{false};
+        float x{0.0f};
+        float y{0.0f};
+        int spawn_tick{0};
+    };
+    std::array<ImpactVfx, 16> impact_vfx_{};
     // M6-C: per-frame view offset. Defaults to (0, 0) so callers that
     // never touch it (e.g. the test harnesses) get the unmodified output.
     float         view_offset_x_{0.0f};

@@ -16,6 +16,8 @@ struct ActiveHitbox {
     int knockback_scale = 0;
     int hitstun = 0;
     int group = 0;
+    int min_heat = 0;
+    int rehit_ticks = 0;
 };
 
 // Evaluates inclusive move-local keyframe windows for one simulation tick.
@@ -23,10 +25,27 @@ struct ActiveHitbox {
 std::vector<ActiveHitbox> hitboxes_at_tick(const MoveDefinition& move,
                                            int move_tick,
                                            const Aabb& fighter_body,
-                                           int facing);
+                                           int facing,
+                                           int available_heat = 0);
 
 // Tests an active hitbox against the current AABB hurtbox. Circle hitboxes use
 // closest-point distance; they are not approximated as rectangular hits.
 bool hitbox_overlaps(const ActiveHitbox& hitbox, const Aabb& hurtbox);
+
+// Tests contact between two active hitboxes for P3 priority/clank resolution.
+bool hitboxes_overlap(const ActiveHitbox& a, const ActiveHitbox& b);
+
+enum class ClashOutcome {
+    NoClash,
+    MutualClank,
+    FighterAWins,
+    FighterBWins
+};
+
+// Resolves the current two-fighter damage-priority rule. A difference exactly
+// equal to priority_margin is a win; smaller differences cause mutual clank.
+ClashOutcome resolve_hitbox_clash(const ActiveHitbox& a,
+                                  const ActiveHitbox& b,
+                                  int priority_margin);
 
 } // namespace ember::data

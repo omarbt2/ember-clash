@@ -20,9 +20,9 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 | Category | State |
 |---|---|
 | Existing runtime sprites | procedural C++ Sprite fallback; still used by the renderer |
-| Generated art spike | Generator creates one RGBA atlas per fighter (Kaelen, Torga), 47 clip entries / 123 frames each; 31 shared base/defense/reaction clips plus 16 move clips; PNG outputs are CI artifacts or local outputs, not committed source assets |
+| Generated art spike | Generator creates one RGBA atlas per fighter (Kaelen, Torga), 47 clip entries / 123 frames each; 31 base/defense/reaction clips plus 16 move clips. The 19-entry gameplay catalog links Grab to its dedicated clip and Jab2/Jab3 to the shared Jab visual; PNG outputs are CI artifacts or local outputs, not committed source assets |
 | Animation metadata | one generated `anim.json` per fighter; attack timings checked against `assets/data/moves.json`; not yet committed as production assets |
-| Production art | 47 clip entries exist as low-fidelity prototypes; individually-authored animation quality, runtime integration and visual acceptance are still missing |
+| Production art | 47 clip entries exist as low-fidelity prototypes for the 19-entry gameplay catalog; Jab2/Jab3 share the Jab visual. Individually-authored animation quality, runtime integration and visual acceptance are still missing |
 | Audio / arena / UI art | not covered by this spike |
 | Third-party | SDL3 (zlib licence) fetched at build time |
 | Fonts | none selected; choose SIL OFL |

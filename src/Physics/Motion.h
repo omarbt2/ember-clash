@@ -23,6 +23,8 @@ struct PlayerIntent {
     bool move_left   = false;
     bool move_right  = false;
     bool jump_pressed = false;  // rising edge this frame
+    bool jump_held = false;     // current held level, for training/replay
+    bool jump_released = false; // one-tick up-edge; only this cuts jump height
     bool fast_fall_held = false;
     bool up_held = false;       // Rebirth: aim for up tilts/smashes/airs/special
     bool run_held = false;      // Rebirth: run modifier while moving

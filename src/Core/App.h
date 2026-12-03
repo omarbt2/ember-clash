@@ -77,6 +77,7 @@ private:
     std::unique_ptr<Clock>        clock_;
     std::unique_ptr<InputManager> input_;
     std::unique_ptr<Gamepad>      gamepad_;
+    std::unique_ptr<Gamepad>      gamepad_p2_;
     std::unique_ptr<Haptics>      haptics_;
     std::unique_ptr<Audio>        audio_;
     std::unique_ptr<Menu>         menu_;
@@ -88,6 +89,7 @@ private:
     bool                          settings_dirty_{false};
     bool                          local_two_player_{false};
     bool                          free_training_{false};
+    bool                          hitbox_debug_overlay_{false};
     int                           settings_flush_ticks_{0};
 
     bool                          sdl_initialized_{false};

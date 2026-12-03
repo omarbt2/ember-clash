@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Purpose | Implementation plan for P6. No implementation is done by this document. |
-| Status | IN PROGRESS - PARTIALLY VERIFIED (bounded input record/replay and four presets; advanced planner/UI calibration remains) |
+| Status | IN PROGRESS — bounded input record/replay and four presets are implemented; **P4 matchup calibration is now transferred here** after the latest 900-match diagnostic measured Kaelen at 28.17%. Advanced planner, training UI and balance calibration remain open. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 24_PRODUCTION_ROADMAP.md, P3 |
 | Related | 24, 26 |
@@ -31,7 +31,7 @@ Anything owned by a later phase; changes to approved shared constants without a 
 2. Utility planner
 3. EXPERT/personalities
 4. Training UI/overlay
-5. Matchup/difficulty tests
+5. Matchup/difficulty tests and full-kit balance calibration (includes transferred P4 Kaelen/Torga balance work)
 (each task is split into subtasks in the implementing session; list them in the PR description.)
 
 ## Expected changed areas / new files
@@ -48,6 +48,8 @@ Automated: AI suites, difficulty ordering, no-hidden-info. Manual: human play at
 
 ## Acceptance checklist
 - [ ] 12 s4 criteria
+- [ ] Calibrate Kaelen vs Torga from the latest 28.17% Kaelen win-rate baseline to the 40–60% aggregate band over three independent 300-match seeds; retain per-seed results and telemetry (see [issue #4](https://github.com/omarbt2/ember-clash/issues/4)).
+- [ ] Preserve all 19-move reachability checks for both fighters and both player slots after tuning.
 - [ ] No unverified claim recorded as verified; evidence files saved under `docs/rebirth/evidence/`
 - [ ] Docs updated if decisions changed
 

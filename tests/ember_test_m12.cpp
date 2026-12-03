@@ -805,17 +805,17 @@ int main() {
             // entries_for_state gives us the live list.
             const std::size_t n = menu.entries_for_state_for_test(
                 Menu::State::kSettings).size();
-            // 11 audio/video rows + 13 P1 BIND + 13 P2 BIND
-            // + 2 footer rows (RESTORE DEFAULTS, BACK) = 39.
-            check(n == 39,
-                  "kSettings entries count = 39 (11 AV + 26 BIND + 2 footer)");
+            // 11 audio/video rows + 14 P1 BIND + 14 P2 BIND
+            // + 2 footer rows (RESTORE DEFAULTS, BACK) = 41.
+            check(n == 41,
+                  "kSettings entries count = 41 (11 AV + 28 BIND + 2 footer)");
             const auto& rows = menu.entries_for_state_for_test(Menu::State::kSettings);
             check(rows[Menu::kSettingsBindStartIndex + 7].label == "P1 AIM UP",
                   "settings exposes P1 AIM UP rebind row");
-            check(rows[Menu::kSettingsBindStartIndex + 13 + 12].label == "P2 EMBER SURGE",
+            check(rows[Menu::kSettingsBindStartIndex + Menu::kSettingsActionsPerPlayer + 12].label == "P2 EMBER SURGE",
                   "settings exposes P2 EMBER SURGE rebind row");
-            check(Menu::kSettingsRestoreDefaultsIndex == 37 &&
-                  Menu::kSettingsBackIndex == 38,
+            check(Menu::kSettingsRestoreDefaultsIndex == 39 &&
+                  Menu::kSettingsBackIndex == 40,
                   "settings footer indices follow all 26 bind rows");
 
             // Controls must always mirror the same live settings,
@@ -823,11 +823,16 @@ int main() {
             s.p1_bindings[0] = SDLK_Q;
             menu.refresh_settings();
             const auto& controls = menu.entries_for_state_for_test(Menu::State::kControls);
-            check(controls.size() == 30,
-                  "controls page lists 26 actions and four menu shortcuts");
+            check(controls.size() == 37,
+                  "controls page lists 28 keyboard actions and nine gamepad/setup rows");
+            check(controls[28].label == "GAMEPAD SETUP"
+                  && controls[28].value == "PAD 1 = P1 / PAD 2 = P2",
+                  "gamepad setup explains automatic two-controller assignment");
+            check(controls[33].label == "SMASH / DODGE / RUN / SURGE",
+                  "gamepad setup documents all combat modifiers");
             check(controls[0].value == "Q",
                   "controls page reflects the current P1 binding");
-            check(controls[13 + 4].value == "---",
+            check(controls[Menu::kSettingsActionsPerPlayer + 4].value == "---",
                   "invalid/unbound P2 values are displayed as unbound");
 
             // 9) Sanity: pending remap starts empty; full capture path

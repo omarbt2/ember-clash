@@ -42,7 +42,10 @@ int main() {
     // combat payload fields being lost between JSON and the evaluator.
     constexpr Aabb body{100.0f, 100.0f, 48.0f, 64.0f};
     const MoveScenario scenarios[] = {
-        {"jab",       3, 112, 124, 28, 16,  4,  18,  4,  4, 12, {138, 128, 4, 8}},
+        {"jab",       3, 130, 124, 34, 16,  3,  18,  4,  4, 12, {160, 128, 4, 8}},
+        {"jab2",      4, 130, 122, 36, 18,  3,  18,  5,  5, 12, {162, 126, 4, 8}},
+        {"jab3",      6, 124, 118, 48, 26,  6,  28,  8,  8, 18, {168, 126, 4, 8}},
+        {"grab",      6, 120, 110, 42, 44,  0,   0,  0,  0,  0, {140, 120, 4, 8}},
         {"ftilt",     8, 124, 108, 40, 24,  9,  14,  7,  7, 18, {160, 110, 4, 8}},
         {"nair",      5,  92,  92, 64, 80,  7,  90,  5,  5, 16, {154, 100, 4, 8}},
         {"utilt",     6, 108,  76, 32, 30,  7,  79,  6,  6, 16, {138,  80, 4, 8}},
@@ -63,7 +66,9 @@ int main() {
     for (const MoveScenario& scenario : scenarios) {
         const data::MoveDefinition* move = find_move(catalog, scenario.id);
         assert(move != nullptr);
-        assert(move->hitboxes.size() == 1U);
+        const bool has_second_group = std::string(scenario.id) == "nair"
+                                   || std::string(scenario.id) == "special_u";
+        assert(move->hitboxes.size() == (has_second_group ? 2U : 1U));
         const data::HitboxKeyframe& source = move->hitboxes.front();
         assert(scenario.active_tick == source.t0);
 
@@ -95,8 +100,25 @@ int main() {
     assert(jab != nullptr);
     const auto left_jab = data::hitboxes_at_tick(*jab, 3, body, -1);
     assert(left_jab.size() == 1U);
-    assert(left_jab[0].bounds.x == 108.0f);
+    assert(left_jab[0].bounds.x == 84.0f);
     assert(left_jab[0].bounds.y == 124.0f);
-    assert(left_jab[0].damage == 4);
+    assert(left_jab[0].damage == 3);
+
+    const data::MoveDefinition* nair = find_move(catalog, "nair");
+    assert(nair != nullptr && nair->hitboxes.size() == 2U);
+    const auto nair_followup = data::hitboxes_at_tick(*nair, 7, body, 1);
+    assert(nair_followup.size() == 2U);
+    assert(nair_followup[1].group == 1);
+    assert(nair_followup[1].damage == 3);
+    assert(nair_followup[1].min_heat == 0);
+
+    const data::MoveDefinition* phoenix = find_move(catalog, "special_u");
+    assert(phoenix != nullptr && phoenix->hitboxes.size() == 2U);
+    const auto phoenix_unheated = data::hitboxes_at_tick(*phoenix, 10, body, 1, 0);
+    assert(phoenix_unheated.size() == 1U);
+    const auto phoenix_followup = data::hitboxes_at_tick(*phoenix, 10, body, 1, 3);
+    assert(phoenix_followup.size() == 2U);
+    assert(phoenix_followup[1].group == 1);
+    assert(phoenix_followup[1].min_heat == 3);
     return 0;
 }

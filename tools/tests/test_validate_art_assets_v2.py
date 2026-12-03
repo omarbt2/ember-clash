@@ -9,7 +9,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from validate_art_assets import ValidationError, validate_manifest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "art"))
-from generate_pixel_art_spike import EXPECTED_MOVE_IDS, build_clip_specs
+from generate_pixel_art_spike import (
+    EXPECTED_MOVE_IDS, EXTRA_CATALOG_MOVE_IDS, build_clip_specs, generate,
+ )
 
 
 def chunk(kind: bytes, data: bytes) -> bytes:
@@ -101,10 +103,14 @@ class ArtV2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "missing required clips"):
             validate_manifest(self.manifest)
 
-    def test_generator_requires_exact_16_moves_and_preserves_timing(self) -> None:
+    def test_generator_accepts_19_catalog_moves_and_preserves_47_clip_contract(self) -> None:
+        expected_ids = EXPECTED_MOVE_IDS | EXTRA_CATALOG_MOVE_IDS
+        timings = {"grab": (6, 3, 24), "jab2": (4, 2, 8), "jab3": (6, 3, 14)}
         moves = [
-            {"id": move_id, "startup": 3, "active": 2, "recovery": 6}
-            for move_id in sorted(EXPECTED_MOVE_IDS)
+            {"id": move_id, "startup": timings.get(move_id, (3, 2, 6))[0],
+             "active": timings.get(move_id, (3, 2, 6))[1],
+             "recovery": timings.get(move_id, (3, 2, 6))[2]}
+            for move_id in sorted(expected_ids)
         ]
         self.moves.write_text(json.dumps({"schema": 1, "moves": moves}), encoding="utf-8")
         specs = build_clip_specs(self.root)
@@ -121,11 +127,42 @@ class ArtV2Tests(unittest.TestCase):
         }}, EXPECTED_MOVE_IDS)
         for move_id in EXPECTED_MOVE_IDS:
             self.assertEqual(by_id[move_id][1], [3, 2, 6])
+        self.assertEqual(by_id["grab"][1], [6, 3, 24])
+        self.assertEqual(by_id["grab"][3], "grab")
+        self.assertEqual(EXTRA_CATALOG_MOVE_IDS, {"grab", "jab2", "jab3"})
 
         moves.pop()
         self.moves.write_text(json.dumps({"schema": 1, "moves": moves}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Move catalog IDs do not match"):
             build_clip_specs(self.root)
+
+    def test_generator_outputs_grab_timing_and_jab_string_aliases(self) -> None:
+        expected_ids = EXPECTED_MOVE_IDS | EXTRA_CATALOG_MOVE_IDS
+        timings = {"grab": (6, 3, 24), "jab2": (4, 2, 8), "jab3": (6, 3, 14)}
+        moves = [
+            {"id": move_id, "startup": timings.get(move_id, (3, 2, 6))[0],
+             "active": timings.get(move_id, (3, 2, 6))[1],
+             "recovery": timings.get(move_id, (3, 2, 6))[2]}
+            for move_id in sorted(expected_ids)
+        ]
+        self.moves.write_text(json.dumps({"schema": 1, "moves": moves}), encoding="utf-8")
+        generate(self.root)
+        animation = json.loads(
+            (self.root / "assets" / "fighters" / "kaelen" / "anim.json").read_text(encoding="utf-8"))
+        clips = animation["clips"]
+        self.assertEqual(len(clips), 47)
+        self.assertEqual(sum(frame["duration_ticks"] for frame in clips["grab"]["frames"]), 33)
+        self.assertEqual(clips["grab"]["move_id"], "grab")
+        self.assertEqual(clips["jab"]["move_aliases"], ["jab2", "jab3"])
+        self.assertEqual(len(json.loads(self.manifest.read_text(encoding="utf-8"))["atlases"]), 2)
+
+    def test_move_aliases_must_exist_in_catalog(self) -> None:
+        self._write()
+        data = json.loads(self.anim.read_text(encoding="utf-8"))
+        data["clips"]["jab"]["move_aliases"] = ["missing_move"]
+        self.anim.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "missing from move catalog"):
+            validate_manifest(self.manifest)
 
     def test_release_requires_all_47_clips(self) -> None:
         self._write()

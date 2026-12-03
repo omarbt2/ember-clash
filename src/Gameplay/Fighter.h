@@ -7,7 +7,10 @@
 #include "Gameplay/Animation.h"
 #include "Physics/Motion.h"
 #include "Gameplay/CombatConfig.h"
+#include "Gameplay/FighterProfile.h"
+#include "Gameplay/FighterHooks.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <type_traits>
@@ -34,16 +37,18 @@ public:
         Dodge,       // Rebirth: spot / directional dodge with invuln window
         Tech,        // defensive landing recovery after a buffered tech input
         LedgeHang,   // hanging from a stage edge, awaiting jump/climb/drop
+        Grabbed,     // held by the opponent before pummel/throw/release
     };
 
     // Result of an incoming attack, reported to Match.
-    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged };
+    enum class HitOutcome { Ignored, Hit, Blocked, Parried, Dodged, Armored, Grabbed, Countered };
 
     // Complete value-only fighter simulation snapshot. Sprite ownership is
     // presentation-only; its animation driver state is included so a restore
     // also resumes the same visual frame without serializing an SDL texture.
     struct Snapshot {
         int player_index{0};
+        FighterId fighter_id{FighterId::KaelenAshforge};
         Aabb body{};
         Vec2 velocity{};
         Vec2 di_reference_velocity{};
@@ -58,6 +63,12 @@ public:
         AttackId current_attack_id{AttackId::None};
         int attack_frame{0};
         bool attack_has_hit{false};
+        std::array<std::uint64_t, 4> hit_groups{};
+        std::array<int, 256> hit_group_rehit_ticks{};
+        std::array<AttackId, 8> stale_move_history{};
+        int stale_history_count{0};
+        bool staleness_recorded_this_swing{false};
+        double staleness_multiplier_for_current_swing{1.0};
         int hitstun_frames{0};
         int stocks{0};
         int invuln_frames{0};
@@ -79,11 +90,20 @@ public:
         float ledge_climb_x{0.0f};
         float ledge_platform_top{0.0f};
         anim::Driver::Snapshot animation{};
+        FighterHookState hooks{};
+        int grabbed_by_player{-1};
+        int grab_hold_ticks{0};
+        int grab_pummel_cooldown_ticks{0};
+        int counter_frames{0};
+        int counter_cooldown_ticks{0};
+        int reflector_frames{0};
+        int reflector_cooldown_ticks{0};
     };
     static_assert(std::is_trivially_copyable_v<Snapshot>);
 
     // 0 = P1, 1 = P2. Determines spawn position (via Arena) and palette.
     Fighter(int player_index, const Arena& arena);
+    Fighter(int player_index, const Arena& arena, FighterId fighter_id);
 
     int player_index() const { return player_index_; }
     const Aabb& body() const { return body_; }
@@ -117,8 +137,67 @@ public:
     }
     int  surge_meter() const { return surge_meter_; }
     int  surge_frames() const { return surge_frames_; }
+    FighterId fighter_id() const { return fighter_id_; }
+    const FighterProfile& profile() const { return fighter_profile(fighter_id_); }
+    int  forge_heat() const { return hooks_.forge_heat; }
+    int  special_heat_snapshot() const { return hooks_.special_heat_snapshot; }
+    int  special_heat_percent() const { return forge_heat_special_percent(hooks_); }
+    int  armor_stamina() const { return hooks_.armor_stamina; }
+    int  armor_frames() const { return hooks_.armor_frames; }
+    bool stone_guard_charging() const { return hooks_.stone_guard_charging; }
+    bool stone_guard_released() const { return hooks_.stone_guard_released; }
+    int  stone_guard_charge_ticks() const { return hooks_.stone_guard_charge_ticks; }
+    bool ember_burst_charging() const { return hooks_.ember_burst_charging; }
+    bool ember_burst_released() const { return hooks_.ember_burst_released; }
+    int  ember_burst_charge_ticks() const { return hooks_.ember_burst_charge_ticks; }
+    bool ember_ring_spawned() const { return hooks_.ember_ring_spawned; }
+    void mark_ember_ring_spawned() { hooks_.ember_ring_spawned = true; }
+    bool flare_followup_available() const { return hooks_.flare_followup_available; }
+    int flare_followup_active_ticks() const { return hooks_.flare_followup_active_ticks; }
+    bool armor_active() const { return fighter_id_ == FighterId::TorgaStonehide
+        && hooks_.armor_frames > 0 && hooks_.armor_stamina > 0
+        && hooks_.armor_cooldown_ticks == 0; }
+    void record_successful_hit(AttackId move = AttackId::None);
+    double staleness_multiplier_for(AttackId move) const;
+    double current_swing_staleness_multiplier() const {
+        return staleness_multiplier_for_current_swing_;
+    }
+    void on_ko();
     bool surge_active() const { return surge_frames_ > 0; }
     bool attack_has_hit() const { return attack_has_hit_; }
+    bool is_grabbed() const { return state_ == State::Grabbed; }
+    bool counter_active() const { return counter_frames_ > 0; }
+    bool reflector_active() const { return reflector_frames_ > 0; }
+    bool consume_counter();
+    bool consume_reflector() const;
+    bool cancel_attack_into(AttackId requested);
+    int grabbed_by_player() const { return grabbed_by_player_; }
+    int grab_hold_ticks() const { return grab_hold_ticks_; }
+    int grab_pummel_cooldown_ticks() const { return grab_pummel_cooldown_ticks_; }
+    bool has_hit_group(int group) const {
+        if (group < 0 || group > 255) return true;
+        const auto index = static_cast<std::size_t>(group);
+        const auto word = index / 64U;
+        const auto bit = static_cast<unsigned>(index % 64U);
+        const bool permanently_consumed =
+            (hit_groups_[word] & (std::uint64_t{1} << bit)) != 0;
+        return permanently_consumed || hit_group_rehit_ticks_[index] > 0;
+    }
+    void mark_hit_group(int group, int rehit_ticks = 0) {
+        if (group < 0 || group > 255) return;
+        const auto index = static_cast<std::size_t>(group);
+        const auto word = index / 64U;
+        const auto bit = static_cast<unsigned>(index % 64U);
+        if (rehit_ticks > 0 && rehit_ticks <= combat::kMaxMoveRehitTicks) {
+            hit_group_rehit_ticks_[index] = rehit_ticks;
+            hit_groups_[word] &= ~(std::uint64_t{1} << bit);
+        } else {
+            hit_group_rehit_ticks_[index] = 0;
+            hit_groups_[word] |= (std::uint64_t{1} << bit);
+        }
+        attack_has_hit_ = true;
+    }
+    const std::array<std::uint64_t, 4>& hit_groups() const { return hit_groups_; }
     int  parry_flash() const { return parry_flash_; }
     bool up_special_used() const { return up_special_used_; }
     bool air_dodge_used() const { return air_dodge_used_; }
@@ -128,10 +207,15 @@ public:
     int ledge_hang_ticks() const { return ledge_hang_ticks_; }
     bool ledge_invulnerability_used() const { return ledge_invulnerability_used_; }
     bool is_ledge_hanging() const { return state_ == State::LedgeHang; }
-    void mark_attack_hit() { attack_has_hit_ = true; }
+    void mark_attack_hit() { mark_hit_group(0); }
     void add_surge(int amount);
     void stun_for(int frames);   // generic stun (parried attacker, shield break)
     void set_surge_meter_for_test(int m) { surge_meter_ = m; }
+    void set_forge_heat_for_test(int stacks) {
+        hooks_.forge_heat = static_cast<std::uint8_t>(
+            stacks < 0 ? 0 : (stacks > kForgeHeatMax ? kForgeHeatMax : stacks));
+        hooks_.forge_heat_idle_ticks = 0;
+    }
 
     // Mutable accessors are intentionally not part of the public surface;
     // they're for the headless combat test and for engine glue that needs
@@ -175,7 +259,14 @@ public:
     void set_invuln_frames_for_test(int f) { invuln_frames_ = f; }
     void set_jump_buffer_ticks_for_test(int ticks) { jump_buffer_ticks_ = ticks; }
     void set_coyote_ticks_for_test(int ticks) { coyote_ticks_ = ticks; }
-    void set_attack_has_hit_for_test(bool hit) { attack_has_hit_ = hit; }
+    void set_attack_has_hit_for_test(bool hit) {
+        if (hit) mark_hit_group(0);
+        else {
+            attack_has_hit_ = false;
+            hit_groups_.fill(0);
+            hit_group_rehit_ticks_.fill(0);
+        }
+    }
     void set_guard_state_for_test(int shield, int frames) {
         shield_ = shield;
         guard_frames_ = frames;
@@ -213,16 +304,23 @@ public:
 
     // Rebirth Phase 2: full hit resolution including guard, parry, dodge.
     HitOutcome receive_hit(int damage, Vec2 knockback_velocity,
-                           int hitstun_frames, int attacker_facing);
+                           int hitstun_frames, int attacker_facing,
+                           bool is_grab = false);
+    HitOutcome receive_grab(int attacker_player, int hold_ticks);
+    void cancel_grab_hold();
+    bool apply_grab_pummel(int damage);
+    bool apply_grab_throw(int damage, Vec2 knockback_velocity, int hitstun_frames);
+    void finish_grab_attack();
 
     // Renders the fighter using its assigned palette color. When in an
     // active attack frame, also draws the active hitbox outline in red so
     // combat is visible during M3 development. The hitbox overlay is a
     // debug aid; remove it when M6 ships real sprites.
-    void render(Renderer& renderer) const;
+    void render(Renderer& renderer, int match_tick) const;
 
 private:
     int   player_index_{0};
+    FighterId fighter_id_{FighterId::KaelenAshforge};
     Aabb  body_{};
     Vec2  velocity_{};
     Vec2  di_reference_velocity_{};
@@ -248,12 +346,26 @@ private:
     // frame timer, and exposes the global frame index for the sprite.
     // Headless-testable via src/Gameplay/Animation.{h,cpp}.
     anim::Driver anim_driver_{};
+    FighterHookState hooks_{};
 
     // Combat state
     State     state_           {State::Idle};
     AttackId  current_attack_id_{AttackId::None};
     int       attack_frame_    {0};
     bool      attack_has_hit_  {false};
+    std::array<std::uint64_t, 4> hit_groups_{};
+    std::array<int, 256> hit_group_rehit_ticks_{};
+    std::array<AttackId, 8> stale_move_history_{};
+    int       stale_history_count_{0};
+    bool      staleness_recorded_this_swing_{false};
+    double    staleness_multiplier_for_current_swing_{1.0};
+    int       grabbed_by_player_{-1};
+    int       grab_hold_ticks_{0};
+    int       grab_pummel_cooldown_ticks_{0};
+    int       counter_frames_{0};
+    int       counter_cooldown_ticks_{0};
+    int       reflector_frames_{0};
+    int       reflector_cooldown_ticks_{0};
     int       hitstun_frames_  {0};
 
     // M5 match-flow state

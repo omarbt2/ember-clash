@@ -2,38 +2,46 @@
 
 | Field | Value |
 |---|---|
-| Purpose | All important decisions. Status: CONFIRMED / PROPOSED / OPEN / DEFERRED. |
-| Status | DRAFT - pending owner review |
-| Owner | Project owner (omarbt2); drafted by Claude |
+| Purpose | Single source of truth for confirmed decisions and explicit later-phase deferrals. |
+| Status | P1 DECISION FREEZE — owner-delegated engineering defaults recorded 2026-12-03. |
+| Owner | Project owner (omarbt2); technical recommendations consolidated in the implementing session. |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 00_PLAN_REVIEW_CORRECTIONS.md |
-| Revision date | 2026-11-24 |
-| Open questions | See 27_DECISION_LOG.md |
+| Revision date | 2026-12-03 |
+| Open questions | Only the explicitly deferred later-phase and owner-validation items below. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
----
+## Owner direction and scope of this freeze — 2026-12-03
 
-| ID | Title | Status | Context | Options | Recommendation | Reasoning / consequences | Evidence required | Owner approval |
-|---|---|---|---|---|---|---|---|---|
-| D-000 | Keep C++20 + SDL3 + CMake | CONFIRMED (owner prompt) | existing codebase | engine switch | keep | working build, tests | - | confirmed |
-| D-001 | Integer-tick time model, no dt in sim | PROPOSED | C1 | keep dt+assert | adopt with replay proof | needed for rollback | replay equivalence | Y |
-| D-002 | Fixed-point Q16.16 vs constrained float | OPEN (local Linux probe passes GCC/Clang O0/O2; Windows/WASM gate incomplete) | C10 | Q16.16, Q24.8, float | run full platform/build matrix before selecting | determinism | 100k replay hashes across platform/compiler builds | Y |
-| D-003 | State snapshot POD design | PROPOSED | 18 | OO copy | POD fixed arrays | cheap rollback | completeness test | Y |
-| D-004 | Art production method | OPEN | 09 | A/B/C | spike; working hypothesis A | consistency vs look | spike go/no-go | Y |
-| D-005 | Roster names/concepts | CONFIRMED provisional (owner) | prompt | edit | keep | - | - | Y for changes |
-| D-006 | First-release roster = 4 | PROPOSED | C7 | 2, 4, 8 | 4 | schedule | spike metrics | Y |
-| D-007 | First-release arenas = 3 competitive | PROPOSED | 07 | 1-6 | 3 | schedule | - | Y |
-| D-008 | Grabs/throws included | PROPOSED | C14 | no grabs | include | shield counter | playtest | Y |
-| D-009 | AI reaction bands | PROPOSED | C2 | 6-8 f | 12-16 EXPERT floor | fairness | playtest | Y |
-| D-010 | Data-driven JSON content + C++ hooks | PROPOSED | 19 | scripting | JSON+hooks | simple | schema tests | Y |
-| D-011 | Staleness mechanic | PROPOSED | 03 | none | include light | anti-spam | playtest | N |
-| D-012 | Backend: Supabase + own relay | PROPOSED | 17 | Nakama/PlayFab | Supabase+relay | owner stack | prototype | Y |
-| D-013 | Native vs web netplay interop | OPEN | 16 | separate pools / WebRTC both | separate pools first | complexity | prototype | Y |
-| D-014 | Ranked after first release | PROPOSED | C3 | ship ranked | defer | integrity | model C+D built | Y |
-| D-015 | CI on GitHub Actions | PROPOSED | 22 | other | GH Actions | repo on GitHub | CI run | N |
-| D-016 | Release scope staging | PROPOSED | C5 | full scope | staged | schedule | - | Y |
-| D-017 | Audio runtime (SDL3 streams vs library) | OPEN | 11 | SDL_mixer, miniaudio | SDL3 streams | fewer deps | prototype | N |
-| D-018 | Monetization: cosmetics only | CONFIRMED principle (owner) | prompt | - | no P2W | - | - | confirmed |
-| D-019 | No push to GitHub in this task | CONFIRMED (owner) | - | - | - | - | - | - |
-| D-020 | Git LFS for art | PROPOSED | 09 | external storage | LFS | simple | quota check | N |
+The project owner instructed the assistant to complete P1 and P2 and to resolve the remaining work rather than leave the phases open. This authorizes the recommended engineering defaults and the scope decisions recorded below. It does **not** grant rights to third-party artwork, replace real human playtesting, or certify untested behavior. Decisions assigned to P5, P8 or P12 are explicitly deferred to those phases and are not blockers for the P1 design freeze.
+
+| ID | Title | Status | Context | Decision / recommendation | Reasoning / consequences | Evidence / later gate | Owner approval |
+|---|---|---|---|---|---|---|---|
+| D-000 | Keep C++20 + SDL3 + CMake | CONFIRMED | Existing codebase | Keep the current stack | Avoid a disruptive engine rewrite; project build is already on this stack | Native Release CI and CTest | Owner direction |
+| D-001 | Integer-tick time model, no dt in simulation | CONFIRMED | C1 | 60 Hz fixed simulation ticks; rendering uses an accumulator; gameplay timers are integer ticks | A tick is the only simulation time unit; respawn occurs after 30 complete ticks following the KO tick | Fixed-step/input/replay tests; manual feel review remains in P2 | Owner direction |
+| D-002 | Fixed-point Q16.16 vs constrained float | RESOLVED — DETERMINISTIC CONSTRAINED BINARY64 | C10 | Use strict FP compilation, canonical integer-degree trig, vector-based DI clamping and canonical content fingerprints; Q16.16 migration is superseded for the current supported matrix | The old float implementation diverged, but the corrected implementation passes all nine 100,000-tick Release/O0/O2 traces across Linux/GCC, Windows/MSVC and WebAssembly/Node with zero per-tick mismatches. Reopen fixed-point migration if an added target or expanded replay corpus fails parity. | CI run #47124371425; D-002 parity job #144320276088; evidence in docs/rebirth/evidence/p2-d002-cross-platform-determinism-2026-12-03.md | Supersedes prior owner-delegated implementation choice based on stronger verified evidence |
+| D-003 | State snapshot POD design | CONFIRMED — INTERNAL SNAPSHOT CONTRACT | 18 | Keep fixed-layout, versioned, trivially-copyable snapshots for live match state; restore must validate before mutation | This is the intended internal rollback/replay boundary; it is not yet a stable save-file or network wire format | Snapshot/restore tests; cross-platform certification depends on D-002; wire serialization belongs to P12 | Owner direction |
+| D-004 | Art production method | DEFERRED TO P5 | 09 | Compare the original-art workflow against the prototype spike in P5; do not label the current spike as production art | Art quality, consistency and labor need a real review with captures | P5 go/no-go, visual review and asset ownership audit | Deferred by phase scope |
+| D-005 | Roster names/concepts | CONFIRMED — PROVISIONAL | Owner-provided concepts | Keep the current character concepts and names unless the owner changes them | Avoid renaming/restarting existing fighter work | Revisit only if the owner requests changes | Owner direction |
+| D-006 | First-release roster = 4 selectable fighters | CONFIRMED | C7 | Target four selectable characters for the first release; this is roster size, not simultaneous player count | Keep roster scope separate from the 1v1 match-capacity decision | P10 roster completion; only Kaelen and Torga are currently implemented | Owner direction |
+| D-007 | First-release arenas = 3 competitive arenas | CONFIRMED | C7 | Target three complete competitive arenas for first release | Six arenas remain the long-term target | P7 completion and arena playtest | Owner direction |
+| D-008 | Grabs/throws included | CONFIRMED | C14 | Keep grab, pummel and throw as core combat mechanics | They add a counterplay route against passive shield use | P3 automated interaction tests; human balance review remains with P4 | Owner direction |
+| D-009 | AI reaction bands | CONFIRMED | C2 | Easy/Standard/Hard are the first-release tiers; any Expert tier must respect a 12–16 frame minimum reaction floor | Do not ship an unfair zero-reaction Expert preset; current code exposes Easy/Standard/Hard | P6 tuning and human difficulty playtest | Owner direction |
+| D-010 | Data-driven JSON content + C++ hooks | CONFIRMED | 19 | Keep authored fighter/move data in validated JSON and use bounded C++ hooks for unique mechanics | Preserves iteration speed while keeping gameplay behavior auditable | Content schema and move validation tests | Owner direction |
+| D-011 | Staleness mechanic | CONFIRMED — LIGHT | 03 | Keep the light move-staleness multiplier; do not make it a dominant damage system | Reduces repeated-move spam without overwhelming core fundamentals | P3 tests; continue balance validation in P4 | Owner direction |
+| D-012 | Backend vendor and relay | DEFERRED TO P12 | 17 | Do not bind the project to Supabase or a paid relay now; compare self-hosted/free-compatible options when online work begins | No backend is needed for the current offline build; avoid premature recurring cost and vendor lock-in | P12 architecture spike, security and cost review | Deferred by phase scope |
+| D-013 | Native vs web netplay interoperability | DEFERRED TO P12 | 16 | Start with separate native and browser transport adapters; attempt interoperability only after each transport is stable | Avoid coupling P2 simulation correctness to transport negotiation | P12 protocol/interop prototype | Deferred by phase scope |
+| D-014 | Ranked after first release | CONFIRMED — DEFERRED POST-LAUNCH | C3 | No ranked mode in first release | Ranking requires anti-cheat, integrity and operational support beyond the first release | P13, after P12 online play | Owner direction |
+| D-015 | CI on GitHub Actions | CONFIRMED | 22 | Keep GitHub Actions as the required CI system | Repository is hosted on GitHub and the current pipeline already uses it | Current workflow checks and artifacts | Owner direction |
+| D-016 | Release scope staging | CONFIRMED | C5 | Deliver the staged first-release scope before expanding to the full long-term roadmap | Makes the project achievable and keeps each gate measurable | Roadmap P0–P14 | Owner direction |
+| D-017 | Audio runtime | CONFIRMED — SDL3 AUDIO | 11 | Use SDL3 audio streams; do not add SDL_mixer or miniaudio in the current release | Minimizes dependencies and keeps the runtime aligned with SDL3 | Audio smoke test and platform review remain in P14 | Owner direction |
+| D-018 | Monetization: cosmetics only | CONFIRMED PRINCIPLE | Owner direction | No pay-to-win advantages; monetization, if any, is cosmetic only | Competitive integrity | Any future store review | Owner direction |
+| D-019 | No push to GitHub in one earlier task | DEFERRED — HISTORICAL INSTRUCTION | Earlier task-specific request | That instruction applied to its named task only; later owner requests authorized commits and pushes | It is not a permanent repository policy | Follow the latest explicit owner instruction for each task | Superseded by later owner direction |
+| D-020 | Git LFS for art | DEFERRED TO P5 | 09 | Decide LFS only after production asset sizes, repository growth and quota are measured | Do not add storage complexity or recurring cost before the art pipeline is known | P5 asset inventory and storage/quota check | Deferred by phase scope |
+| D-021 | SDL_image PNG atlas runtime | CONFIRMED — TECHNICAL PIPELINE | P5 runtime spike | Pin SDL_image 3.2.6 with PNG-only stb backend; keep generated atlases in the build tree | Matches the SDL3 3.2.x stack; avoids extra platform codec packages; procedural fallback remains available | Linux/Windows/WebAssembly build and art-pipeline CI; production art approval remains separate | Owner direction |
+| D-022 | Production atlas licensing and art method | DEFERRED TO P5 — NOT CLEARED FOR RELEASE | D-004 / asset inventory | Do not ship any asset marked UNLICENSED as production content; choose the production art method only after provenance and license review | The current prototype inventory explicitly says UNLICENSED; this cannot be converted into a license grant by an engineering decision | P5 owner review, asset-by-asset provenance/license record, approved art direction and visual captures | Deferred; owner/legal review required |
+
+## P1 decision-freeze result
+
+All decisions D-000 through D-022 now have a defined disposition: CONFIRMED, CONFIRMED WITH A LATER-PHASE GATE, or explicitly DEFERRED with an owning phase and reason. No deferred decision is represented as implemented or production-approved. D-002/G2 is closed by the verified nine-trace per-tick parity evidence. The only remaining P2 acceptance item is the real two-tester movement-feel session; no physical playtest is claimed until recorded.

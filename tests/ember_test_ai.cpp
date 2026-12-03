@@ -13,6 +13,7 @@
 #include "Physics/Motion.h"
 #include "World/Arena.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -216,6 +217,126 @@ int main() {
             }
         }
         check("Bot entered Recover when knocked off-stage", saw_recover);
+    }
+
+     
+    // --- Test 7: HARD AI uses more than the three basic attack intents -------
+    std::printf("\n[7] Fighter-kit attack variety\n");
+    {
+        ai::Difficulty policy{};
+        policy.reaction_delay_ticks = 1;
+        policy.attack_frequency = 100;
+        policy.recovery_priority = 100;
+        policy.defensive_threshold_percent = 999;
+        policy.jump_aggression = 35;
+        policy.seed = 0x13579BDFu;
+
+        Match m;
+        m.force_live_state_for_test();
+        m.set_ai(0, std::make_unique<AiController>(policy));
+        policy.seed ^= 0xA5A5A5A5u;
+        m.set_ai(1, std::make_unique<AiController>(policy));
+        InputManager input;
+
+        std::array<std::array<int, static_cast<std::size_t>(AttackId::Count)>, 2> starts{};
+        std::array<AttackId, 2> previous{AttackId::None, AttackId::None};
+        std::array<int, 2> burst_releases{};
+        std::array<int, 2> stone_guard_releases{};
+        std::array<int, 2> flare_followups{};
+        std::array<int, 2> grab_pummels{};
+        std::array<int, 2> grab_throws{};
+        std::array<int, 2> previous_pummel_cooldown{};
+        std::array<bool, 2> inside_grab_followup{};
+        std::array<bool, 2> was_burst_released{};
+        std::array<bool, 2> was_stone_guard_released{};
+        std::array<int, 2> previous_flare_active{};
+        for (int tick = 0; tick < 9000 && m.phase() == Match::Phase::Fighting; ++tick) {
+            drive(m, input, 1);
+            for (int slot = 0; slot < Match::kFighterCount; ++slot) {
+                const Fighter& fighter = m.fighter(slot);
+                const AttackId current = fighter.state() == Fighter::State::Attacking
+                    ? fighter.current_attack_id() : AttackId::None;
+                if (current != AttackId::None && current != previous[static_cast<std::size_t>(slot)]) {
+                    ++starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(current)];
+                }
+                previous[static_cast<std::size_t>(slot)] = current;
+
+                const std::size_t index = static_cast<std::size_t>(slot);
+                const bool burst_released = fighter.ember_burst_released();
+                if (burst_released && !was_burst_released[index]) ++burst_releases[index];
+                was_burst_released[index] = burst_released;
+                const bool guard_released = fighter.stone_guard_released();
+                if (guard_released && !was_stone_guard_released[index]) ++stone_guard_releases[index];
+                was_stone_guard_released[index] = guard_released;
+                if (fighter.flare_followup_active_ticks() > 0
+                    && previous_flare_active[index] == 0) {
+                    ++flare_followups[index];
+                }
+                previous_flare_active[index] = fighter.flare_followup_active_ticks();
+
+                const Fighter& grabbed_target = m.fighter(1 - slot);
+                const bool own_grab_holds_target =
+                    current == AttackId::Grab && fighter.attack_has_hit()
+                    && grabbed_target.is_grabbed()
+                    && grabbed_target.grabbed_by_player() == slot;
+                if (own_grab_holds_target) {
+                    const int cooldown = grabbed_target.grab_pummel_cooldown_ticks();
+                    if (cooldown > 0 && previous_pummel_cooldown[index] == 0)
+                        ++grab_pummels[index];
+                    previous_pummel_cooldown[index] = cooldown;
+                    inside_grab_followup[index] = true;
+                } else if (inside_grab_followup[index]) {
+                    if (!grabbed_target.is_grabbed()
+                        && grabbed_target.state() == Fighter::State::Hitstun) {
+                        ++grab_throws[index];
+                    }
+                    inside_grab_followup[index] = false;
+                    previous_pummel_cooldown[index] = 0;
+                }
+            }
+        }
+
+        for (int slot = 0; slot < Match::kFighterCount; ++slot) {
+            int distinct = 0;
+            for (int raw = static_cast<int>(AttackId::Jab);
+                 raw < static_cast<int>(AttackId::Count); ++raw) {
+                if (starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(raw)] > 0) {
+                    ++distinct;
+                }
+            }
+            std::printf("    [debug] P%d distinct=%d side=%d neutral=%d smash=%d grab=%d pummel=%d throw=%d burstRelease=%d guardRelease=%d flareFollowup=%d\n",
+                        slot + 1, distinct,
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::SideSpecial)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::NeutralSpecial)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::ForwardSmash)],
+                        starts[static_cast<std::size_t>(slot)][static_cast<std::size_t>(AttackId::Grab)],
+                        grab_pummels[static_cast<std::size_t>(slot)],
+                        grab_throws[static_cast<std::size_t>(slot)],
+                        burst_releases[static_cast<std::size_t>(slot)],
+                        stone_guard_releases[static_cast<std::size_t>(slot)],
+                        flare_followups[static_cast<std::size_t>(slot)]);
+            check(slot == 0 ? "Kaelen AI used more than three move IDs"
+                            : "Torga AI used more than three move IDs",
+                  distinct > 3);
+            check(slot == 0 ? "Kaelen AI uses Neutral Air"
+                            : "Torga AI uses Neutral Air",
+                  starts[static_cast<std::size_t>(slot)]
+                        [static_cast<std::size_t>(AttackId::NeutralAir)] > 0);
+            check(slot == 0 ? "Kaelen Ember Burst charge was released"
+                            : "Torga Stone Guard charge was released",
+                  slot == 0 ? burst_releases[static_cast<std::size_t>(slot)] > 0
+                            : stone_guard_releases[static_cast<std::size_t>(slot)] > 0);
+            check(slot == 0 ? "Kaelen AI pummels after Grab"
+                            : "Torga AI pummels after Grab",
+                  grab_pummels[static_cast<std::size_t>(slot)] > 0);
+            check(slot == 0 ? "Kaelen AI completes a Grab throw"
+                            : "Torga AI completes a Grab throw",
+                  grab_throws[static_cast<std::size_t>(slot)] > 0);
+            if (slot == 0) {
+                check("Kaelen Flare Dash follow-up was executed",
+                      flare_followups[static_cast<std::size_t>(slot)] > 0);
+            }
+        }
     }
 
     // --- Summary -------------------------------------------------------------

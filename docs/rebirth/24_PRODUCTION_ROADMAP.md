@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Expanded P0-P14 roadmap with realistic schedule. |
-| Status | DRAFT - pending owner review |
+| Status | ACTIVE ROADMAP — P1 decision freeze complete; **P2, P3 and P4 engineering milestones CLOSED**. Remaining human quality acceptance is tracked in P14; advanced AI balance is tracked in P6. |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 25, 26, work-packages/ |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-03 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -36,10 +36,20 @@ Effort in weeks for ONE full-time developer (about 40 h/week) including engineer
 | P14 | Optimization and Release Preparation | 8-14 | 6-10 | P9, P10 |
 | Sum | | 115-196 | 68-114 | |
 
+## 1.1 Current verified state — 2026-12-03
+
+- **P1 — COMPLETE / DECISION FREEZE:** the owner delegated the engineering defaults and explicitly asked for P1/P2 completion. D-000..D-022 now each have a confirmed or phase-owned deferred disposition. First-release scope is two active fighters (1v1), four selectable characters, three arenas, no ranked and no online mode. The decision record is [27_DECISION_LOG.md](27_DECISION_LOG.md). P1's final documentation consistency run must pass before creating its tag.
+- **P2 — CLOSED (ENGINEERING + G2):** 60 Hz fixed-step, dt-free update path, movement/collision/DI/tech/ledge foundations, SDL-free InputFrame, snapshots and replay are implemented. D-002 is CLOSED after nine 100,000-tick Release/O0/O2 traces across Linux/GCC, Windows/MSVC and WebAssembly/Node with zero per-tick mismatches. Tester 1/Tester 2 movement-feel retest and owner acceptance are **transferred to P14**, not claimed as passed. Four-player ledge contention and physical dual-pad validation are P8.
+
+- **P3 — CLOSED (G3 ENGINEERING / SCOPE FROZEN):** 19-move catalog, frame-exact move scenarios, priority/clank, Grab/Pummel/Throws, projectile/trap lifecycles, defense/armor interactions, snapshot v15 and entity-inclusive deterministic replay coverage are integrated. Representative combat tests are part of the 50-test native suite. Owner F3 visual hitbox alignment/readability review is transferred to P14; it is not marked visually accepted.
+- **P4 — CLOSED (G4 FIGHTER ENGINEERING):** Kaelen and Torga have separate 19-move catalogs, eight unique fighter-specific behaviors, 72/72 reachability checks and baseline AI policy assertions. Latest 900-match diagnostic gives Kaelen 253 wins, Torga 645, 2 draws; Kaelen 28.17%, outside the 40–60% target. Advanced matchup calibration is transferred to P6 (issue #4); owner local 1v1 fairness/readability review is transferred to P14. Neither is marked as passed.
+- **P5 — IN PROGRESS / G5 OPEN:** prototype art pipeline, manifests and atlas generation validate in CI. Production-reviewed final art, documented licensing/ownership, D-004 art-direction decision, complete runtime animation/VFX/SFX and owner visual QA remain open.
+- P5 remains IN PROGRESS / G5 OPEN. PR #2 is the P2/P3/P4 integration candidate; merge only after the revised cross-platform CI is green. P5 production art and animation remain open.
+
 ## 2. Calendar estimate and arithmetic
 - Serial sum: 115-196 weeks. Parallel work (art alongside code, AI alongside art, arenas alongside fighters) is modelled as a 15% reduction; contingency 25% (unknowns: art pipeline, determinism gate, platform issues).
 - **Full scope (8 fighters, 6 arenas, online 1v1 + ranked):** 122-208 weeks = 28-48 months, one full-time developer.
-- **Recommended first release (4 fighters, 3 arenas, local up to 4, no online):** serial 68-114 weeks -> 72-121 weeks = 17-28 months.
+- **Recommended first release (4 selectable fighters, 3 arenas, local 1v1, no online):** serial 68-114 weeks -> 72-121 weeks = 17-28 months.
 - **Part-time (about 20 h/week):** multiply calendar time by 2.3 (2.0 for hours, +15% context switching): full scope 65-110 months; first release 38-64 months.
 - The preliminary "12-18 months" is not credible for the full scope even for the low end (see 3). Uncertainty range is wide (about -30%/+50%) until the art spike reports.
 

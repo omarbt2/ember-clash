@@ -11,10 +11,9 @@
 // (the InputMap already has a clear seam where the gamepad sample can
 // be inserted next to the keyboard sample without touching Fighter).
 //
-// This adapter still exposes ONE primary gamepad for menu navigation and
-// haptics. InputManager now owns SDL's event queue and forwards hot-plug
-// instance IDs here, avoiding the old double-poll bug. P8 still needs a
-// multi-slot device manager before 3-4 simultaneous controllers are supported.
+// Two independently assigned gamepad slots are supported: the first
+// connected controller drives P1 and the second drives P2. InputManager
+// remains the sole SDL event-queue owner. P8 may extend this to 3-4 pads.
 
 #include "Core/InputEdgeState.h"
 
@@ -28,7 +27,7 @@ class InputManager;
 
 class Gamepad {
 public:
-    Gamepad();
+    explicit Gamepad(int player_slot = 0);
     ~Gamepad();
 
     Gamepad(const Gamepad&)            = delete;
@@ -40,7 +39,9 @@ public:
     void update(const InputManager& input);
 
     // True if a controller is currently attached and open.
+    int player_slot() const { return player_slot_; }
     bool is_attached() const { return gamepad_ != nullptr; }
+    bool has_input() const { return gamepad_ != nullptr || test_input_enabled_; }
 
     // The friendly name of the attached controller, or an empty
     // string if none. Used by the controls screen to show the
@@ -59,6 +60,12 @@ public:
     // constant movement.
     float left_stick_x() const;
     float left_stick_y() const;
+    float left_trigger() const;
+    float right_trigger() const;
+    bool trigger_left_held() const { return left_trigger_state_.held(); }
+    bool trigger_left_pressed() const { return left_trigger_state_.pressed(); }
+    bool trigger_right_held() const { return right_trigger_state_.held(); }
+    bool trigger_right_pressed() const { return right_trigger_state_.pressed(); }
 
     // Virtual button predicate: "left" is true when the left stick
     // is pushed past the deadzone to the left, OR when the d-pad
@@ -104,6 +111,7 @@ public:
     void set_held_for_test(SDL_GamepadButton b, bool is_down) {
         const int idx = static_cast<int>(b);
         if (idx < 0 || idx >= kMaxButtons) return;
+        test_input_enabled_ = true;
         current_[idx].set_for_test(is_down);
     }
     void poll_button_for_test(SDL_GamepadButton b, bool is_down) {
@@ -112,9 +120,24 @@ public:
     }
     void begin_frame_for_test() {
         for (auto& button : current_) button.begin_frame_for_test();
+        left_trigger_state_.begin_frame_for_test();
+        right_trigger_state_.begin_frame_for_test();
     }
     void clear_for_test() {
         for (auto& button : current_) button.reset();
+        left_trigger_state_.reset();
+        right_trigger_state_.reset();
+        axis_lx_ = axis_ly_ = axis_lt_ = axis_rt_ = 0;
+        test_input_enabled_ = false;
+    }
+    void set_axes_for_test(int lx, int ly, int left_trigger, int right_trigger) {
+        test_input_enabled_ = true;
+        axis_lx_ = lx;
+        axis_ly_ = ly;
+        axis_lt_ = left_trigger;
+        axis_rt_ = right_trigger;
+        left_trigger_state_.set_for_test(axis_lt_ >= kTriggerThreshold);
+        right_trigger_state_.set_for_test(axis_rt_ >= kTriggerThreshold);
     }
     // Test seam: did the last rumble() call reach the SDL
     // backend? The headless harness can use this to assert that
@@ -127,9 +150,12 @@ public:
     int  test_stop_call_count()   const { return test_stop_call_count_; }
 
     static constexpr int kAxisDeadzone = 8000;  // ~25% of full range
+    static constexpr int kTriggerThreshold = 12000;
     static constexpr int kMaxButtons   = 32;    // SDL_GAMEPAD_BUTTON_MAX is 21, but we over-allocate for headroom
 
 private:
+    const int player_slot_{0};
+    bool device_list_initialized_{false};
     SDL_Gamepad* gamepad_{nullptr};
     SDL_JoystickID instance_id_{0};
     char name_[128]{};
@@ -138,6 +164,11 @@ private:
 
     int  axis_lx_{0};
     int  axis_ly_{0};
+    int  axis_lt_{0};
+    int  axis_rt_{0};
+    InputEdgeState left_trigger_state_{};
+    InputEdgeState right_trigger_state_{};
+    bool test_input_enabled_{false};
 
     // Test instrumentation: a headless build with no SDL
     // joystick still records the arguments of every rumble

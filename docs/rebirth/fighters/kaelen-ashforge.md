@@ -64,6 +64,8 @@ Derived from the shared balanced template scaled by archetype speed 1.0 and powe
 
 Throws (F/B/U/D) and Pummel: 6-12 damage, 3-tick pummel hits; specifics in the move data file at implementation.
 
+**Runtime-data reconciliation (2026-12-01):** This section 5 table is an unapproved initial design target, not the current executable tuning. The active values are authored in `assets/data/fighters/kaelen.json` and verified through `Match::move_definition_for_test`; at the current P4 integration head Kaelen's Jab is 3% and Up Air is 7%. Do not treat the initial target table as a silently approved balance change.
+
 ## 6. Animation requirements
 Per [10](../10_ANIMATION_AND_VFX.md) the 47-clip list [SC-7]:
 Idle, Walk, Run, Turn, Jump, DoubleJump, Fall, FastFall, Land, LedgeHang, LedgeGetup, Jab, FTilt, UTilt, DTilt, FSmashCharge, FSmash, USmashCharge, USmash, DSmashCharge, DSmash, NAir, FAir, BAir, UAir, DAir, SpecialN, SpecialS, SpecialU, SpecialD, Shield, Parry, Dodge, Grab, Pummel, ThrowF, ThrowB, ThrowU, ThrowD, HitLight, HitHeavy, Knockback, KO, Respawn, Victory, Defeat, SurgeActivate.

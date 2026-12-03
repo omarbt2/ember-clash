@@ -6,12 +6,15 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_render.h>
+#include <SDL3_image/SDL_image.h>
 
 #include <array>
+#include <cmath>
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace ember {
 
@@ -100,6 +103,12 @@ Renderer::~Renderer() {
         entry.key       = nullptr;
         entry.last_frame = -1;
     }
+    for (auto& atlas : fighter_atlases_) {
+        if (atlas.texture) {
+            SDL_DestroyTexture(atlas.texture);
+            atlas.texture = nullptr;
+        }
+    }
     if (renderer_) {
         SDL_DestroyRenderer(renderer_);
         renderer_ = nullptr;
@@ -156,6 +165,34 @@ void Renderer::draw_rect_outline(const Rect& rect, config::Color color) {
     const SDL_FRect sdl_rect = with_offset(rect, view_offset_x_, view_offset_y_);
     set_draw_color(renderer_, color);
     SDL_RenderRect(renderer_, &sdl_rect);
+}
+
+void Renderer::draw_circle_outline(const Rect& bounds, config::Color color) {
+    if (!renderer_ || !std::isfinite(bounds.x) || !std::isfinite(bounds.y)
+        || !std::isfinite(bounds.w) || !std::isfinite(bounds.h)
+        || bounds.w <= 0.0f || bounds.h <= 0.0f
+        || std::fabs(bounds.w - bounds.h) > 0.001f) {
+        return;
+    }
+
+    constexpr int kSegments = 48;
+    constexpr double kTwoPi = 6.28318530717958647692;
+    std::array<SDL_FPoint, static_cast<std::size_t>(kSegments + 1)> points{};
+    const double radius = static_cast<double>(bounds.w) * 0.5;
+    const double center_x = static_cast<double>(bounds.x) + radius
+                          - static_cast<double>(view_offset_x_);
+    const double center_y = static_cast<double>(bounds.y) + radius
+                          - static_cast<double>(view_offset_y_);
+    for (int i = 0; i <= kSegments; ++i) {
+        const double angle = kTwoPi * static_cast<double>(i)
+                           / static_cast<double>(kSegments);
+        points[static_cast<std::size_t>(i)] = SDL_FPoint{
+            static_cast<float>(center_x + std::cos(angle) * radius),
+            static_cast<float>(center_y + std::sin(angle) * radius),
+        };
+    }
+    set_draw_color(renderer_, color);
+    SDL_RenderLines(renderer_, points.data(), static_cast<int>(points.size()));
 }
 
 void Renderer::draw_sprite(const Sprite& sprite,
@@ -223,6 +260,148 @@ void Renderer::draw_sprite(const Sprite& sprite,
                                  0.0, nullptr, SDL_FLIP_HORIZONTAL);
     } else {
         SDL_RenderTexture(renderer_, slot->texture, nullptr, &dst_rect);
+    }
+}
+
+bool Renderer::load_fighter_atlas(FighterId fighter,
+                                  const std::string& png_path,
+                                  const std::string& metadata_path,
+                                  std::string& error) {
+    const std::size_t index = static_cast<std::size_t>(fighter);
+    if (!renderer_ || index >= fighter_atlases_.size()) {
+        error = "renderer or fighter identity is invalid";
+        return false;
+    }
+
+    gfx::AnimationCatalog candidate;
+    if (!candidate.load_file(metadata_path, error)) return false;
+    const std::string_view expected_id = fighter == FighterId::KaelenAshforge
+        ? "kaelen" : "torga";
+    if (candidate.atlas_id() != expected_id) {
+        error = "atlas metadata identity does not match selected fighter";
+        return false;
+    }
+
+    SDL_Texture* texture = IMG_LoadTexture(renderer_, png_path.c_str());
+    if (!texture) {
+        error = std::string{"IMG_LoadTexture failed: "} + SDL_GetError();
+        return false;
+    }
+    float width = 0.0f;
+    float height = 0.0f;
+    if (!SDL_GetTextureSize(texture, &width, &height)
+        || width != static_cast<float>(candidate.texture_width())
+        || height != static_cast<float>(candidate.texture_height())) {
+        error = "PNG dimensions do not match the animation metadata";
+        SDL_DestroyTexture(texture);
+        return false;
+    }
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+
+    FighterAtlas& atlas = fighter_atlases_[index];
+    if (atlas.texture) SDL_DestroyTexture(atlas.texture);
+    atlas.texture = texture;
+    atlas.catalog = std::move(candidate);
+    error.clear();
+    return true;
+}
+
+bool Renderer::draw_fighter_animation(FighterId fighter, int player_index,
+                                      std::string_view clip, int clip_tick,
+                                      int simulation_tick, const Rect& body,
+                                      int pixel_size, bool flip_horizontal) {
+    if (!renderer_ || pixel_size <= 0 || player_index < 0 || player_index >= 2)
+        return false;
+    const std::size_t index = static_cast<std::size_t>(fighter);
+    if (index >= fighter_atlases_.size()) return false;
+    FighterAtlas& atlas = fighter_atlases_[index];
+    if (!atlas.texture) return false;
+
+    const gfx::AnimationFrame* frame = atlas.catalog.frame_at(clip, clip_tick);
+    if (frame == nullptr) return false;
+
+    // Display-rate rendering may call this several times for one fixed tick.
+    // The pure queue enforces one authored event emission per player/tick.
+    const float event_x = body.x + body.w
+        * (flip_horizontal ? 0.25f : 0.75f);
+    const float event_y = body.y + body.h * 0.42f;
+    (void)animation_event_queue_.append_frame_events(
+        player_index, simulation_tick, *frame, event_x, event_y);
+
+    const float scale = static_cast<float>(pixel_size);
+    const float anchor_x = flip_horizontal
+        ? static_cast<float>(frame->width) - frame->anchor_x
+        : frame->anchor_x;
+    SDL_FRect source{
+        static_cast<float>(frame->x), static_cast<float>(frame->y),
+        static_cast<float>(frame->width), static_cast<float>(frame->height)
+    };
+    SDL_FRect destination{
+        body.x + body.w * 0.5f - anchor_x * scale - view_offset_x_,
+        body.y + body.h - frame->anchor_y * scale - view_offset_y_,
+        static_cast<float>(frame->width) * scale,
+        static_cast<float>(frame->height) * scale
+    };
+    if (flip_horizontal) {
+        SDL_RenderTextureRotated(renderer_, atlas.texture, &source, &destination,
+                                 0.0, nullptr, SDL_FLIP_HORIZONTAL);
+    } else {
+        SDL_RenderTexture(renderer_, atlas.texture, &source, &destination);
+    }
+    return true;
+}
+
+std::vector<gfx::RuntimeAnimationEvent> Renderer::take_animation_events() {
+    return animation_event_queue_.take();
+}
+
+void Renderer::spawn_impact_vfx(float x, float y, int simulation_tick) {
+    ImpactVfx* slot = nullptr;
+    for (ImpactVfx& candidate : impact_vfx_) {
+        if (!candidate.active) {
+            slot = &candidate;
+            break;
+        }
+    }
+    if (slot == nullptr) {
+        slot = &*std::min_element(impact_vfx_.begin(), impact_vfx_.end(),
+            [](const ImpactVfx& a, const ImpactVfx& b) {
+                return a.spawn_tick < b.spawn_tick;
+            });
+    }
+    *slot = ImpactVfx{true, x, y, simulation_tick};
+}
+
+void Renderer::render_animation_vfx(int simulation_tick) {
+    if (!renderer_) return;
+    for (ImpactVfx& effect : impact_vfx_) {
+        if (!effect.active) continue;
+        const int age = simulation_tick - effect.spawn_tick;
+        if (age < 0) continue;
+        if (age > 5) {
+            effect.active = false;
+            continue;
+        }
+
+        // Lightweight procedural four-point impact burst. It is intentionally
+        // independent of fighter textures so it also works in fallback mode.
+        const float radius = 3.0f + static_cast<float>(age) * 2.5f;
+        const float size = age < 2 ? 5.0f : 3.0f;
+        const config::Color color{
+            255,
+            static_cast<std::uint8_t>(age < 3 ? 220 - age * 28 : 140),
+            static_cast<std::uint8_t>(age < 3 ? 120 - age * 24 : 64),
+            static_cast<std::uint8_t>(255 - age * 34)
+        };
+        draw_filled_rect({effect.x - radius - size * 0.5f,
+                          effect.y - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x + radius - size * 0.5f,
+                          effect.y - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x - size * 0.5f,
+                          effect.y - radius - size * 0.5f, size, size}, color);
+        draw_filled_rect({effect.x - size * 0.5f,
+                          effect.y + radius - size * 0.5f, size, size}, color);
     }
 }
 

@@ -113,7 +113,7 @@ bool parse_hitbox(const Value& value, int startup, int active,
                   std::vector<std::string>& warnings) {
     if (value.as_object() == nullptr) return fail(error, source, path + ": expected object");
     collect_unknown_fields(value, {"t0", "t1", "shape", "off", "size", "damage",
-                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "fx"},
+                                   "angle", "base_kb", "kb_scale", "hitstun", "group", "min_heat", "fx", "rehit_ticks"},
                            path, warnings);
     if (!read_integer(value, "t0", startup, startup + active - 1, out.t0, error, source, path) ||
         !read_integer(value, "t1", startup, startup + active - 1, out.t1, error, source, path)) return false;
@@ -138,6 +138,27 @@ bool parse_hitbox(const Value& value, int startup, int active,
         !read_integer(value, "hitstun", 0, 180, out.hitstun, error, source, path) ||
         !read_integer(value, "group", 0, 255, out.group, error, source, path)) return false;
 
+    // Optional character-hook gate. Generic hitboxes default to zero heat;
+    // Kaelen's charged specials can author later hit groups at Heat 3.
+    if (const Value* min_heat = value.find("min_heat")) {
+        const double* number = min_heat->as_number();
+        if (number == nullptr || std::floor(*number) != *number
+            || *number < 0.0 || *number > 3.0) {
+            return fail(error, source, path + ".min_heat: expected integer in range [0, 3]");
+        }
+        out.min_heat = static_cast<int>(*number);
+    }
+
+    if (const Value* rehit = value.find("rehit_ticks")) {
+        const double* number = rehit->as_number();
+        if (number == nullptr || !std::isfinite(*number)
+            || std::floor(*number) != *number || *number < 0.0
+            || *number > 300.0) {
+            return fail(error, source, path + ".rehit_ticks: expected integer in range [0, 300]");
+        }
+        out.rehit_ticks = static_cast<int>(*number);
+    }
+
     if (const Value* effect = value.find("fx")) {
         const auto* text = effect->as_string();
         if (text == nullptr || text->size() > 64U)
@@ -151,7 +172,7 @@ bool parse_move(const Value& value, MoveDefinition& out,
                 ContentError& error, const std::string& source,
                 const std::string& path, std::vector<std::string>& warnings) {
     if (value.as_object() == nullptr) return fail(error, source, path + ": expected object");
-    collect_unknown_fields(value, {"id", "category", "startup", "active", "recovery", "hitboxes", "cancel"},
+    collect_unknown_fields(value, {"id", "category", "startup", "active", "recovery", "hitboxes", "cancel", "trap", "projectile"},
                            path, warnings);
     if (!read_string(value, "id", out.id, error, source, path)) return false;
     if (!valid_id(out.id)) return fail(error, source, path + ".id: expected lowercase [a-z0-9_] id, 1..64 chars");
@@ -175,6 +196,121 @@ bool parse_move(const Value& value, MoveDefinition& out,
         if (!parse_hitbox((*hitboxes)[i], out.startup, out.active, keyframe,
                           error, source, path + ".hitboxes[" + std::to_string(i) + "]", warnings)) return false;
         out.hitboxes.push_back(std::move(keyframe));
+    }
+
+    // A hit group has one cooldown policy across all of its keyframes.
+    std::array<bool, 256> group_has_policy{};
+    std::array<int, 256> group_rehit_policy{};
+    for (const HitboxKeyframe& keyframe : out.hitboxes) {
+        const std::size_t group = static_cast<std::size_t>(keyframe.group);
+        if (group_has_policy[group]
+            && group_rehit_policy[group] != keyframe.rehit_ticks) {
+            return fail(error, source, path + ".hitboxes: all keyframes in a group must use the same rehit_ticks");
+        }
+        group_has_policy[group] = true;
+        group_rehit_policy[group] = keyframe.rehit_ticks;
+    }
+
+    if (const Value* trap_value = value.find("trap")) {
+        const std::string trap_path = path + ".trap";
+        if (trap_value->as_object() == nullptr)
+            return fail(error, source, trap_path + ": expected object");
+        collect_unknown_fields(*trap_value,
+            {"spawn_tick", "min_heat", "off", "size", "damage", "angle",
+             "base_kb", "kb_scale", "hitstun", "lifetime_ticks",
+             "arm_delay_ticks", "rehit_ticks", "max_per_owner",
+             "target_mask", "die_with_owner"},
+            trap_path, warnings);
+        TrapDefinition& trap = out.trap;
+        if (!read_integer(*trap_value, "spawn_tick", 0,
+                          out.startup + out.active + out.recovery - 1,
+                          trap.spawn_tick, error, source, trap_path)
+            || !read_integer(*trap_value, "min_heat", 0, 3, trap.min_heat, error, source, trap_path)
+            || !read_number_pair(*trap_value, "off", trap.offset_x, trap.offset_y,
+                                 error, source, trap_path, -1024.0F, 1024.0F, false)
+            || !read_number_pair(*trap_value, "size", trap.size_x, trap.size_y,
+                                 error, source, trap_path, 0.0F, 1024.0F, true)
+            || !read_integer(*trap_value, "damage", 1, 60, trap.damage, error, source, trap_path)
+            || !read_integer(*trap_value, "angle", 0, 359, trap.angle, error, source, trap_path)
+            || !read_integer(*trap_value, "base_kb", 0, 300, trap.base_knockback, error, source, trap_path)
+            || !read_integer(*trap_value, "kb_scale", 0, 100, trap.knockback_scale, error, source, trap_path)
+            || !read_integer(*trap_value, "hitstun", 0, 180, trap.hitstun, error, source, trap_path)
+            || !read_integer(*trap_value, "lifetime_ticks", 1, 300, trap.lifetime_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "arm_delay_ticks", 0, 300, trap.arm_delay_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "rehit_ticks", 1, 300, trap.rehit_ticks, error, source, trap_path)
+            || !read_integer(*trap_value, "max_per_owner", 1, 4, trap.max_per_owner, error, source, trap_path)
+            || !read_integer(*trap_value, "target_mask", 1, 3, trap.target_mask, error, source, trap_path)) {
+            return false;
+        }
+        if (const Value* die = trap_value->find("die_with_owner")) {
+            const bool* flag = die->as_bool();
+            if (flag == nullptr)
+                return fail(error, source, trap_path + ".die_with_owner: expected boolean");
+            trap.die_with_owner = *flag;
+        }
+        out.has_trap = true;
+    }
+
+    if (const Value* projectile_value = value.find("projectile")) {
+        const std::string projectile_path = path + ".projectile";
+        if (projectile_value->as_object() == nullptr)
+            return fail(error, source, projectile_path + ": expected object");
+        collect_unknown_fields(*projectile_value,
+            {"spawn_tick", "min_heat", "off", "size", "velocity", "damage",
+             "angle", "base_kb", "kb_scale", "hitstun", "lifetime_ticks",
+             "priority", "hp", "die_with_owner", "piercing"},
+            projectile_path, warnings);
+        ProjectileDefinition& projectile = out.projectile;
+        if (!read_integer(*projectile_value, "spawn_tick", 0,
+                          out.startup + out.active + out.recovery - 1,
+                          projectile.spawn_tick, error, source, projectile_path)
+            || !read_integer(*projectile_value, "min_heat", 0, 3,
+                             projectile.min_heat, error, source, projectile_path)
+            || !read_number_pair(*projectile_value, "off",
+                                 projectile.offset_x, projectile.offset_y,
+                                 error, source, projectile_path,
+                                 -1024.0F, 1024.0F, false)
+            || !read_number_pair(*projectile_value, "size",
+                                 projectile.size_x, projectile.size_y,
+                                 error, source, projectile_path,
+                                 0.0F, 256.0F, true)
+            || !read_number_pair(*projectile_value, "velocity",
+                                 projectile.velocity_x, projectile.velocity_y,
+                                 error, source, projectile_path,
+                                 -32.0F, 32.0F, false)
+            || !read_integer(*projectile_value, "damage", 1, 100,
+                             projectile.damage, error, source, projectile_path)
+            || !read_integer(*projectile_value, "angle", 0, 359,
+                             projectile.angle, error, source, projectile_path)
+            || !read_integer(*projectile_value, "base_kb", 0, 300,
+                             projectile.base_knockback, error, source, projectile_path)
+            || !read_integer(*projectile_value, "kb_scale", 0, 100,
+                             projectile.knockback_scale, error, source, projectile_path)
+            || !read_integer(*projectile_value, "hitstun", 0, 180,
+                             projectile.hitstun, error, source, projectile_path)
+            || !read_integer(*projectile_value, "lifetime_ticks", 1, 600,
+                             projectile.lifetime_ticks, error, source, projectile_path)
+            || !read_integer(*projectile_value, "priority", 0, 1000,
+                             projectile.priority, error, source, projectile_path)
+            || !read_integer(*projectile_value, "hp", 1, 100,
+                             projectile.hp, error, source, projectile_path)) {
+            return false;
+        }
+        if (projectile.velocity_x == 0.0F && projectile.velocity_y == 0.0F)
+            return fail(error, source, projectile_path + ".velocity: projectile must move");
+        if (const Value* die = projectile_value->find("die_with_owner")) {
+            const bool* flag = die->as_bool();
+            if (flag == nullptr)
+                return fail(error, source, projectile_path + ".die_with_owner: expected boolean");
+            projectile.die_with_owner = *flag;
+        }
+        if (const Value* piercing = projectile_value->find("piercing")) {
+            const bool* flag = piercing->as_bool();
+            if (flag == nullptr)
+                return fail(error, source, projectile_path + ".piercing: expected boolean");
+            projectile.piercing = *flag;
+        }
+        out.has_projectile = true;
     }
 
     if (const Value* cancel = value.find("cancel")) {
@@ -220,10 +356,18 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     if (root.as_object() == nullptr) return fail(error, source, "$: root must be an object");
 
     MoveCatalog candidate;
-    // Fingerprint exact source bytes so replay/snapshot diagnostics can detect
-    // content revisions even when the schema number remains unchanged.
+    // Fingerprint canonical source text so replay/snapshot diagnostics can
+    // detect content revisions without depending on checkout newline style.
     candidate.content_hash = 14695981039346656037ULL;
-    for (const unsigned char byte : text) {
+    // Git checkouts may use LF (Unix) or CRLF (Windows). Hash the logical
+    // text with canonical LF newlines so identical JSON content has the same
+    // identity on every platform. Preserve every other byte exactly.
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        unsigned char byte = static_cast<unsigned char>(text[i]);
+        if (byte == '\r') {
+            if (i + 1U < text.size() && text[i + 1U] == '\n') ++i;
+            byte = static_cast<unsigned char>('\n');
+        }
         candidate.content_hash ^= static_cast<std::uint64_t>(byte);
         candidate.content_hash *= 1099511628211ULL;
     }
@@ -259,10 +403,12 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     return true;
 }
 
-std::string resolve_move_catalog_path(std::string_view working_directory,
-                                      std::string_view executable_directory,
-                                      std::string_view source_directory) {
+std::string resolve_content_asset_path(std::string_view relative_asset_path,
+                                        std::string_view working_directory,
+                                        std::string_view executable_directory,
+                                        std::string_view source_directory) {
     namespace fs = std::filesystem;
+    const fs::path relative_asset(relative_asset_path);
     fs::path working_root;
     if (working_directory.empty()) {
         std::error_code current_path_error;
@@ -272,10 +418,9 @@ std::string resolve_move_catalog_path(std::string_view working_directory,
         working_root = fs::path(working_directory);
     }
 
-    const fs::path relative_catalog = fs::path("assets") / "data" / "moves.json";
-    const fs::path working_candidate = working_root / relative_catalog;
-    const fs::path executable_candidate = fs::path(executable_directory) / relative_catalog;
-    const fs::path source_candidate = fs::path(source_directory) / relative_catalog;
+    const fs::path working_candidate = working_root / relative_asset;
+    const fs::path executable_candidate = fs::path(executable_directory) / relative_asset;
+    const fs::path source_candidate = fs::path(source_directory) / relative_asset;
     const auto is_file = [](const fs::path& path) {
         std::error_code error;
         return fs::is_regular_file(path, error) && !error;
@@ -287,6 +432,15 @@ std::string resolve_move_catalog_path(std::string_view working_directory,
     if (!source_directory.empty() && is_file(source_candidate))
         return source_candidate.string();
     return working_candidate.string();
+}
+
+std::string resolve_move_catalog_path(std::string_view working_directory,
+                                      std::string_view executable_directory,
+                                      std::string_view source_directory) {
+    return resolve_content_asset_path("assets/data/moves.json",
+                                      working_directory,
+                                      executable_directory,
+                                      source_directory);
 }
 
 bool load_move_catalog(const std::string& path, MoveCatalog& output,

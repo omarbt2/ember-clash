@@ -11,6 +11,7 @@
 namespace ember {
 
 class InputManager;
+class Gamepad;
 
 // ------------------------------------------------------------------
 // KeyBindings
@@ -34,13 +35,14 @@ struct KeyBindings {
     SDL_Keycode jab{SDLK_J};
     SDL_Keycode ftilt{SDLK_K};
     SDL_Keycode nair{SDLK_L};
-    // Rebirth: the remaining six of the 13-key layout.
+    // Rebirth: combat actions and the rebindable run modifier.
     SDL_Keycode up{SDLK_I};         // aim up (up tilt / up smash / up air / up special)
     SDL_Keycode special{SDLK_U};    // special button (direction picks which special)
     SDL_Keycode smash{SDLK_LSHIFT}; // modifier: strong button becomes a smash
     SDL_Keycode shield{SDLK_O};     // guard / parry
     SDL_Keycode dodge{SDLK_P};      // spot / directional dodge
     SDL_Keycode surge{SDLK_Y};      // Ember Surge
+    SDL_Keycode run{SDLK_LCTRL};    // hold to run; independently rebindable
 
     // Equality is value-wise so Settings can spot a real change
     // before flushing. SDL_Keycode is a 32-bit int, so a hand-rolled
@@ -58,11 +60,12 @@ struct KeyBindings {
                smash      == o.smash      &&
                shield     == o.shield     &&
                dodge      == o.dodge      &&
-               surge      == o.surge;
+               surge      == o.surge &&
+               run        == o.run;
     }
     bool operator!=(const KeyBindings& o) const { return !(*this == o); }
 
-    // Returns a pointer to the slot for the action `index` (0..12)
+    // Returns a pointer to the slot for the action `index` (0..13)
     // in declaration order, or nullptr if `index` is out of range.
     // The remap UI uses this to look up the active slot when the
     // user is editing a row without a switch in user code.
@@ -81,6 +84,7 @@ struct KeyBindings {
             case 10: return &shield;
             case 11: return &dodge;
             case 12: return &surge;
+            case 13: return &run;
             default: return nullptr;
         }
     }
@@ -90,13 +94,12 @@ struct KeyBindings {
 
     // Number of rebindable actions; used to size the remap menu
     // row list and to range-check `slot()`.
-    static constexpr int kActionCount = 13;
+    static constexpr int kActionCount = 14;
 };
 
-// Translates raw keyboard state into platform-agnostic player intents. This
-// is the ONLY translation unit that may reference SDLK_* (apart from the
-// InputManager itself). Gamepad and touch layers will plug in alongside
-// this file in later milestones without touching Fighter or Arena.
+// Translates keyboard and assigned gamepad state into platform-agnostic
+// player intents. This is the ONLY translation unit that may reference
+// SDLK_* (apart from InputManager), keeping device details out of gameplay.
 class InputMap {
 public:
     // Samples the current input state for the given player and returns
@@ -109,30 +112,26 @@ public:
         CombatIntent combat;
     };
     static Sample sample(const InputManager& input, int player_index);
+    static Sample sample(const InputManager& input, const Gamepad& gamepad,
+                         int player_index);
 
-    // Active bindings for the two player slots. P1 is sampled for
-    // the human-controlled fighter; P2's profile is retained for
-    // the AI's configured input profile and future local-2P wiring.
-    // The Settings screen edits both sets through the shared remap UI.
+    // Active keyboard bindings for both player slots. Local 2P samples
+    // P1 and P2 independently; the App assigns one gamepad to each slot.
     static KeyBindings& bindings(int player_index);
 
     // P1 convenience accessor for call sites that only need the
     // human player's live profile.
     static KeyBindings& p1_bindings() { return bindings(0); }
 
-    // Copies up to 13 integer keycodes from a Settings binding
+    // Copies up to 14 integer keycodes from a Settings binding
     // buffer into the live P1 KeyBindings. Called by App on init,
     // remap, defaults restore, and settings save. The signature uses a raw int32_t pointer +
     // count so Settings (Core) does not need to know about
     // KeyBindings (Gameplay) - Core stays a leaf layer.
     static void apply_p1_from_ints(const std::int32_t* keys, std::size_t count);
 
-    // M13.1: same shape as apply_p1_from_ints, but writes the
-    // P2 storage. Called by App on init and on every
-    // kApplyRemap action that targets a P2 slot. P2 is
-    // consumed by the AI in V1.0, but the remap UI persists
-    // the bindings so a future 2P local mode does not have
-    // to add a settings schema migration.
+    // Same shape as apply_p1_from_ints, but writes the P2 keyboard
+    // profile used by local two-player mode.
     static void apply_p2_from_ints(const std::int32_t* keys, std::size_t count);
 
     // Returns a short, human-readable label for an SDL_Keycode

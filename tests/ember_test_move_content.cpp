@@ -3,6 +3,7 @@
 #include "Data/MoveContent.h"
 #include "Gameplay/Attack.h"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -15,8 +16,8 @@ constexpr const char* kValid = R"json({
   "schema": 1,
   "moves": [
     {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
-     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[12,24],"size":[28,16],
-       "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"fx":"spark"}],
+     "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[30,24],"size":[34,16],
+       "damage":4,"angle":18,"base_kb":4,"kb_scale":0,"hitstun":12,"group":0,"rehit_ticks":3,"fx":"spark"}],
      "cancel":{"from":7,"to_tick":8,"to":["jab2"]},"future_field":{"ignored":true}},
     {"id":"jab2","category":"ground","startup":2,"active":1,"recovery":5,
      "hitboxes":[{"t0":2,"t1":2,"shape":"circle","off":[0,0],"size":[20,20],
@@ -36,6 +37,27 @@ int main() {
     data::ContentError error;
     assert(data::parse_move_catalog(kValid, catalog, error));
     assert(error.message.empty());
+
+    // Content identity must be independent of checkout newline convention.
+    std::string crlf_valid;
+    crlf_valid.reserve(sizeof(kValid) + 16U);
+    for (const char character : std::string{kValid}) {
+        if (character == '\n') crlf_valid += "\r\n";
+        else crlf_valid.push_back(character);
+    }
+    data::MoveCatalog crlf_catalog;
+    assert(data::parse_move_catalog(crlf_valid, crlf_catalog, error));
+    assert(crlf_catalog.content_hash == catalog.content_hash);
+
+    std::string cr_valid;
+    cr_valid.reserve(sizeof(kValid));
+    for (const char character : std::string{kValid}) {
+        if (character == '\n') cr_valid.push_back('\r');
+        else cr_valid.push_back(character);
+    }
+    data::MoveCatalog cr_catalog;
+    assert(data::parse_move_catalog(cr_valid, cr_catalog, error));
+    assert(cr_catalog.content_hash == catalog.content_hash);
     assert(catalog.schema == 1);
     assert(catalog.moves.size() == 2U);
     assert(catalog.moves[0].id == "jab");
@@ -44,6 +66,7 @@ int main() {
     assert(!catalog.warnings.empty());
     assert(catalog.warnings[0].find("future_field") != std::string::npos);
     assert(catalog.moves[0].hitboxes[0].t0 == 3);
+    assert(catalog.moves[0].hitboxes[0].rehit_ticks == 3);
     assert(catalog.moves[1].hitboxes[0].shape == data::HitboxShape::Circle);
     assert(catalog.moves[1].hitboxes[0].angle == 361);
 
@@ -52,13 +75,14 @@ int main() {
     const auto jab_right = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 1);
     const auto jab_left = data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, -1);
     assert(jab_right.size() == 1U && jab_left.size() == 1U);
-    assert(jab_right[0].bounds.x == 112.0f);
-    assert(jab_left[0].bounds.x == 108.0f);
+    assert(jab_right[0].rehit_ticks == 3 && jab_left[0].rehit_ticks == 3);
+    assert(jab_right[0].bounds.x == 130.0f);
+    assert(jab_left[0].bounds.x == 84.0f);
     assert(data::hitboxes_at_tick(catalog.moves[0], 4, fighter_body, 1).size() == 1U);
     assert(data::hitboxes_at_tick(catalog.moves[0], 5, fighter_body, 1).empty());
     assert(data::hitboxes_at_tick(catalog.moves[0], 3, fighter_body, 0).empty());
-    assert(data::hitbox_overlaps(jab_right[0], Aabb{139.0f, 128.0f, 3.0f, 4.0f}));
-    assert(!data::hitbox_overlaps(jab_right[0], Aabb{141.0f, 128.0f, 3.0f, 4.0f}));
+    assert(data::hitbox_overlaps(jab_right[0], Aabb{160.0f, 128.0f, 3.0f, 4.0f}));
+    assert(!data::hitbox_overlaps(jab_right[0], Aabb{165.0f, 128.0f, 3.0f, 4.0f}));
 
     const auto jab2_circle = data::hitboxes_at_tick(catalog.moves[1], 2, fighter_body, 1);
     assert(jab2_circle.size() == 1U);
@@ -91,22 +115,22 @@ int main() {
     };
     write_catalog_marker(executable);
     write_catalog_marker(source);
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (executable / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           executable / "assets" / "data" / "moves.json");
     write_catalog_marker(working);
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (working / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           working / "assets" / "data" / "moves.json");
     std::filesystem::remove(working / "assets" / "data" / "moves.json");
     std::filesystem::remove(executable / "assets" / "data" / "moves.json");
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (source / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           source / "assets" / "data" / "moves.json");
     std::filesystem::remove(source / "assets" / "data" / "moves.json");
-    assert(data::resolve_move_catalog_path(working.string(), executable.string(),
-                                          source.string()) ==
-           (working / "assets" / "data" / "moves.json").string());
+    assert(std::filesystem::path(data::resolve_move_catalog_path(
+                   working.string(), executable.string(), source.string())) ==
+           working / "assets" / "data" / "moves.json");
     std::filesystem::remove_all(path_root);
 
     // The real starter catalog is validated against the exact current code roster.
@@ -118,6 +142,44 @@ int main() {
     assert(starter.moves.front().id == "jab");
     assert(starter.moves.front().hitboxes.front().knockback_scale == 4);
     assert(starter.moves.back().id == "special_d");
+    const auto jab1 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab"; });
+    const auto jab2 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab2"; });
+    const auto jab3 = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "jab3"; });
+    assert(jab1 != starter.moves.end() && jab2 != starter.moves.end()
+           && jab3 != starter.moves.end());
+    assert(jab1->has_cancel && jab1->cancel.from_tick == 5
+           && jab1->cancel.to_tick == 8 && jab1->cancel.targets[0] == "jab2");
+    assert(jab2->has_cancel && jab2->cancel.from_tick == 6
+           && jab2->cancel.to_tick == 10 && jab2->cancel.targets[0] == "jab3");
+    assert(!jab3->has_cancel);
+    const auto grab_move = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "grab"; });
+    assert(grab_move != starter.moves.end());
+    assert(grab_move->category == "grab");
+    assert(grab_move->startup == 6 && grab_move->active == 3
+           && grab_move->recovery == 24);
+    assert(grab_move->hitboxes.size() == 1U);
+    assert(grab_move->hitboxes[0].damage == 0);
+    const auto phoenix = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_u"; });
+    assert(phoenix != starter.moves.end());
+    assert(phoenix->hitboxes.size() == 2U);
+    assert(phoenix->hitboxes[1].group == 1);
+    assert(phoenix->hitboxes[1].min_heat == 3);
+    const auto ember_burst = std::find_if(starter.moves.begin(), starter.moves.end(),
+        [](const data::MoveDefinition& move) { return move.id == "special_n"; });
+    assert(ember_burst != starter.moves.end() && ember_burst->has_trap);
+    assert(ember_burst->trap.spawn_tick == 1 && ember_burst->trap.min_heat == 3);
+    assert(ember_burst->trap.damage == 3 && ember_burst->trap.lifetime_ticks == 60);
+    assert(ember_burst->trap.arm_delay_ticks == 0 && ember_burst->trap.rehit_ticks == 15);
+    assert(ember_burst->trap.max_per_owner == 1 && ember_burst->trap.target_mask == 3);
+
+    // Torga's fighter-specific projectile recipe is tested through Match's
+    // selected per-fighter catalog in ember_test_p3_projectile_moves. The
+    // shared starter catalog intentionally remains generic.
 
     // A failed operation never partially overwrites an existing catalog.
     const std::string preserved_id = starter.moves.front().id;
@@ -148,6 +210,35 @@ int main() {
       {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
        "hitboxes":[{"t0":3,"t1":3,"shape":"circle","off":[0,0],"size":[8,10],"damage":4,"angle":0,"base_kb":1,"kb_scale":0,"hitstun":4,"group":0}]}
     ]})"));                                                                   // circles must be circular
+    assert(parse_fails(R"({"schema":1,"moves":[
+      {"id":"jab","category":"ground","startup":3,"active":2,"recovery":6,
+       "hitboxes":[{"t0":3,"t1":4,"shape":"aabb","off":[0,0],"size":[8,8],"damage":4,"angle":0,"base_kb":1,"kb_scale":0,"hitstun":4,"group":0,"rehit_ticks":301}]}
+    ]})"));                                                                   // re-hit cooldown is bounded
+
+    assert(parse_fails(R"({"schema":1,"moves":[
+      {"id":"special_n","category":"special","startup":2,"active":2,"recovery":2,
+       "hitboxes":[{"t0":2,"t1":3,"shape":"aabb","off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"group":0}],
+       "trap":{"spawn_tick":2,"min_heat":3,"off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"lifetime_ticks":30,"arm_delay_ticks":0,"rehit_ticks":15,"max_per_owner":1,"target_mask":4}}
+    ]})")); // target mask may only address P1/P2
+
+    const std::string projectile_base = R"json({"schema":1,"moves":[
+      {"id":"special_d","category":"special","startup":2,"active":2,"recovery":2,
+       "hitboxes":[{"t0":2,"t1":3,"shape":"aabb","off":[0,0],"size":[8,8],"damage":3,"angle":70,"base_kb":4,"kb_scale":4,"hitstun":8,"group":0}],
+       "projectile":{"spawn_tick":2,"min_heat":0,"off":[8,8],"size":[16,16],"velocity":[5,0],"damage":4,"angle":30,"base_kb":5,"kb_scale":5,"hitstun":12,"lifetime_ticks":40,"priority":2,"hp":1}}
+    ]})json";
+    assert(!parse_fails(projectile_base));
+    std::string invalid_projectile = projectile_base;
+    const std::string valid_velocity = R"("velocity":[5,0])";
+    const auto velocity_pos = invalid_projectile.find(valid_velocity);
+    assert(velocity_pos != std::string::npos);
+    invalid_projectile.replace(velocity_pos, valid_velocity.size(), R"("velocity":[0,0])");
+    assert(parse_fails(invalid_projectile));
+    invalid_projectile = projectile_base;
+    const std::string valid_spawn = R"("spawn_tick":2)";
+    const auto spawn_pos = invalid_projectile.find(valid_spawn);
+    assert(spawn_pos != std::string::npos);
+    invalid_projectile.replace(spawn_pos, valid_spawn.size(), R"("spawn_tick":10)");
+    assert(parse_fails(invalid_projectile));
 
     // Strict JSON grammar: duplicate keys, trailing comma, and incomplete exponent fail.
     data::json::Value ignored;
