@@ -97,10 +97,9 @@ struct KeyBindings {
     static constexpr int kActionCount = 14;
 };
 
-// Translates raw keyboard state into platform-agnostic player intents. This
-// is the ONLY translation unit that may reference SDLK_* (apart from the
-// InputManager itself). Gamepad and touch layers will plug in alongside
-// this file in later milestones without touching Fighter or Arena.
+// Translates keyboard and assigned gamepad state into platform-agnostic
+// player intents. This is the ONLY translation unit that may reference
+// SDLK_* (apart from InputManager), keeping device details out of gameplay.
 class InputMap {
 public:
     // Samples the current input state for the given player and returns
@@ -116,10 +115,8 @@ public:
     static Sample sample(const InputManager& input, const Gamepad& gamepad,
                          int player_index);
 
-    // Active bindings for the two player slots. P1 is sampled for
-    // the human-controlled fighter; P2's profile is retained for
-    // the AI's configured input profile and future local-2P wiring.
-    // The Settings screen edits both sets through the shared remap UI.
+    // Active keyboard bindings for both player slots. Local 2P samples
+    // P1 and P2 independently; the App assigns one gamepad to each slot.
     static KeyBindings& bindings(int player_index);
 
     // P1 convenience accessor for call sites that only need the
@@ -133,12 +130,8 @@ public:
     // KeyBindings (Gameplay) - Core stays a leaf layer.
     static void apply_p1_from_ints(const std::int32_t* keys, std::size_t count);
 
-    // M13.1: same shape as apply_p1_from_ints, but writes the
-    // P2 storage. Called by App on init and on every
-    // kApplyRemap action that targets a P2 slot. P2 is
-    // consumed by the AI in V1.0, but the remap UI persists
-    // the bindings so a future 2P local mode does not have
-    // to add a settings schema migration.
+    // Same shape as apply_p1_from_ints, but writes the P2 keyboard
+    // profile used by local two-player mode.
     static void apply_p2_from_ints(const std::int32_t* keys, std::size_t count);
 
     // Returns a short, human-readable label for an SDL_Keycode
