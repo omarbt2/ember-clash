@@ -181,7 +181,8 @@ Settings load_settings_from_file(const std::string& path) {
         else if (read_int (t, "p1_smash",        s.p1_bindings[9])) {}
         else if (read_int (t, "p1_shield",       s.p1_bindings[10])) {}
         else if (read_int (t, "p1_dodge",        s.p1_bindings[11])) {}
-        else if (read_int (t, "p1_surge",        s.p1_bindings[12])) {}\n        else if (read_int (t, "p1_run",          s.p1_bindings[13])) {}
+        else if (read_int (t, "p1_surge",        s.p1_bindings[12])) {}
+        else if (read_int (t, "p1_run",          s.p1_bindings[13])) {}
         // P2 key bindings. M13.1: same shape as P1. Older
         // settings files (M13 and earlier) have no P2 keys; the
         // p2_bindings array is left at its reset_to_defaults
@@ -198,7 +199,8 @@ Settings load_settings_from_file(const std::string& path) {
         else if (read_int (t, "p2_smash",        s.p2_bindings[9])) {}
         else if (read_int (t, "p2_shield",       s.p2_bindings[10])) {}
         else if (read_int (t, "p2_dodge",        s.p2_bindings[11])) {}
-        else if (read_int (t, "p2_surge",        s.p2_bindings[12])) {}\n        else if (read_int (t, "p2_run",          s.p2_bindings[13])) {}
+        else if (read_int (t, "p2_surge",        s.p2_bindings[12])) {}
+        else if (read_int (t, "p2_run",          s.p2_bindings[13])) {}
         // Unknown key: silently ignored.
     }
 
@@ -272,7 +274,8 @@ bool save_settings_to_file(const std::string& path, const Settings& s) {
     write_int (o, "p1_smash",        s.p1_bindings[9]);
     write_int (o, "p1_shield",       s.p1_bindings[10]);
     write_int (o, "p1_dodge",        s.p1_bindings[11]);
-    write_int (o, "p1_surge",        s.p1_bindings[12]);\n    write_int (o, "p1_run",          s.p1_bindings[13]);
+    write_int (o, "p1_surge",        s.p1_bindings[12]);
+    write_int (o, "p1_run",          s.p1_bindings[13]);
     write_int (o, "p2_move_left",   s.p2_bindings[0]);
     write_int (o, "p2_move_right",  s.p2_bindings[1]);
     write_int (o, "p2_jump",        s.p2_bindings[2]);
@@ -285,7 +288,8 @@ bool save_settings_to_file(const std::string& path, const Settings& s) {
     write_int (o, "p2_smash",        s.p2_bindings[9]);
     write_int (o, "p2_shield",       s.p2_bindings[10]);
     write_int (o, "p2_dodge",        s.p2_bindings[11]);
-    write_int (o, "p2_surge",        s.p2_bindings[12]);\n    write_int (o, "p2_run",          s.p2_bindings[13]);
+    write_int (o, "p2_surge",        s.p2_bindings[12]);
+    write_int (o, "p2_run",          s.p2_bindings[13]);
 
     const std::string tmp = path + ".tmp";
     {
