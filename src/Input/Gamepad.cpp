@@ -13,7 +13,8 @@
 
 namespace ember {
 
-Gamepad::Gamepad() {
+Gamepad::Gamepad(int player_slot)
+    : player_slot_{player_slot < 0 ? 0 : player_slot} {
     // Initialise the gamepad subsystem. Safe to call multiple times
     // (SDL_InitSubSystem is reference-counted).
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
@@ -71,30 +72,26 @@ void Gamepad::update(const InputManager& input) {
     axis_lt_ = 0;
     axis_rt_ = 0;
 
-    // Process detach events before attach events so a controller replaced in
-    // one poll frame cannot leave the old handle selected.
-    for (int i = 0; i < input.gamepad_removed_count(); ++i) {
-        if (gamepad_ && input.gamepad_removed_id(i) == instance_id_) close();
-    }
-    if (!gamepad_) {
-        for (int i = 0; i < input.gamepad_added_count(); ++i) {
-            open_device(input.gamepad_added_id(i));
-            if (gamepad_) break;
-        }
-    }
-
-    // Also discover controllers that were connected before SDL's first event
-    // poll. SDL_GetGamepads returns device IDs, not transient array positions.
-    if (!gamepad_) {
-        int count = 0;
-        SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        if (ids) {
-            for (int i = 0; i < count && !gamepad_; ++i) {
-                open_device(static_cast<std::int32_t>(ids[i]));
+    // Assign controllers by their current SDL enumeration order: slot 0
+    // drives P1, slot 1 drives P2. Querying the full device list also handles
+    // controllers connected before startup and hot-plug changes without
+    // opening the same first controller twice.
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    bool current_device_present = false;
+    if (gamepad_) {
+        for (int i = 0; i < count; ++i) {
+            if (ids[i] == instance_id_) {
+                current_device_present = true;
+                break;
             }
-            SDL_free(ids);
         }
+        if (!current_device_present) close();
     }
+    if (!gamepad_ && ids && player_slot_ < count) {
+        open_device(static_cast<std::int32_t>(ids[player_slot_]));
+    }
+    if (ids) SDL_free(ids);
 
     if (!gamepad_) return;
     for (int i = 0; i < kMaxButtons; ++i) {
