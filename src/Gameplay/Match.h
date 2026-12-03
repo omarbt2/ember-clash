@@ -4,6 +4,7 @@
 #include "Gameplay/CombatConfig.h"
 #include "Gameplay/AiController.h"
 #include "Gameplay/Fighter.h"
+#include "Gameplay/InputFrame.h"
 #include "Gameplay/TrainingRecorder.h"
 #include "Data/MoveContent.h"
 #include "World/Arena.h"
@@ -117,6 +118,9 @@ public:
 
     // One fixed simulation tick. All logical timers are integer tick counts;
     // render-frame timing is handled only by App's fixed-step accumulator.
+    // Device-independent simulation entry point; no SDL types cross this boundary.
+    void update(const std::array<InputFrame, kFighterCount>& inputs);
+    // Compatibility adapter for the live keyboard/gamepad application layer.
     void update(const InputManager& input);
 
     // Draws the arena + fighters + M5 HUD in render-space coordinates.
