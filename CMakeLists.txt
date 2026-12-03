@@ -516,6 +516,8 @@ if(EMSCRIPTEN)
         "-sEXIT_RUNTIME=1"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sUSE_SDL=3"
+        "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/moves.json@/assets/data/moves.json"
+        "--embed-file=${CMAKE_SOURCE_DIR}/assets/data/fighters@/assets/data/fighters"
     )
     set_target_properties(ember_test_d002_float_replay PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
