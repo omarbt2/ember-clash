@@ -77,7 +77,7 @@ jobs:
           from pathlib import Path
 
           report = Path("build/reports/p4-matchup-3x300.txt").read_text(encoding="utf-8")
-          rows = re.findall(r"Kaelen\\s+vs\\s+Torga\\s+\\|\\s+(\\d+)-(\\d+)-(\\d+)", report)
+          rows = re.findall(r"Kaelen\s+vs\s+Torga\s+\\|\s+(\d+)-(\d+)-(\d+)", report)
           if len(rows) != 3:
               raise SystemExit(f"expected 3 matchup result rows, found {len(rows)}")
           kaelen = sum(int(row[0]) for row in rows)
