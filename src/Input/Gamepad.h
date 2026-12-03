@@ -154,6 +154,7 @@ public:
 
 private:
     const int player_slot_{0};
+    bool device_list_initialized_{false};
     SDL_Gamepad* gamepad_{nullptr};
     SDL_JoystickID instance_id_{0};
     char name_[128]{};
