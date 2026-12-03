@@ -1,4 +1,5 @@
 #include "Gameplay/Fighter.h"
+#include "Core/DeterministicMath.h"
 
 #include "Gameplay/CombatConfig.h"
 #include "Graphics/Renderer.h"
@@ -19,43 +20,64 @@ namespace {
 // into a downward trajectory. Gravity is applied separately afterwards.
 Vec2 apply_directional_influence(Vec2 velocity, Vec2 launch,
                                   double input_x, double input_y) {
-    constexpr double kPi = 3.14159265358979323846;
-    const double current_speed = std::hypot(velocity.x, velocity.y);
+    const double current_speed = std::sqrt(
+        velocity.x * velocity.x + velocity.y * velocity.y);
     if (current_speed <= 1e-9 || (input_x == 0.0 && input_y == 0.0))
         return velocity;
 
-    Vec2 candidate{
+    const Vec2 candidate{
         velocity.x + input_x * physics::kDirectionalInfluenceAcceleration,
         velocity.y + input_y * physics::kDirectionalInfluenceAcceleration,
     };
-    const double candidate_speed = std::hypot(candidate.x, candidate.y);
+    const double candidate_speed = std::sqrt(
+        candidate.x * candidate.x + candidate.y * candidate.y);
     if (candidate_speed <= 1e-9) return velocity;
 
-    const double launch_angle = std::atan2(launch.y, launch.x);
-    const double candidate_angle = std::atan2(candidate.y, candidate.x);
-    const double delta = std::remainder(candidate_angle - launch_angle, 2.0 * kPi);
-    const double max_rotation = physics::kDirectionalInfluenceMaxRotationDegrees
-                              * (kPi / 180.0);
-    const double clamped_angle = launch_angle
-        + std::clamp(delta, -max_rotation, max_rotation);
+    const double launch_length = std::sqrt(
+        launch.x * launch.x + launch.y * launch.y);
+    if (launch_length <= 1e-9) return velocity;
 
-    candidate.x = current_speed * std::cos(clamped_angle);
-    candidate.y = current_speed * std::sin(clamped_angle);
+    // Compare directions using dot/cross products instead of atan2/remainder.
+    // This avoids platform-specific libm angle rounding in the simulation.
+    const double dot = launch.x * candidate.x + launch.y * candidate.y;
+    const double cross = launch.x * candidate.y - launch.y * candidate.x;
+    constexpr double kSinMaxRotation = 0.25881904510252076235; // sin(15 deg)
+    constexpr double kCosMaxRotation = 0.96592582628906828675; // cos(15 deg)
+    const bool within_cone = dot > 0.0
+        && std::abs(cross) * kCosMaxRotation <= dot * kSinMaxRotation;
+
+    Vec2 steered{};
+    if (within_cone) {
+        steered = Vec2{
+            candidate.x * (current_speed / candidate_speed),
+            candidate.y * (current_speed / candidate_speed),
+        };
+    } else {
+        const double sign = cross >= 0.0 ? 1.0 : -1.0;
+        const double inverse_launch_length = 1.0 / launch_length;
+        const double launch_x = launch.x * inverse_launch_length;
+        const double launch_y = launch.y * inverse_launch_length;
+        steered = Vec2{
+            current_speed * (launch_x * kCosMaxRotation
+                - sign * launch_y * kSinMaxRotation),
+            current_speed * (launch_y * kCosMaxRotation
+                + sign * launch_x * kSinMaxRotation),
+        };
+    }
 
     // DI may make a downward launch less downward, but must never exceed the
-    // original launch's downward component. An upward launch cannot be turned
-    // into a downward trajectory. Gravity is applied separately afterwards.
+    // original launch's downward component. Gravity is applied separately.
     const double max_downward_component = launch.y > 0.0
         ? velocity.y : 0.0;
-    if (candidate.y > max_downward_component) {
-        candidate.y = max_downward_component;
+    if (steered.y > max_downward_component) {
+        steered.y = max_downward_component;
         const double horizontal = std::sqrt(std::max(
             0.0, current_speed * current_speed
-                 - candidate.y * candidate.y));
-        const double direction = candidate.x != 0.0 ? candidate.x : launch.x;
-        candidate.x = std::copysign(horizontal, direction);
+                 - steered.y * steered.y));
+        const double direction = steered.x != 0.0 ? steered.x : launch.x;
+        steered.x = std::copysign(horizontal, direction);
     }
-    return candidate;
+    return steered;
 }
 
 // Apply gravity (and fast-fall, when held mid-air) to v without touching
