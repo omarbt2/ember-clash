@@ -139,5 +139,41 @@ int main() {
         assert(m.fighter(1).damage_percent()==0);
     }
 
+
+    // Projectile contact must pass through the shared Fighter armor resolver.
+    // Torga's Stone Guard absorbs hitstun/knockback but still takes damage;
+    // the non-piercing projectile is consumed exactly once.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.special,true);
+        tick(m,in);
+        assert(m.fighter(1).stone_guard_charging());
+        assert(m.fighter(1).armor_active());
+        assert(spawn(m)==0);
+        tick(m,in);
+        assert(m.fighter(1).damage_percent()==4);
+        assert(m.fighter(1).state()!=Fighter::State::Hitstun);
+        assert(!m.fighter(1).stone_guard_released());
+        assert(active(m.capture_state())==nullptr);
+    }
+
+    // Persistent traps use the same armor contract as projectiles and melee:
+    // damage is recorded, but Stone Guard prevents hitstun/launch. The trap
+    // remains alive and records its per-target re-hit timer.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.special,true);
+        tick(m,in);
+        assert(m.fighter(1).armor_active());
+        assert(m.spawn_trap(0,m.fighter(1).body(),4,90,5,2,12,
+                            40,0,5,1,2,false)==0);
+        tick(m,in);
+        const auto s=m.capture_state();
+        assert(m.fighter(1).damage_percent()==4);
+        assert(m.fighter(1).state()!=Fighter::State::Hitstun);
+        assert(s.traps[0].active);
+        assert(s.traps[0].rehit_ticks[1]==5);
+    }
+
     return 0;
 }
