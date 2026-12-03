@@ -356,8 +356,8 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     if (root.as_object() == nullptr) return fail(error, source, "$: root must be an object");
 
     MoveCatalog candidate;
-    // Fingerprint exact source bytes so replay/snapshot diagnostics can detect
-    // content revisions even when the schema number remains unchanged.
+    // Fingerprint canonical source text so replay/snapshot diagnostics can
+    // detect content revisions without depending on checkout newline style.
     candidate.content_hash = 14695981039346656037ULL;
     // Git checkouts may use LF (Unix) or CRLF (Windows). Hash the logical
     // text with canonical LF newlines so identical JSON content has the same
