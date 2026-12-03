@@ -11,10 +11,9 @@
 // (the InputMap already has a clear seam where the gamepad sample can
 // be inserted next to the keyboard sample without touching Fighter).
 //
-// This adapter still exposes ONE primary gamepad for menu navigation and
-// haptics. InputManager now owns SDL's event queue and forwards hot-plug
-// instance IDs here, avoiding the old double-poll bug. P8 still needs a
-// multi-slot device manager before 3-4 simultaneous controllers are supported.
+// Two independently assigned gamepad slots are supported: the first
+// connected controller drives P1 and the second drives P2. InputManager
+// remains the sole SDL event-queue owner. P8 may extend this to 3-4 pads.
 
 #include "Core/InputEdgeState.h"
 
