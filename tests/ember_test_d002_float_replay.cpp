@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
                         "D002_FIGHTER_STATE=%d:%d:body=%a,%a,%a,%a:velocity=%a,%a:di=%a,%a:"
                         "grounded=%d:jumps=%d:jump_buffer=%d:coyote=%d:dead=%d:damage=%d:"
                         "facing=%d:state=%d:attack=%d:%d:stocks=%d:shield=%d:surge=%d:"
-                        "hooks=%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
+                        "hooks=%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
                         tick + 1, fighter_index,
                         static_cast<double>(fighter.body.x),
                         static_cast<double>(fighter.body.y),
@@ -198,7 +198,9 @@ int main(int argc, char** argv) {
                         fighter.hooks.ember_burst_released ? 1U : 0U,
                         static_cast<unsigned>(fighter.hooks.ember_burst_charge_ticks),
                         fighter.hooks.ember_ring_spawned ? 1U : 0U,
-                        fighter.hooks.flare_followup_available ? 1U : 0U);
+                        fighter.hooks.flare_followup_available ? 1U : 0U,
+                        static_cast<unsigned>(fighter.hooks.flare_followup_window_ticks),
+                        static_cast<unsigned>(fighter.hooks.flare_followup_active_ticks));
                     if (fighter_length <= 0
                         || static_cast<std::size_t>(fighter_length) >= sizeof(fighter_line)) {
                         std::fprintf(stderr, "failed to format D-002 fighter diagnostic\n");
