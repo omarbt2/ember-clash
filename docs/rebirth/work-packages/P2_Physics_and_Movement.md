@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | ENGINEERING COMPLETE — G2/D-002 CLOSED; owner two-tester movement-feel acceptance remains pending. Do not create the phase-done tag until that manual record is completed. |
+| Status | ENGINEERING PARTIAL — G2/D-002 CLOSED; manual acceptance started but Tester 1 reported unresolved issues and Tester 2 is pending. Do not create the phase-done tag. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | Only the two-tester movement-feel acceptance record remains. D-002 is closed using the verified constrained-binary64 implementation; Q16.16 was superseded by cross-platform evidence. Four-player contention is explicitly deferred to P8. |
+| Open questions | Tester 1's partial results and source-audit gaps are recorded in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md). Run/run-speed input mapping, short-hop implementation, and controller gameplay wiring need resolution or explicit scope decisions. Tester 2 and reproducible observations remain pending. D-002 is closed using the verified constrained-binary64 implementation; Q16.16 was superseded by cross-platform evidence. Four-player contention is explicitly deferred to P8. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
@@ -54,13 +54,15 @@ This list describes source implementation, not proof that every platform or ever
 - Full run and artifact details are recorded in [p2-d002-cross-platform-determinism-2026-12-03.md](../evidence/p2-d002-cross-platform-determinism-2026-12-03.md).
 - D-002's earlier Q16.16 requirement is superseded by this verified deterministic constrained-float implementation. This avoids a broad numeric-type migration while meeting the cross-platform replay acceptance criterion. The decision and evidence are updated in [27_DECISION_LOG.md](../27_DECISION_LOG.md).
 
-**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. P2 engineering is complete; only the real two-tester movement-feel acceptance session remains before the owner may mark the whole phase complete and create its phase-done tag.
+**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. This closes D-002 only; it does not close the movement/input acceptance work. Tester 1 has submitted a partial record with seven ISSUE selections, and source review has identified missing run mapping, short-hop support, and controller fighter input. Tester 2 remains pending. P2 must stay open until these implementation/scope gaps are resolved and both testers complete the acceptance record.
 
 ## Remaining engineering work
 
-1. Complete the two-tester movement-feel session using [p2-two-tester-movement-feel-session-template.md](../evidence/p2-two-tester-movement-feel-session-template.md).
-2. Record the exact tested commit, OS/hardware, controller/keyboard type, tester observations, any reproducible inconsistency and accepted/rejected tuning proposals.
-3. If the session finds a real defect, create a focused reproduction and fix it without weakening the nine-trace D-002 gate; rerun the full CI matrix after any simulation change.
+1. Triage and fix the source-audit gaps listed in [Tester 1's first-pass report](../evidence/p2-tester1-first-pass-2026-12-03.md): run mapping and short-hop behavior are missing from the current keyboard-to-simulation path; controller gameplay is not wired on this revision.
+2. Reproduce each Tester 1 ISSUE with exact steps. The report lacks the tested commit, environment, input-device details, and observations, so the ISSUE labels are not yet confirmed root causes.
+3. Complete Tester 2's independent session using [p2-two-tester-movement-feel-session-template.md](../evidence/p2-two-tester-movement-feel-session-template.md), and record the exact tested commit, OS/hardware, controller/keyboard type, observations, and accepted/rejected tuning proposals.
+4. Keep scope boundaries explicit: current source exposes only the keyboard P1 fighter path; local human-vs-human and controller fighter control are not wired in this revision and must be implemented or formally deferred with owner approval.
+5. After any simulation/input changes, add focused regression tests and rerun the native/WASM CI matrix without weakening the nine-trace D-002 gate.
 
 No Q16.16 migration is currently required: D-002's replacement implementation has passed the complete per-tick platform/optimization matrix. Revisit this decision if another supported compiler/architecture or an expanded replay corpus exposes a divergence.
 
@@ -72,7 +74,7 @@ No Q16.16 migration is currently required: D-002's replacement implementation ha
 
 ## Human movement-feel session (still required)
 
-The session has not been performed or documented. It must include two testers and cover ground acceleration/friction, jump/short-hop height, air control/DI, fast-fall, dash, drop-through, landing tech, ledge recovery and edge/blast-zone behavior. Capture the commit, platform/hardware, controller/keyboard type, any observed inconsistency and specific tuning proposals. Automated CTest cannot substitute for this subjective acceptance evidence.
+The session is in progress, not accepted. Tester 1's partial results are documented in [p2-tester1-first-pass-2026-12-03.md](../evidence/p2-tester1-first-pass-2026-12-03.md); seven areas were marked ISSUE and jump buffer/coyote time was NOT TESTED. The record lacks reproduction notes and build/environment metadata. Tester 2 has not submitted results. Both testers must cover ground movement, jump/short-hop, double jump, jump buffer, coyote time, air control and hitstun DI separately, fast-fall and run/dash separately, drop-through, landing tech, main-stage ledge recovery, blast-zone behavior, and only those input devices actually supported by the build. Automated CTest cannot substitute for this acceptance evidence.
 
 ## Acceptance checklist
 
@@ -85,11 +87,14 @@ The session has not been performed or documented. It must include two testers an
 - [x] D-002 deterministic numeric path passes all nine Release/O0/O2 traces across Linux/Windows/WebAssembly for 100,000 ticks each, compared at every tick.
 - [x] Current replay diagnostics complete successfully on all three platforms.
 - [x] Native Linux and Windows Release builds and all 46 CTest suites pass; WebAssembly Release build and Node replay variants pass.
-- [ ] Two-tester movement-feel session is performed and recorded.
+- [ ] Tester 1 issues are triaged and the confirmed implementation gaps are fixed or explicitly re-scoped.
+- [ ] Tester 1 completes all cases with reproducible notes and build/environment metadata.
+- [ ] Tester 2 completes all cases independently.
+- [ ] Both testers and owner record acceptance sign-off.
 
 ## Exit gate
 
-G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 may receive the rebirth-phase-P2-done tag only after the two-tester movement-feel session is performed and recorded. Until that real-world acceptance evidence exists, phase status remains ENGINEERING COMPLETE / OWNER PLAYTEST PENDING.
+G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 remains OPEN: the first manual record exposes unresolved issues and source-audit gaps, and the second tester has not completed the session. P2 may receive the rebirth-phase-P2-done tag only after implementation/scope gaps are resolved, both testers complete every applicable case, and the owner records acceptance.
 
 ## Rollback / recovery
 
