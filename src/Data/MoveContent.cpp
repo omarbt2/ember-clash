@@ -363,10 +363,10 @@ bool parse_move_catalog(std::string_view text, MoveCatalog& output,
     // text with canonical LF newlines so identical JSON content has the same
     // identity on every platform. Preserve every other byte exactly.
     for (std::size_t i = 0; i < text.size(); ++i) {
-        unsigned char byte = static_cast<unsigned char>(text[i]);
-        if (byte == '\\r') {
-            if (i + 1U < text.size() && text[i + 1U] == '\\n') ++i;
-            byte = static_cast<unsigned char>('\\n');
+            byte = static_cast<unsigned char>('\n');
+        if (byte == '\r') {
+            if (i + 1U < text.size() && text[i + 1U] == '\n') ++i;
+            byte = static_cast<unsigned char>('\n');
         }
         candidate.content_hash ^= static_cast<std::uint64_t>(byte);
         candidate.content_hash *= 1099511628211ULL;
