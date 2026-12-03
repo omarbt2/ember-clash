@@ -66,7 +66,7 @@ void Gamepad::close() {
     }
 }
 
-void Gamepad::update(const InputManager& input) {
+void Gamepad::update(const InputManager&) {
     axis_lx_ = 0;
     axis_ly_ = 0;
     axis_lt_ = 0;
