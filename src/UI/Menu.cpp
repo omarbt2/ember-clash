@@ -230,7 +230,7 @@ void Menu::rebuild_settings_entries() {
 }
 
 void Menu::rebuild_controls_entries() {
-    static constexpr const char* kActionLabels[13] = {
+    static constexpr const char* kActionLabels[14] = {
         "MOVE LEFT", "MOVE RIGHT", "JUMP", "FAST FALL", "JAB",
         "FORWARD TILT", "NEUTRAL AIR", "AIM UP", "SPECIAL",
         "SMASH MODIFIER", "SHIELD", "DODGE", "EMBER SURGE", "RUN (HOLD)"
@@ -248,7 +248,7 @@ void Menu::rebuild_controls_entries() {
         const std::string key = fmt_key_label(p1[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
     }
-    for (int i = 0; i < 13; ++i) {
+    for (int i = 0; i < kSettingsActionsPerPlayer; ++i) {
         const std::string label = std::string("P2 ") + kActionLabels[i];
         const std::string key = fmt_key_label(p2[static_cast<std::size_t>(i)]);
         controls_entries_.push_back(mkv(label.c_str(), key.c_str(), Action::kNone));
