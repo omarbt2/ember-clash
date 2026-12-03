@@ -286,7 +286,7 @@ void AiController::tick_approach(const Fighter& self,
                 // Use the complete grounded input vocabulary, not only Jab.
                 // The seeded branch choice keeps the policy reproducible.
                 const int choice = rand_percent();
-                if (!opp.is_grounded() && choice < 24) {
+                if (!opp.is_grounded() && choice < 60) {
                     // NAir is selected after a setup jump when the opponent
                     // is already airborne; avoid starting a grounded attack
                     // into a target that cannot be reached by it.
@@ -298,9 +298,24 @@ void AiController::tick_approach(const Fighter& self,
                     // Grab is a core part of both kits. Its authored AABB is
                     // short, so close the last gap before committing and do
                     // not spend the attack cooldown on an out-of-range whiff.
+                    const bool facing_opponent = my_cx < opp_cx
+                        ? self.facing() > 0 : self.facing() < 0;
+                    if (!facing_opponent) {
+                        // Fighter::update resolves facing after the attack
+                        // start check. Spend one tick turning before a grab;
+                        // otherwise a crossing opponent can make the grab
+                        // start facing away and miss every active frame.
+                        if (my_cx < opp_cx) m.move_right = true;
+                        else if (my_cx > opp_cx) m.move_left = true;
+                        return;
+                    }
                     if (horizontal_gap(self, opp) > ai::kGrabRangePx) {
                         if (my_cx < opp_cx) m.move_right = true;
                         else if (my_cx > opp_cx) m.move_left = true;
+                        if (self.fighter_id() == FighterId::TorgaStonehide
+                            && horizontal_gap(self, opp) > 10.0f) {
+                            m.run_held = true;
+                        }
                         return;
                     }
                     c.grab_pressed = true;
@@ -324,18 +339,18 @@ void AiController::tick_approach(const Fighter& self,
                     // tick_attack releases it after the character's charge cap.
                     c.special_pressed = true;
                     c.special_held = true;
-                } else if (choice < 81) {
+                } else if (choice < 78) {
                     c.jab_pressed = true;
                     m.up_held = true;
-                } else if (choice < 86) {
+                } else if (choice < 80) {
                     c.jab_pressed = true;
                     m.fast_fall_held = true;
-                } else if (choice < 93) {
+                } else if (choice < 95) {
                     // Jump first; the airborne branch will select NAir once
                     // the fighter has left the floor and remains in range.
                     m.jump_pressed = true;
                     return;
-                } else if (choice < 98) {
+                } else if (choice < 99) {
                     // Fighter-specific Side Special: Flare Dash / Boulder
                     // Charge. Re-pressing Special during Kaelen's follow-up
                     // window is handled by tick_attack().
