@@ -1,5 +1,12 @@
 # P2 / P3 / P4 Engineering Closure Record
 
+| Field | Value |
+|---|---|
+| Purpose | Durable evidence record for the P2, P3 and P4 engineering milestone closure and deferred acceptance disposition. |
+| Status | CLOSED — engineering scope verified and merged; human acceptance and advanced AI balance remain explicitly deferred to P6/P8/P14. |
+| Revision date | 2026-12-03 |
+
+
 **Date:** 2026-12-03  
 **Repository:** `omarbt2/ember-clash`  
 **Merged PR:** [#2 — Close P2/P3/P4 engineering gates](https://github.com/omarbt2/ember-clash/pull/2)  
