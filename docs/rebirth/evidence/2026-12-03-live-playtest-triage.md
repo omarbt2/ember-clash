@@ -5,7 +5,7 @@
 | Purpose | Triage of the owner's first live observations on the Windows x64 playable build. |
 | Observed build | `30888d5eeb26a27a2ecc12ed5a340adf6306f09a` |
 | Baseline CI | [Run #47150069267](https://github.com/omarbt2/ember-clash/actions/runs/47150069267): Linux 49/49, Windows 49/49, WebAssembly PASS, D-002 9/9 traces x 100,000 ticks. |
-| Status | TRIAGED — P9 gamepad menu repeat fix implemented in `731a10d`; cross-platform CI is running; P2 manual acceptance remains open; presentation items are deferred to owning phases. |
+| Status | TRIAGED — P9 gamepad menu repeat fix `731a10d` verified by CI #502 on Linux, Windows and WebAssembly; P2 manual acceptance remains open; presentation items are deferred to owning phases. |
 | Revision date | 2026-12-03 |
 
 ## Observed reports and disposition
