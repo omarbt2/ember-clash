@@ -9,6 +9,22 @@ using namespace ember;
 int main() {
     Arena arena;
 
+    // A grounded committed attack must not carry stale run momentum when
+    // the player has released both movement directions. This reproduces the
+    // "fighter keeps sliding after I press attack" playtest complaint.
+    Fighter attack_drift(0, arena);
+    attack_drift.velocity() = Vec2{6.0, 0.0};
+    CombatIntent smash_input{};
+    smash_input.ftilt_pressed = true;
+    smash_input.smash_held = true;
+    attack_drift.update(PlayerIntent{}, smash_input, arena);
+    assert(attack_drift.state() == Fighter::State::Attacking);
+    for (int tick = 0; tick < 8; ++tick) {
+        attack_drift.update(PlayerIntent{}, CombatIntent{}, arena);
+    }
+    assert(attack_drift.state() == Fighter::State::Attacking);
+    assert(std::abs(attack_drift.velocity().x) < 1e-9);
+
     // DI changes the launch trajectory only in airborne hitstun.
     Fighter neutral(0, arena);
     Fighter influenced(0, arena);
