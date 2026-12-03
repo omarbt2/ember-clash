@@ -26,7 +26,7 @@ The authorization does not grant third-party artwork rights, waive actual human 
 
 ## Frozen first-release scope
 
-- Match format: 1v1, two active fighter slots [SC-2]. Four-player local contention is deferred to P8; the current Match implementation has two slots.
+- Match format: 1v1, two active fighter slots [SC-2]. Four-player local contention is outside first-release scope and requires a separate owner-approved expansion decision; the current Match implementation has two slots.
 - Selectable roster: four distinct fighters for the first release, eight as the long-term roster target [SC-3]. Only Kaelen and Torga are implemented today; P10 must deliver the remaining two.
 - Arenas: three first-release competitive arenas; six as the long-term target [SC-4].
 - Simulation: fixed 60 Hz integer ticks with a dt-free simulation entry point [SC-1]. Gameplay uses ticks; rendering and presentation stay outside simulation.
@@ -49,7 +49,7 @@ The authorization does not grant third-party artwork rights, waive actual human 
 | Ranked integrity model (D-014) | Explicitly post-launch, not first release | P13 |
 | Git LFS/storage (D-020) | Decide after asset sizes and quota are measured | P5 asset inventory |
 | Production atlas licensing and approval (D-022) | Current prototype is not cleared for distribution; unlicensed assets must not ship | P5 provenance/license audit and owner art approval |
-| Four-player simultaneous matches and ledge contention | Not part of the initial 1v1 engine scope | P8 implementation and hardware playtest |
+| Four-player simultaneous matches and ledge contention | Not part of the first-release scope; not currently scheduled | New owner-approved expansion decision and dedicated implementation phase |
 | Performance budget on reference hardware | Targets remain targets, not measured results | P14 profiling |
 
 Each disposition has a reason and a phase owner in the Decision Log. None is represented as implemented or approved prematurely.
