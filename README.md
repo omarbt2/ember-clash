@@ -32,7 +32,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-The executable is produced at `build\bin\EmberClash.exe`.
+With Ninja (single-config), the executable is `build\bin\EmberClash.exe (Ninja) or `build\bin\Release\EmberClash.exe` (Visual Studio)`. With Visual Studio (multi-config), use `build\bin\Release\EmberClash.exe`.
 
 ## Build with Visual Studio
 
@@ -102,3 +102,9 @@ Individual regression harnesses are available in `tests/`.
 ## Development
 
 Keep gameplay rules independent from platform-specific input and rendering. Changes to movement, combat, or match flow should include regression coverage. Build output and local diagnostic files should remain out of version control.
+
+## Download a ready-to-run Windows build
+
+Open the latest successful **Ember Clash CI** run in GitHub Actions and download the `ember-clash-windows-x64` artifact. Extract the complete ZIP, keep `SDL3.dll` and the `assets` folder beside `EmberClash.exe`, then launch the executable. The archive includes `RUN_GAME.txt` with the keyboard controls. Do not move the executable out of its folder.
+
+The current playable mode is one human player versus the CPU. A selectable local human-versus-human mode is not included yet. Gamepad menu navigation is present, but full in-match gamepad input mapping is not yet a verified feature.
