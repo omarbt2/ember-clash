@@ -5,17 +5,13 @@
 #include "Core/Logger.h"
 #include "Gameplay/AiController.h"
 #include "Gameplay/Attack.h"
+#include "Data/ContentPaths.h"
 #include "Data/HitboxEngine.h"
 #include "Data/MoveContent.h"
 #include "Gameplay/CombatConfig.h"
 #include "Gameplay/Fighter.h"
-#include "Gameplay/InputMap.h"
 #include "Graphics/Renderer.h"
-#include "Input/InputManager.h"
 #include "UI/Hud.h"
-
-#include <SDL3/SDL_filesystem.h>
-#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <bit>
@@ -194,10 +190,7 @@ float shake_offset_1d(float magnitude, std::uint32_t& state) {
 Match::Match()
     : respawn_timer_{ -1, -1 } {
     data::ContentError content_error;
-    std::string executable_directory;
-if (const char* executable_base = SDL_GetBasePath()) {
-    executable_directory = executable_base;
-}
+    const std::string executable_directory = data::executable_directory();
 
 #ifdef EMBER_SOURCE_DIR
     const std::string source_directory = EMBER_SOURCE_DIR;
@@ -444,7 +437,7 @@ AiController* Match::ai_mutable(int fighter_index) {
     return ai_[fighter_index].get();
 }
 
-void Match::update(const InputManager& input) {
+void Match::update(const std::array<InputFrame, kFighterCount>& inputs) {
     // M6-C: tick the post-KO shake at the TOP of update so the first
     // frame after the match-end transition (which sets ko_shake_frames_
     // to kKoShakeFrames) does not also decrement it. Without this, the
@@ -572,9 +565,9 @@ void Match::update(const InputManager& input) {
                     combat = frame.combat;
                 }
             } else {
-                const InputMap::Sample s = InputMap::sample(input, i);
-                motion = s.motion;
-                combat = s.combat;
+                const InputFrame& frame = inputs[static_cast<std::size_t>(i)];
+                motion = frame.motion;
+                combat = frame.combat;
                 if (i == 0 && training_recorder_.recording()) {
                     training_recorder_.record(motion, combat);
                 }
