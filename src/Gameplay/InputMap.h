@@ -35,7 +35,7 @@ struct KeyBindings {
     SDL_Keycode jab{SDLK_J};
     SDL_Keycode ftilt{SDLK_K};
     SDL_Keycode nair{SDLK_L};
-    // Rebirth: the remaining six of the 13-key layout.
+    // Rebirth: combat actions and the rebindable run modifier.
     SDL_Keycode up{SDLK_I};         // aim up (up tilt / up smash / up air / up special)
     SDL_Keycode special{SDLK_U};    // special button (direction picks which special)
     SDL_Keycode smash{SDLK_LSHIFT}; // modifier: strong button becomes a smash
