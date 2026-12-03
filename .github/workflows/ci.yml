@@ -147,7 +147,30 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP "EmberClash-Windows-x64"
           $archive = Join-Path $env:RUNNER_TEMP "EmberClash-Windows-x64.zip"
           New-Item -ItemType Directory -Force $staging | Out-Null
-          Copy-Item (Join-Path $runtime "*") $staging -Recurse -Force
+          $game = Join-Path $runtime "EmberClash.exe"
+          $sdl = Join-Path $runtime "SDL3.dll"
+          $assets = Join-Path $runtime "assets"
+          if (!(Test-Path $game)) { throw "EmberClash.exe not found: $game" }
+          if (!(Test-Path $sdl)) { throw "SDL3.dll not found: $sdl" }
+          if (!(Test-Path (Join-Path $assets "data\moves.json"))) { throw "Move catalog missing from runtime assets" }
+          if (!(Test-Path (Join-Path $assets "data\fighters\kaelen.json"))) { throw "Kaelen move catalog missing from runtime assets" }
+          if (!(Test-Path (Join-Path $assets "data\fighters\torga.json"))) { throw "Torga move catalog missing from runtime assets" }
+          Copy-Item $game $staging
+          Copy-Item $sdl $staging
+          Copy-Item $assets $staging -Recurse -Force
+          @"
+          EMBER CLASH — WINDOWS x64
+          1. Extract the complete ZIP folder.
+          2. Keep SDL3.dll and the assets folder beside EmberClash.exe.
+          3. Double-click EmberClash.exe.
+          Controls:
+          A/D move; W or Space jump; S fast-fall; J jab; K forward tilt;
+          L neutral air; I aim up; U special; Left Shift smash modifier;
+          O shield/parry; P dodge; Y Ember Surge; Esc pause/exit; R rematch.
+          F3 toggles the development hitbox/hurtbox overlay during a match.
+          Current playable mode: one human versus CPU. Local human-versus-human
+          setup is a later phase and is not included in this build.
+          "@ | Set-Content -Path (Join-Path $staging "RUN_GAME.txt") -Encoding utf8
           Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $archive -Force
       - name: Upload Windows x64 playable build
         uses: actions/upload-artifact@v4
