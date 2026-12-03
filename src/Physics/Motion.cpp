@@ -3,6 +3,15 @@
 #include <algorithm>
 
 namespace ember {
+namespace {
+
+double approach(double value, double target, double delta) {
+    if (value < target) return std::min(value + delta, target);
+    if (value > target) return std::max(value - delta, target);
+    return target;
+}
+
+} // namespace
 
 // All motion constants are expressed per 60 Hz simulation tick. The caller
 // must invoke this exactly once for each fixed simulation tick.
@@ -24,14 +33,23 @@ MotionResult step_motion(const MotionState& current, const PlayerIntent& intent,
     if (intent.move_right) target_vx += speed;
 
     if (next.grounded) {
-        next.velocity.x = target_vx;
+        if (target_vx == 0.0) {
+            // Release input decelerates smoothly rather than killing all
+            // horizontal momentum in one tick.
+            next.velocity.x = approach(
+                next.velocity.x, 0.0, physics::kGroundFriction);
+        } else {
+            const bool reversing = next.velocity.x != 0.0
+                && ((next.velocity.x < 0.0) != (target_vx < 0.0));
+            const double accel = reversing
+                ? physics::kGroundBraking : physics::kGroundAcceleration;
+            next.velocity.x = approach(
+                next.velocity.x, target_vx, accel * tuning.walk);
+        }
         next.jumps_remaining = 2;
     } else {
         const double max_delta = physics::kAirControl * physics::kWalkSpeed * tuning.walk;
-        if (next.velocity.x < target_vx)
-            next.velocity.x = std::min(next.velocity.x + max_delta, target_vx);
-        else if (next.velocity.x > target_vx)
-            next.velocity.x = std::max(next.velocity.x - max_delta, target_vx);
+        next.velocity.x = approach(next.velocity.x, target_vx, max_delta);
     }
 
     // Buffered jump can fire on landing; coyote time permits a late first jump.

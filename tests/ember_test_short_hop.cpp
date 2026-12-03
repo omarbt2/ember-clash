@@ -10,23 +10,30 @@ int main() {
     short_hop.set_grounded_for_test(true);
     full_hop.set_grounded_for_test(true);
 
-    PlayerIntent held_jump{};
-    held_jump.jump_pressed = true;
-    held_jump.jump_held = true;
-    short_hop.update(held_jump, CombatIntent{}, arena);
-    full_hop.update(held_jump, CombatIntent{}, arena);
+    PlayerIntent first_press{};
+    first_press.jump_pressed = true;
+    first_press.jump_held = true;
+    short_hop.update(first_press, CombatIntent{}, arena);
+    full_hop.update(first_press, CombatIntent{}, arena);
 
-    PlayerIntent released{};
-    short_hop.update(released, CombatIntent{}, arena);
-    full_hop.update(held_jump, CombatIntent{}, arena);
+    PlayerIntent release{};
+    short_hop.update(release, CombatIntent{}, arena);
+
+    // Holding the key is a level, not a new press. This keeps the first jump
+    // high without accidentally triggering the reserved double-jump.
+    PlayerIntent held_only{};
+    held_only.jump_held = true;
+    full_hop.update(held_only, CombatIntent{}, arena);
+    assert(full_hop.jumps_remaining() == 1);
+
     assert(short_hop.velocity().y > full_hop.velocity().y);
     assert(short_hop.velocity().y >= physics::kJumpCutVelocity);
 
-    // Double jump is not clipped by the first-jump release rule.
-    PlayerIntent second_jump{};
-    second_jump.jump_pressed = true;
-    second_jump.jump_held = true;
-    full_hop.update(second_jump, CombatIntent{}, arena);
+    // A deliberate second press in the air still launches the double-jump.
+    PlayerIntent second_press{};
+    second_press.jump_pressed = true;
+    second_press.jump_held = true;
+    full_hop.update(second_press, CombatIntent{}, arena);
     assert(full_hop.jumps_remaining() == 0);
     assert(full_hop.velocity().y < physics::kJumpCutVelocity);
     return 0;
