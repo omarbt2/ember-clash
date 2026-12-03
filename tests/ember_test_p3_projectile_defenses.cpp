@@ -250,5 +250,51 @@ int main() {
         assert(m.fighter(1).damage_percent()==0);
     }
 
+    // Piercing projectiles spend one HP on guarded contact without applying damage.
+    // The entity and target-specific re-hit timer must remain authoritative.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.shield,true);
+        tick(m,in);
+        assert(m.fighter(1).state()==Fighter::State::Guard);
+        const int shield_before=m.fighter(1).capture_state().shield;
+        assert(spawn(m,0,5,2,true)==0);
+        tick(m,in);
+        const auto s=m.capture_state();
+        const auto* p=active(s);
+        assert(m.fighter(1).damage_percent()==0);
+        assert(m.fighter(1).capture_state().shield<shield_before);
+        assert(p && p->hp==1 && p->piercing);
+        assert(p->rehit_ticks[1]>0);
+    }
+
+    // Piercing projectiles also preserve HP/lifetime after Stone Guard armor.
+    // Armor records damage but suppresses hitstun; the projectile loses one HP.
+    {
+        Match m; InputManager in; configure(m);
+        in.set_held_for_test(p2.special,true);
+        tick(m,in);
+        assert(m.fighter(1).armor_active());
+        assert(spawn(m,0,5,2,true)==0);
+        tick(m,in);
+        const auto s=m.capture_state();
+        const auto* p=active(s);
+        assert(m.fighter(1).damage_percent()==4);
+        assert(m.fighter(1).state()!=Fighter::State::Hitstun);
+        assert(p && p->hp==1 && p->piercing);
+        assert(p->rehit_ticks[1]>0);
+    }
+
+    // An independently-owned projectile survives its owner's KO and still
+    // resolves against a live target when die_with_owner is false.
+    {
+        Match m; InputManager in; configure(m);
+        assert(spawn(m,0,5,1,false)==0);
+        m.fighter(0).set_dead_for_test(true);
+        tick(m,in);
+        assert(m.fighter(1).damage_percent()==4);
+        assert(active(m.capture_state())==nullptr);
+    }
+
     return 0;
 }
