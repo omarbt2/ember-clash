@@ -664,7 +664,8 @@ void Match::update(const InputManager& input) {
                                   -std::sin(radians) * kb};
                 const Fighter::HitOutcome outcome = target.receive_hit(
                     trap.damage, launch, trap.hitstun, direction > 0.0 ? 1 : -1);
-                if (outcome == Fighter::HitOutcome::Ignored) continue;
+                if (outcome == Fighter::HitOutcome::Ignored
+                    || outcome == Fighter::HitOutcome::Dodged) continue;
                 rehit = trap.rehit_cooldown_ticks;
                 const Vec2 center = aabb_center(trap.bounds);
                 last_hit_ = HitEvent{static_cast<float>(center.x), static_cast<float>(center.y), true};
