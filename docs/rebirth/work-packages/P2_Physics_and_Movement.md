@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | Purpose | Fixed-step simulation, movement rules, platform-independent input, snapshots and deterministic replay. |
-| Status | OPEN — movement implementation is substantial; G2 is blocked by cross-platform numeric divergence and the remaining human feel validation. |
+| Status | ENGINEERING COMPLETE — G2/D-002 CLOSED; owner two-tester movement-feel acceptance remains pending. Do not create the phase-done tag until that manual record is completed. |
 | Owner | Project owner (omarbt2); engineering implementation in the P1/P2 continuation. |
 | Depends on | P1 decision freeze, 24_PRODUCTION_ROADMAP.md |
 | Related | 04, 18, 26, 27 |
 | Revision date | 2026-12-03 |
-| Open questions | D-002 fixed-point implementation/parity and two-tester movement feel evidence. Four-player contention is explicitly deferred to P8, not an unresolved P2 requirement. |
+| Open questions | Only the two-tester movement-feel acceptance record remains. D-002 is closed using the verified constrained-binary64 implementation; Q16.16 was superseded by cross-platform evidence. Four-player contention is explicitly deferred to P8. |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](../00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
@@ -21,7 +21,7 @@ Build a 60 Hz, dt-free simulation with the complete first-release 1v1 movement s
 ## P2 design decisions
 
 - D-001 is CONFIRMED: 60 Hz fixed ticks, dt-free simulation, integer gameplay timers. KO tick is the start boundary; a 30-tick respawn wait counts the following 30 complete ticks.
-- D-002 is CONFIRMED as a design choice: migrate simulation math to Q16.16. The constrained-float matrix did not match between Linux/GCC and Windows/MSVC even though each platform matched its own Release/O0/O2 builds.
+- D-002 is RESOLVED with deterministic constrained binary64: strict floating-point compiler settings, canonical integer-degree trig lookup, vector-based DI clamping without runtime `atan2`/`remainder`, and canonical LF content fingerprints. The earlier Q16.16 decision is superseded because the full nine-trace matrix now matches every tick across Linux/GCC, Windows/MSVC and WebAssembly/Node. Reopen Q16.16 only if a new supported target or expanded replay corpus breaks parity.
 - D-003 is CONFIRMED for internal state: keep a versioned, fixed-layout, trivially-copyable snapshot and validate it before restore. This is not a save-file or network protocol.
 - First-release match capacity is two active fighter slots (1v1) [SC-2]. Four-player ledge contention is deferred to P8.
 
@@ -41,25 +41,28 @@ This list describes source implementation, not proof that every platform or ever
 
 ## G2 verification evidence
 
-- The earlier full SDL3-backed CI run [#47091097626](https://github.com/omarbt2/ember-clash/actions/runs/47091097626) passed Linux Release CTest 46/46, Windows Release CTest 46/46 and the WebAssembly Release build/artifact check.
-- At commit 3af278c (2026-12-03), the Linux and Windows D-002 jobs each completed three 100,000-tick variants (Release/O0/O2). Each platform was internally consistent across its three optimization variants:
-  - Linux/GCC digest: 808fca5757afd63a.
-  - Windows/MSVC digest: 3daae0fb0a3d0147.
-- Those platform digests differ. The per-tick traces differ at tick 1 (Linux 7a797298dd5aa79d; Windows 45b796def95da8bf). Therefore constrained-float is **not** certified cross-platform.
-- The WebAssembly Release replay produced 637cfdbb4a01c9df, but the O0 Node replay aborted before the O0/O2 matrix completed. The cross-platform comparison job was consequently skipped.
-- A follow-up diagnostic change buffers the per-tick trace into one output write and records a pre-simulation initial-state hash. Its new CI run must complete before the trace-output change can be accepted. This is diagnostic instrumentation only; it does not fix the numeric divergence.
+- Latest verified code commit: `9554748347ae4db9888d86f4c6ab5c90d432ffde`.
+- CI run [#47124371425](https://github.com/omarbt2/ember-clash/actions/runs/47124371425) completed successfully:
+  - Linux Release build and regression suites: 46/46.
+  - Windows Release build and regression suites: 46/46.
+  - WebAssembly Release build and Node replay variants: PASS.
+  - Production Bible consistency: PASS.
+  - Fighter art pipeline validation: PASS.
+  - D-002 cross-platform parity: `D002_CROSS_PLATFORM=PASS TICKS=100000 TRACES=9 PLATFORMS=3 OPTIMIZATIONS=3`.
+- All nine traces (Linux/GCC, Windows/MSVC, WebAssembly/Node × Release/O0/O2) contain exactly 100,000 tick hashes. Independent comparison of every tick across all nine artifacts found zero mismatches. Shared final state hash: `428c40054b203a7a`; shared replay digest: `70defd8f023a13b2`.
+- The initial Windows tick-146 and WebAssembly tick-158 divergences are gone. The fix uses a canonical 0–90 degree sine lookup reflected across quadrants, vector dot/cross DI clamping, strict FP compilation already enforced by CMake, and canonical line-ending content hashing.
+- Full run and artifact details are recorded in [p2-d002-cross-platform-determinism-2026-12-03.md](../evidence/p2-d002-cross-platform-determinism-2026-12-03.md).
+- D-002's earlier Q16.16 requirement is superseded by this verified deterministic constrained-float implementation. This avoids a broad numeric-type migration while meeting the cross-platform replay acceptance criterion. The decision and evidence are updated in [27_DECISION_LOG.md](../27_DECISION_LOG.md).
 
-**G2 is not closed.** The design decision is Q16.16; the actual migration and matching per-tick replay proof are still required. No tag is permitted until the fixed-point implementation and the complete platform/optimization matrix pass.
+**G2 is CLOSED.** The automated numeric/determinism gate is verified on all three target platforms and all three optimization configurations. P2 engineering is complete; only the real two-tester movement-feel acceptance session remains before the owner may mark the whole phase complete and create its phase-done tag.
 
 ## Remaining engineering work
 
-1. Introduce a Q16.16 simulation scalar with defined rounding, overflow and saturation behavior; keep conversions to float at presentation/input boundaries only.
-2. Migrate every simulation-relevant position, velocity, collision, movement, knockback, DI and AI distance calculation away from platform-dependent floating-point math. Replace simulation trigonometry with deterministic integer lookup tables or an equivalently specified integer implementation.
-3. Remove floating-point fields from the authoritative simulation state/hash where they can be represented by fixed-point values. Preserve a defined little-endian hash encoding; never hash raw struct memory or padding.
-4. Add boundary/property tests for fixed-point multiply/divide, negative rounding, saturation, overflow and coordinate conversions. Add differential tests for movement, collision and combat at edge values.
-5. Run the exact same deterministic 100,000-tick input sequence on Linux/GCC, Windows/MSVC and WebAssembly/Node using Release/O0/O2. Compare every tick, not only the final digest. Record the first mismatch and fail CI on any mismatch.
-6. Keep full native Release build and all CTest suites green; verify the WebAssembly replay and artifact build as well.
-7. Complete the two-tester movement-feel session described below and record the date, build commit, hardware, tester observations and any accepted tuning changes.
+1. Complete the two-tester movement-feel session using [p2-two-tester-movement-feel-session-template.md](../evidence/p2-two-tester-movement-feel-session-template.md).
+2. Record the exact tested commit, OS/hardware, controller/keyboard type, tester observations, any reproducible inconsistency and accepted/rejected tuning proposals.
+3. If the session finds a real defect, create a focused reproduction and fix it without weakening the nine-trace D-002 gate; rerun the full CI matrix after any simulation change.
+
+No Q16.16 migration is currently required: D-002's replacement implementation has passed the complete per-tick platform/optimization matrix. Revisit this decision if another supported compiler/architecture or an expanded replay corpus exposes a divergence.
 
 ## Explicit P2 non-goals / deferred work
 
@@ -79,14 +82,14 @@ The session has not been performed or documented. It must include two testers an
 - [x] SDL-free InputFrame simulation boundary implemented.
 - [x] Movement, collision, DI, tech, ledge and snapshot/restore foundations implemented with focused tests.
 - [x] Native Linux/Windows Release test baseline has passed 46/46 CTest suites on the earlier verified CI run.
-- [ ] Q16.16 migration covers all simulation-relevant numeric operations.
-- [ ] Linux/Windows/WebAssembly per-tick replay parity passes for Release/O0/O2.
-- [ ] Current replay diagnostics complete successfully on all three platforms.
+- [x] D-002 deterministic numeric path passes all nine Release/O0/O2 traces across Linux/Windows/WebAssembly for 100,000 ticks each, compared at every tick.
+- [x] Current replay diagnostics complete successfully on all three platforms.
+- [x] Native Linux and Windows Release builds and all 46 CTest suites pass; WebAssembly Release build and Node replay variants pass.
 - [ ] Two-tester movement-feel session is performed and recorded.
 
 ## Exit gate
 
-G2 is accepted only when every unchecked engineering item above is complete, all required builds/tests pass on the three platforms, the per-tick deterministic replay matrix is identical, and the movement-feel session is recorded. Until then P2 remains OPEN and must not receive the rebirth-phase-P2-done tag.
+G2 is accepted and CLOSED after the nine-trace per-tick parity proof and native/WASM verification above. P2 may receive the rebirth-phase-P2-done tag only after the two-tester movement-feel session is performed and recorded. Until that real-world acceptance evidence exists, phase status remains ENGINEERING COMPLETE / OWNER PLAYTEST PENDING.
 
 ## Rollback / recovery
 
