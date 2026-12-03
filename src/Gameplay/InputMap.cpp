@@ -143,7 +143,7 @@ InputMap::Sample InputMap::sample(const InputManager& input, int player_index) {
 InputMap::Sample InputMap::sample(const InputManager& input,
                                   const Gamepad& gamepad, int player_index) {
     Sample s = sample(input, player_index);
-    if (player_index != 0 || !gamepad.has_input()) return s;
+    if (!gamepad.has_input()) return s;
 
     s.motion.move_left = s.motion.move_left
         || gamepad.held(SDL_GAMEPAD_BUTTON_DPAD_LEFT)
