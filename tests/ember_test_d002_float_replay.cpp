@@ -154,6 +154,77 @@ int main(int argc, char** argv) {
                     }
                     trace_output.append(section_line, static_cast<std::size_t>(section_length));
                 }
+
+                // Narrow diagnostics at the known first-divergence checkpoints.
+                // Hex-float formatting preserves the exact value needed to
+                // distinguish simulation drift from hash/serialization drift.
+                const Match::Snapshot snapshot = match->capture_state();
+                for (int fighter_index = 0; fighter_index < Match::kFighterCount;
+                     ++fighter_index) {
+                    const Fighter::Snapshot& fighter =
+                        snapshot.fighters[static_cast<std::size_t>(fighter_index)];
+                    char fighter_line[768]{};
+                    const int fighter_length = std::snprintf(fighter_line,
+                        sizeof(fighter_line),
+                        "D002_FIGHTER_STATE=%d:%d:body=%a,%a,%a,%a:velocity=%a,%a:di=%a,%a:"
+                        "grounded=%d:jumps=%d:jump_buffer=%d:coyote=%d:dead=%d:damage=%d:"
+                        "facing=%d:state=%d:attack=%d:%d:stocks=%d:shield=%d:surge=%d:"
+                        "hooks=%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
+                        tick + 1, fighter_index,
+                        static_cast<double>(fighter.body.x),
+                        static_cast<double>(fighter.body.y),
+                        static_cast<double>(fighter.body.w),
+                        static_cast<double>(fighter.body.h),
+                        fighter.velocity.x, fighter.velocity.y,
+                        fighter.di_reference_velocity.x,
+                        fighter.di_reference_velocity.y,
+                        fighter.grounded ? 1 : 0, fighter.jumps_remaining,
+                        fighter.jump_buffer_ticks, fighter.coyote_ticks,
+                        fighter.dead ? 1 : 0, fighter.damage_percent,
+                        fighter.facing, static_cast<int>(fighter.state),
+                        static_cast<int>(fighter.current_attack_id), fighter.attack_frame,
+                        fighter.stocks, fighter.shield, fighter.surge_meter,
+                        static_cast<unsigned>(fighter.hooks.forge_heat),
+                        static_cast<unsigned>(fighter.hooks.forge_heat_idle_ticks),
+                        static_cast<unsigned>(fighter.hooks.special_heat_snapshot),
+                        static_cast<unsigned>(fighter.hooks.armor_stamina),
+                        static_cast<unsigned>(fighter.hooks.armor_frames),
+                        static_cast<unsigned>(fighter.hooks.armor_regen_ticks),
+                        static_cast<unsigned>(fighter.hooks.armor_cooldown_ticks),
+                        fighter.hooks.stone_guard_charging ? 1U : 0U,
+                        fighter.hooks.stone_guard_released ? 1U : 0U,
+                        static_cast<unsigned>(fighter.hooks.stone_guard_charge_ticks),
+                        fighter.hooks.ember_burst_charging ? 1U : 0U,
+                        fighter.hooks.ember_burst_released ? 1U : 0U,
+                        static_cast<unsigned>(fighter.hooks.ember_burst_charge_ticks),
+                        fighter.hooks.ember_ring_spawned ? 1U : 0U,
+                        fighter.hooks.flare_followup_available ? 1U : 0U);
+                    if (fighter_length <= 0
+                        || static_cast<std::size_t>(fighter_length) >= sizeof(fighter_line)) {
+                        std::fprintf(stderr, "failed to format D-002 fighter diagnostic\n");
+                        return 7;
+                    }
+                    trace_output.append(fighter_line,
+                                        static_cast<std::size_t>(fighter_length));
+                }
+                if (snapshot.has_ai[1]) {
+                    const AiController::Snapshot& ai = snapshot.ai[1];
+                    char ai_line[192]{};
+                    const int ai_length = std::snprintf(ai_line, sizeof(ai_line),
+                        "D002_AI_STATE=%d:state=%d:ticks=%d:last_attack=%d:rng=%08x:"
+                        "reaction=%d:frequency=%d:seed=%08x\n",
+                        tick + 1, static_cast<int>(ai.state), ai.state_ticks,
+                        ai.last_attack_tick, static_cast<unsigned>(ai.rng),
+                        ai.difficulty.reaction_delay_ticks,
+                        ai.difficulty.attack_frequency,
+                        static_cast<unsigned>(ai.difficulty.seed));
+                    if (ai_length <= 0
+                        || static_cast<std::size_t>(ai_length) >= sizeof(ai_line)) {
+                        std::fprintf(stderr, "failed to format D-002 AI diagnostic\n");
+                        return 8;
+                    }
+                    trace_output.append(ai_line, static_cast<std::size_t>(ai_length));
+                }
             }
         }
         fold_hash(digest, state);
