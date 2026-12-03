@@ -1,3 +1,7 @@
+| Purpose | Verified CI evidence for P2 D-002 cross-platform deterministic replay. |
+| Status | VERIFIED — 9/9 Release/O0/O2 traces pass 100,000 ticks with zero per-tick mismatches. |
+| Revision date | 2026-12-03 |
+
 # P2 D-002 cross-platform determinism evidence — 2026-12-03
 
 ## Result

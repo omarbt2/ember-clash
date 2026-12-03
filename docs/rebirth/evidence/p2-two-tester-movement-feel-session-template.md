@@ -1,3 +1,7 @@
+| Purpose | Blank acceptance record for the required two-tester P2 movement-feel session. |
+| Status | TEMPLATE ONLY — no human session is claimed or recorded yet. |
+| Revision date | 2026-12-03 |
+
 # P2 two-tester movement-feel session — acceptance record
 
 **Purpose:** real-world acceptance of the first-release 1v1 movement feel. This is a manual test; automated replay/CTest results cannot substitute for it.
