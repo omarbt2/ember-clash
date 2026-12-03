@@ -823,8 +823,13 @@ int main() {
             s.p1_bindings[0] = SDLK_Q;
             menu.refresh_settings();
             const auto& controls = menu.entries_for_state_for_test(Menu::State::kControls);
-            check(controls.size() == 34,
-                  "controls page lists 28 actions and six menu/debug shortcuts");
+            check(controls.size() == 37,
+                  "controls page lists 28 keyboard actions and nine gamepad/setup rows");
+            check(controls[28].label == "GAMEPAD SETUP"
+                  && controls[28].value == "PAD 1 = P1 / PAD 2 = P2",
+                  "gamepad setup explains automatic two-controller assignment");
+            check(controls[33].label == "SMASH / DODGE / RUN / SURGE",
+                  "gamepad setup documents all combat modifiers");
             check(controls[0].value == "Q",
                   "controls page reflects the current P1 binding");
             check(controls[Menu::kSettingsActionsPerPlayer + 4].value == "---",
