@@ -6,6 +6,7 @@
 #include "Gameplay/Fighter.h"
 #include "World/Arena.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ember {
