@@ -40,6 +40,11 @@ int main(int argc, char** argv) {
     using namespace ember;
     Match match;
     match.force_live_state_for_test();
+    if (!match.move_content_loaded_for_test()) {
+        std::fprintf(stderr,
+            "D002 replay requires the shared move catalog and both fighter overrides\\n");
+        return 3;
+    }
     ai::Difficulty difficulty = ai::kStandard;
     difficulty.seed = 0xD0022026u;
     match.set_ai(1, std::make_unique<AiController>(difficulty));
