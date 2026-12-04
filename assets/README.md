@@ -36,6 +36,20 @@ python3 tools/validate_art_assets.py assets/manifest.json --release
 
 That command is expected to fail for these prototype assets because the license field is deliberately marked `UNLICENSED - owner approval required` and has no `approved: true` authorization. The 47 clip names are structurally present, but do not represent 47 individually polished animations. Do not change the license marker or approval flag without explicit owner/legal review.
 
+## P5.1 A/B export contract check
+
+Once both editable Kaelen source workflows have been baked to separate export folders, compare their runtime metadata with:
+
+```sh
+python3 tools/art/compare_kaelen_ab.py \
+  --method-a art_src/kaelen/ab_spike/A_blender_3d/export \
+  --method-b art_src/kaelen/ab_spike/B_layered_2d/export \
+  --moves assets/data/fighters/kaelen.json \
+  --output art_src/kaelen/ab_spike/review/structural-report.json
+```
+
+The comparator requires the same nine pilot clips, 64x64 cells, frame anchors, FPS/loop settings and exact attack durations from the current Kaelen move data. It records atlas/metadata sizes and SHA-256 hashes. It deliberately does **not** score visual quality, approve licenses or select D-004. Unit tests run in the Fighter Art CI job.
+
 ## Current limits
 
 These atlases are generated geometric pixel-art prototypes, not finished fighter art. The 47 clip entries reuse shared pose styles for several actions and still need unique authored animation, visual cleanup and hitbox alignment review. The C++ atlas loader and animation drawing path are integrated; however, the generated images themselves remain prototype quality. No A/B production method decision has been made (D-004 remains OPEN). P5.1 now compares Blender 3D-to-sprites with a layered 2D rig-to-sprites workflow on Kaelen under the owner-approved Premium Pixel Art / High Detail target. See [P5.1 spike evidence](../docs/rebirth/evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md). The spike is
