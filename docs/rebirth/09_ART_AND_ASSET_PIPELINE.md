@@ -3,19 +3,19 @@
 | Field | Value |
 |---|---|
 | Purpose | Compares production methods, defines the decision framework, a one-fighter spike, formats and validation. |
-| Status | DRAFT - pending owner review |
+| Status | P5.1 A/B METHOD SPIKE IN PROGRESS — PREMIUM PIXEL ART / HIGH DETAIL TARGET APPROVED 2026-12-04 |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 08, 10, 28 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-04 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
 
 ---
 
-## 1. Tool inventory (checked in this environment)
-Image generation: none available. Blender: not installed. 2D rigging tools: none. Available: Python 3 + Pillow 13, ffmpeg, SDL3 toolchain. Nothing visual has been generated; no authored art exists in the repo (MISSING). The owner can make progress without these tools by: supplying concept art; running the spike locally in Blender with the scripts defined below; or authorizing a generator/connector in a future session.
+## 1. Tool inventory and cost constraints (2026-12-04)
+The P5.1 comparison is restricted to free tools and editable source files. Blender is the common free/open-source rigging and baking host for both methods; Krita is the preferred free layered-paint tool for method B. Tool installation and versions on the owner's Windows PC are NOT VERIFIED by this repository session and must be recorded before timing the spike. Do not introduce paid subscriptions, Spine, paid asset packs or paid render services without explicit approval. Existing Python + Pillow validation/bake tooling remains the deterministic atlas packaging layer.
 
 ## 2. Methods compared
 | Criterion | A. Blender 3D -> baked sprites | B. Layered 2D rig -> baked | C. Hand-drawn frame-by-frame |
@@ -28,20 +28,20 @@ Image generation: none available. Blender: not installed. 2D rigging tools: none
 | Animation flexibility/iteration | high (edit pose, rebake) | high | low (redraw) |
 | Technical integration | atlas + JSON via script | runtime or bake | atlas + JSON |
 | Hardware | mid PC, CPU/GPU for baking (minutes/clip) | low | low |
-| Licensing | Blender GPL output unrestricted; asset sources must be own | tool license (Spine paid) | none |
+| Licensing | Blender software is GPL; asset provenance and rights must still be recorded | Krita/Blender are free tools; each source image and contributor must still be recorded | source drawings must be original or separately cleared |
 | Long-term maintenance | source .blend + scripts | rig files | PSD/Krita layers |
 | Main risk | style may look generic/3D | AI-generated art is hard to cut into parts | cost |
 **Decision framework:** score each method 1-5 on: visual target match, cost per fighter, consistency, owner skills, iteration speed; weights 30/25/15/15/15. Method choice is OPEN (D-004) until the spike below concludes; Blender is the working hypothesis, not a decision.
 
-## 3. One-fighter spike (must complete before committing roster production)
-Subject: Kaelen Ashforge. Deliver, per method tried (A and B minimum):
-1. Concept sheet (front/side/back) and palette.
-2. Rigged character.
-3. Clips: Idle, Walk, Run, Jump, Jab, FTilt, FSmash, Hit-light, KO (9 clips).
-4. Baked atlas `kaelen.png` + `anim.json` loaded by a prototype `SpriteSheet` loader (code work happens in P5, not now).
-5. In-game overlay of hurtbox/hitbox alignment on all 9 clips.
-6. Time log (hours per clip), file sizes, and a 5-person readability test.
-Pass criteria: <= 3 h average per attack clip after rig; atlas <= 4096x4096; hitbox alignment error <= 2 px; fighter readable at 64 px; owner approves style. Spike produces a go/no-go recorded in D-004.
+## 3. One-fighter A/B spike (P5.1 — in progress)
+Subject: Kaelen Ashforge. Compare A: Blender 3D model/armature baked to pixel art, against B: separately painted 2D layers rigged with a Blender armature/mesh workflow and baked through the same export path. Both methods must produce:
+1. Concept sheet and palette using the approved Premium Pixel Art / High Detail target.
+2. Editable native source (A: `.blend` model/armature; B: layered Krita source plus `.blend` rig).
+3. Nine clips: Idle, Walk, Run, Jump, Jab, FTilt, FSmash, Hit-light, KO.
+4. PNG atlas + schema-v1 `anim.json` consumed by the existing AnimationCatalog/Renderer path; do not build a replacement SpriteSheet runtime.
+5. In-game F3 hitbox/hurtbox overlays for Jab, FTilt and FSmash active frames.
+6. Per-clip authoring/bake time, source/output sizes, correction count and deterministic export hashes.
+Pass criteria: both methods are fairly comparable; final frame cell 64x64, atlas <=4096x4096, hitbox alignment <=2px, 64px silhouette/readability, source files editable, attack clip timing exactly matches current move data, and no paid tool dependency. A weighted score uses 30% target match, 25% time/cost, 15% consistency, 15% iteration speed, 15% owner maintainability. Do not score an incomplete method. D-004 stays OPEN until both sets are reviewed and the owner selects one. See [P5.1 evidence](evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md).
 
 ## 4. Formats and layout
 ```
@@ -51,7 +51,7 @@ assets/arenas/<id>/       layers/*.png, arena.json
 assets/audio/ , assets/ui/ , assets/LICENSES.md
 tools/art/                bake.py (Blender), pack_atlas.py (Pillow), validate_assets.py
 ```
-Runtime: PNG RGBA premultiplied alpha, cell 256x256 default (fighter), anchor at feet-center, facing right (mirrored at runtime). `anim.json`: clip -> frames[{rect, duration_ticks, anchor, events}].
+Runtime: PNG RGBA premultiplied alpha, current verified prototype uses 64x64 frame cells; production spike keeps the same 64x64 final cell until a measured reason justifies a schema-compatible size change. Anchor at feet-center, facing right (mirrored at runtime). `anim.json`: clip -> frames[{rect, duration_ticks, anchor, events}].
 Mirroring: asymmetric designs (Rook weapon hand, Kaelen cape) must be mirror-safe or provide `mirror_safe:false` with a baked left-facing set (doubles those clips); decision per fighter at concept stage.
 Frame timing: sprite frame durations are in ticks and the sum for attack clips equals startup+active+recovery from move data (validator enforces).
 Hitbox alignment: hitboxes are authored in move data, previewed over sprites by a debug overlay; baking script exports bone positions per frame for reference.
