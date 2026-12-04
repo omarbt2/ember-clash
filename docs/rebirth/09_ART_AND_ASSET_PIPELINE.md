@@ -31,7 +31,7 @@ The P5.1 comparison is restricted to free tools and editable source files. Blend
 | Licensing | Blender software is GPL; asset provenance and rights must still be recorded | Krita/Blender are free tools; each source image and contributor must still be recorded | source drawings must be original or separately cleared |
 | Long-term maintenance | source .blend + scripts | rig files | PSD/Krita layers |
 | Main risk | style may look generic/3D | AI-generated art is hard to cut into parts | cost |
-**Decision framework:** score each method 1-5 on: visual target match, cost per fighter, consistency, owner skills, iteration speed; weights 30/25/15/15/15. Method choice is OPEN (D-004) until the spike below concludes; Blender is the working hypothesis, not a decision.
+**Decision framework:** score each method 1-5 on: visual target match (30%), time/cost per fighter (25%), consistency (15%), iteration speed (15%), and owner skills/maintainability (15%). Method choice is OPEN (D-004); neither method is preselected.
 
 ## 3. One-fighter A/B spike (P5.1 — in progress)
 Subject: Kaelen Ashforge. Compare A: Blender 3D model/armature baked to pixel art, against B: separately painted 2D layers rigged with a Blender armature/mesh workflow and baked through the same export path. Both methods must produce:
@@ -40,7 +40,7 @@ Subject: Kaelen Ashforge. Compare A: Blender 3D model/armature baked to pixel ar
 3. Nine clips: Idle, Walk, Run, Jump, Jab, FTilt, FSmash, Hit-light, KO.
 4. PNG atlas + schema-v1 `anim.json` consumed by the existing AnimationCatalog/Renderer path; do not build a replacement SpriteSheet runtime.
 5. In-game F3 hitbox/hurtbox overlays for Jab, FTilt and FSmash active frames.
-6. Per-clip authoring/bake time, source/output sizes, correction count and deterministic export hashes.
+6. Per-clip authoring/bake time, source/output sizes, correction count, deterministic export hashes and a five-person readability test (or record the smaller sample and limitation if five independent participants are unavailable).
 Pass criteria: both methods are fairly comparable; final frame cell 64x64, atlas <=4096x4096, hitbox alignment <=2px, 64px silhouette/readability, source files editable, attack clip timing exactly matches current move data, and no paid tool dependency. A weighted score uses 30% target match, 25% time/cost, 15% consistency, 15% iteration speed, 15% owner maintainability. Do not score an incomplete method. D-004 stays OPEN until both sets are reviewed and the owner selects one. See [P5.1 evidence](evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md).
 
 ## 4. Formats and layout
