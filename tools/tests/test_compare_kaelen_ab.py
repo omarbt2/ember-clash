@@ -1,9 +1,11 @@
 import json
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "art"))
 from compare_kaelen_ab import ComparisonError, compare_exports
 
 
