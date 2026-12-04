@@ -101,6 +101,10 @@ Verified from the integrated source:
 - CMake generates the current geometric prototype atlases into the build tree and packages them for native/WebAssembly.
 - The current procedural generator remains prototype art. It is not the A or B production source and must not be mistaken for the comparison result.
 
+## 7.1 Structural comparison tool
+
+Added `tools/art/compare_kaelen_ab.py` and regression tests. The comparator checks both exports against the existing Kaelen move catalog, validates the nine pilot clip set, 64x64 frame bounds, timing, anchors, loop/FPS contract and records source/export hashes. It does not score visuals or claim either workflow is complete. The Fighter Art CI job now discovers all `tools/tests/test_*.py` tests.
+
 ## 8. Not yet verified / blockers
 
 - No Blender/Krita installation or version has been verified on the owner's PC in this task.
