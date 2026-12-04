@@ -1,7 +1,6 @@
 # Art asset pipeline (P5 spike)
 
-The game still renders its procedural C++ sprite fallback. The repository now
-contains a deterministic generator for a **non-production pixel-art spike**
+The runtime loads the generated fighter PNG atlases through SDL_image and the schema-v1 AnimationCatalog; Fighter selects clips and falls back to the procedural C++ sprite if an atlas is unavailable. The repository also contains a deterministic generator for a **non-production geometric pixel-art spike**
 for Kaelen and Torga. Running it creates the two atlas PNGs and animation JSON
 under `assets/fighters/`; CI also publishes the generated files as the
 `ember-clash-p5-art-spike` workflow artifact.
@@ -39,5 +38,5 @@ That command is expected to fail for these prototype assets because the license 
 
 ## Current limits
 
-These atlases are generated geometric pixel-art prototypes, not finished fighter art. The 47 clip entries reuse shared pose styles for several actions and still need unique authored animation, visual cleanup and hitbox alignment review. They are **not loaded by the C++ renderer yet**; runtime continues using `Sprite::build_animation_strip`. No A/B production method decision has been made (D-004 remains OPEN), and there is no in-game atlas loader, hitbox overlay or display-based acceptance evidence. The spike is
+These atlases are generated geometric pixel-art prototypes, not finished fighter art. The 47 clip entries reuse shared pose styles for several actions and still need unique authored animation, visual cleanup and hitbox alignment review. The C++ atlas loader and animation drawing path are integrated; however, the generated images themselves remain prototype quality. No A/B production method decision has been made (D-004 remains OPEN). P5.1 now compares Blender 3D-to-sprites with a layered 2D rig-to-sprites workflow on Kaelen under the owner-approved Premium Pixel Art / High Detail target. See [P5.1 spike evidence](../docs/rebirth/evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md). The spike is
 a pipeline/data-format deliverable, not a P5 completion claim.
