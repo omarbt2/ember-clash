@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Purpose | Visual language guide for characters, arenas, VFX and UI. |
-| Status | DRAFT - pending owner review |
+| Status | PREMIUM PIXEL ART / HIGH DETAIL APPROVED BY OWNER (2026-12-04); detailed fighter concepts and production assets remain pending review |
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 09, 10, 13 |
-| Revision date | 2026-11-24 |
+| Revision date | 2026-12-04 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -15,6 +15,20 @@ Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared
 ---
 
 Visual references (written descriptions only; no images created or collected): the look of a hand-forged poster - heavy ink outlines, warm light from below, cold shadows; layered painted backgrounds with silhouetted architecture; characters read as strong geometric shapes.
+
+## 0. Approved production target (2026-12-04)
+
+The owner selected **Premium Pixel Art / High Detail** for P5. This is the target style, not an approval of the current geometric prototype atlases or any generated concept as production art.
+
+- Dense but disciplined pixel clusters; deliberate edge control and clean silhouette breaks.
+- Material separation through controlled palette ramps, not blur or painterly gradients.
+- High-detail focal accents on face, weapon, armor and cloth; secondary details must collapse cleanly at 64px.
+- Crisp dark outlines, selective rim-light and restrained ember glow.
+- Nearest-neighbour presentation; no smoothing that softens pixel edges.
+- Keep each fighter's existing silhouette motif and palette from their fighter specification.
+- Every animation must read at gameplay scale and must not obscure authoritative hitbox/hurtbox data.
+
+The owner-approved style target does not decide D-004 (3D vs layered 2D), approve third-party/generated source assets, or grant release licensing. See [P5.1 A/B spike](evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md).
 
 ## 1. Shape language
 Fighters: one dominant geometric motif each (Kaelen diagonal, Torga block, Vesper spikes, Isolde vertical flow, Rook horizontal barrel, Maren vertical trident, Zephyr triangle, Bastian circle). Arenas: large horizontal masses and diagonal supports.

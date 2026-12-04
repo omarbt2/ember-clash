@@ -7,7 +7,7 @@
 | Owner | Project owner (omarbt2); drafted by Claude |
 | Depends on | 00_SHARED_CONSTANTS.md |
 | Related | 25, 26, work-packages/ |
-| Revision date | 2026-12-03 |
+| Revision date | 2026-12-04 |
 | Open questions | See 27_DECISION_LOG.md |
 
 Evidence tags: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, MISSING, BROKEN. Shared constants are defined only in [00_SHARED_CONSTANTS.md](00_SHARED_CONSTANTS.md) and referenced as [SC-n].
@@ -43,7 +43,7 @@ Effort in weeks for ONE full-time developer (about 40 h/week) including engineer
 
 - **P3 — CLOSED (G3 ENGINEERING / SCOPE FROZEN):** 19-move catalog, frame-exact move scenarios, priority/clank, Grab/Pummel/Throws, projectile/trap lifecycles, defense/armor interactions, snapshot v15 and entity-inclusive deterministic replay coverage are integrated. Representative combat tests are part of the 50-test native suite. Owner F3 visual hitbox alignment/readability review is transferred to P14; it is not marked visually accepted.
 - **P4 — CLOSED (G4 FIGHTER ENGINEERING):** Kaelen and Torga have separate 19-move catalogs, eight unique fighter-specific behaviors, 72/72 reachability checks and baseline AI policy assertions. Latest 900-match diagnostic gives Kaelen 253 wins, Torga 645, 2 draws; Kaelen 28.17%, outside the 40–60% target. Advanced matchup calibration is transferred to P6 (issue #4); owner local 1v1 fairness/readability review is transferred to P14. Neither is marked as passed.
-- **P5 — IN PROGRESS / G5 OPEN:** prototype art pipeline, manifests and atlas generation validate in CI. Production-reviewed final art, documented licensing/ownership, D-004 art-direction decision, complete runtime animation/VFX/SFX and owner visual QA remain open.
+- **P5 — IN PROGRESS / G5 OPEN:** owner approved Premium Pixel Art / High Detail on 2026-12-04. P5.1 has started a Kaelen A/B comparison: Blender 3D-to-baked sprites vs layered 2D rig-to-baked sprites, using the existing atlas/AnimationCatalog/Renderer contract. D-004 remains OPEN until both nine-clip source workflows are built, measured and reviewed. Production art, source provenance/license approval and visual QA remain open. See [P5.1 evidence](evidence/2026-12-04-p5-1-kaelen-ab-method-spike.md) and [issue #6](https://github.com/omarbt2/ember-clash/issues/6).
 - **PR #2 MERGED:** [P2/P3/P4 engineering closure](https://github.com/omarbt2/ember-clash/pull/2) merged at `fd90f6a43159007f6264b87ac1a9c9d64582ffad` into `work/p3-windows-validation-2026-11-27`. Push CI [#47223535129](https://github.com/omarbt2/ember-clash/actions/runs/47223535129) and PR merge-result CI [#47223546526](https://github.com/omarbt2/ember-clash/actions/runs/47223546526) passed all jobs. P2/P3/P4 are closed as engineering milestones only; see [closure evidence](evidence/2026-12-03-p2-p3-p4-engineering-closure.md). **P5 remains IN PROGRESS / G5 OPEN**; production art and animation remain open.
 
 ## 2. Calendar estimate and arithmetic
