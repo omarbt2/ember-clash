@@ -88,3 +88,7 @@ build-web/
 build_*.txt
 *_scan.txt
 cargo_metadata.json
+
+# Node.js / Vite build artifacts
+node_modules/
+dist/

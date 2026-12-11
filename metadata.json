@@ -1,0 +1,5 @@
+{
+  "name": "Ember Clash",
+  "description": "An original 2D platform-fighting game built in C++20 and SDL3, compiled to WebAssembly.",
+  "requestFramePermissions": []
+}
