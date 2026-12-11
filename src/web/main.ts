@@ -1,8 +1,11 @@
+import { FixedStepClock } from '../engine/core/clock.ts';
+import { Match } from '../engine/core/match.ts';
+import { ArenaRenderer } from './arena';
 import { AudioEngine } from './audio';
 import { COLORS, CONFIG, rgbaStr } from './config';
+import { renderFighter } from './fighter';
 import { Hud } from './hud';
 import { InputManager } from './input';
-import { Match } from './match';
 import { Menu, MenuAction, MenuState } from './menu';
 import { loadSettings, saveSettings } from './settings';
 import { spriteBank } from './sprites';
@@ -16,10 +19,11 @@ class EmberClashApp {
   private input: InputManager;
   private menu = new Menu();
   private match: Match;
+  private arenaRenderer = new ArenaRenderer();
 
   private cameraX = 0;
   private cameraY = 0;
-  private accumulator = 0;
+  private clock = new FixedStepClock(CONFIG);
   private lastTimestamp = 0;
   private matchOverDelay = 0;
 
@@ -53,22 +57,7 @@ class EmberClashApp {
   private loop = (now: number): void => {
     const rawDt = Math.max(0, (now - this.lastTimestamp) / 1000);
     this.lastTimestamp = now;
-    const clampedDt = Math.min(rawDt, CONFIG.maxDeltaSeconds);
-    this.accumulator += clampedDt;
-
-    let ticks = 0;
-    while (
-      this.accumulator >= CONFIG.fixedStepSeconds &&
-      ticks < CONFIG.maxSimTicksPerFrame
-    ) {
-      this.tick(CONFIG.fixedStepSeconds);
-      this.accumulator -= CONFIG.fixedStepSeconds;
-      ticks += 1;
-    }
-
-    if (ticks >= CONFIG.maxSimTicksPerFrame) {
-      this.accumulator = 0;
-    }
+    this.clock.advance(rawDt, (fixedDt) => this.tick(fixedDt));
 
     this.render();
     requestAnimationFrame(this.loop);
@@ -124,8 +113,15 @@ class EmberClashApp {
         break;
     }
 
-    // Step simulation only when menu is not blocking
-    if (!this.menu.blocksSimulation()) {
+    // Visual background particles always drift smoothly (decoupled from simulation)
+    this.arenaRenderer.tickVisuals();
+
+    // Sync engine pause state with menu blocking
+    const blocked = this.menu.blocksSimulation();
+    this.match.setPaused(blocked);
+
+    // Step authoritative engine simulation only when not paused by menu
+    if (!blocked) {
       const isSinglePlayer = this.settings.gameMode === 'cpu';
       this.match.update(
         (playerIdx) =>
@@ -153,9 +149,6 @@ class EmberClashApp {
           }
         }
       }
-    } else {
-      // Keep background ember particles gently drifting on menu screens
-      this.match.arena.tickVisuals();
     }
   }
 
@@ -222,9 +215,9 @@ class EmberClashApp {
     ctx.scale(worldScale, worldScale);
     ctx.translate(-(this.cameraX + shakeX), -(this.cameraY + shakeY));
 
-    this.match.arena.render(ctx);
-    this.match.fighters[0].render(ctx, this.settings.colorBlindPalette);
-    this.match.fighters[1].render(ctx, this.settings.colorBlindPalette);
+    this.arenaRenderer.render(ctx, this.match.arena);
+    renderFighter(ctx, this.match.fighters[0], this.settings.colorBlindPalette);
+    renderFighter(ctx, this.match.fighters[1], this.settings.colorBlindPalette);
     Hud.drawWorldOverlays(ctx, this.match, this.settings.colorBlindPalette);
     ctx.restore();
 

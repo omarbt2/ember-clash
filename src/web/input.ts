@@ -1,3 +1,4 @@
+import { sampleFighterInputFrame } from '../engine/input/inputFrame.ts';
 import { CONFIG } from './config';
 import type { CombatIntent, KeyBindings, PlayerIntent } from './types';
 
@@ -240,37 +241,20 @@ export class InputManager {
     bindings: KeyBindings,
     isSinglePlayer: boolean
   ): { motion: PlayerIntent; combat: CombatIntent } {
-    let moveLeft = this.isHeld(bindings.moveLeft);
-    let moveRight = this.isHeld(bindings.moveRight);
-    let jumpPressed = this.wasPressed(bindings.jump);
-    let fastFallHeld = this.isHeld(bindings.fastFall);
-    let jabPressed = this.wasPressed(bindings.jab);
-    let ftiltPressed = this.wasPressed(bindings.ftilt);
-    let nairPressed = this.wasPressed(bindings.nair);
-
-    if (playerIndex === 0) {
-      // Allow Space as alternate jump for P1 (matches README controls)
-      if (this.wasPressed('Space')) jumpPressed = true;
-      // In single-player vs CPU, also allow arrow keys for comfortable movement
-      if (isSinglePlayer) {
-        if (this.isHeld('ArrowLeft')) moveLeft = true;
-        if (this.isHeld('ArrowRight')) moveRight = true;
-        if (this.wasPressed('ArrowUp')) jumpPressed = true;
-        if (this.isHeld('ArrowDown')) fastFallHeld = true;
+    return sampleFighterInputFrame(
+      playerIndex,
+      bindings,
+      isSinglePlayer,
+      {
+        held: this.held,
+        justPressed: this.justPressed,
+      },
+      {
+        axisX: this.padAxisX,
+        axisY: this.padAxisY,
+        heldButtons: this.padHeld,
+        justPressedButtons: this.padJustPressed,
       }
-      // Gamepad support for P1
-      if (this.padAxisX < -0.25 || this.padHeld.has(14)) moveLeft = true;
-      if (this.padAxisX > 0.25 || this.padHeld.has(15)) moveRight = true;
-      if (this.padAxisY > 0.35 || this.padHeld.has(13)) fastFallHeld = true;
-      if (this.padJustPressed.has(0) || this.padJustPressed.has(12)) jumpPressed = true;
-      if (this.padJustPressed.has(2)) jabPressed = true;
-      if (this.padJustPressed.has(1)) ftiltPressed = true;
-      if (this.padJustPressed.has(3)) nairPressed = true;
-    }
-
-    return {
-      motion: { moveLeft, moveRight, jumpPressed, fastFallHeld },
-      combat: { jabPressed, ftiltPressed, nairPressed },
-    };
+    );
   }
 }
