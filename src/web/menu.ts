@@ -1,3 +1,10 @@
+import { arenaRegistry } from '../engine/index.ts';
+import { renderArenaThumbnail } from './arena';
+import {
+  getArenaSelectList,
+  resolveArenaSelectIndex,
+  stepArenaSelect,
+} from './arenaSelectState';
 import {
   COLORS,
   CONFIG,
@@ -8,7 +15,7 @@ import {
 } from './config';
 import { formatKeyCode, InputManager } from './input';
 import { spriteBank } from './sprites';
-import { DifficultyName, FighterId, KeyBindings, Settings, SfxId } from './types';
+import { ArenaId, DifficultyName, FighterId, KeyBindings, Settings, SfxId } from './types';
 import type { AudioEngine } from './audio';
 
 export enum MenuState {
@@ -20,6 +27,7 @@ export enum MenuState {
   Settings = 5,
   Controls = 6,
   RemapCapture = 7,
+  ArenaSelect = 8,
 }
 
 export enum MenuAction {
@@ -29,6 +37,7 @@ export enum MenuAction {
   ResumeMatch = 3,
   ReturnToMain = 4,
   SaveSettings = 5,
+  PreviewArena = 6,
 }
 
 interface ClickRegion {
@@ -66,6 +75,9 @@ export class Menu {
 
   // Fighter select focus: 0 = P1, 1 = P2/CPU
   private selectSlot: 0 | 1 = 0;
+
+  // Arena select focus (2x2 grid over registered arenas)
+  private arenaSelectIndex = 0;
 
   blocksSimulation(): boolean {
     return this.state !== MenuState.Play;
@@ -144,6 +156,11 @@ export class Menu {
       return;
     }
 
+    if (this.state === MenuState.ArenaSelect) {
+      this.updateArenaSelect(input, settings, audio);
+      return;
+    }
+
     if (this.state === MenuState.Controls) {
       if (input.menuCancel() || input.menuConfirm()) {
         audio.play(SfxId.MenuBack);
@@ -178,33 +195,41 @@ export class Menu {
         this.selectedIndex = 0;
       }
     } else if (input.menuConfirm()) {
-      this.activateListEntry(this.selectedIndex, audio);
+      this.activateListEntry(this.selectedIndex, settings, audio);
     }
   }
 
+  private openArenaSelect(returnTo: MenuState, settings: Settings): void {
+    this.returnState = returnTo;
+    this.arenaSelectIndex = resolveArenaSelectIndex(settings.arenaId);
+    this.state = MenuState.ArenaSelect;
+  }
+
   private getListCount(): number {
-    if (this.state === MenuState.Main) return 4;
+    if (this.state === MenuState.Main) return 5;
     if (this.state === MenuState.Paused) return 5;
-    if (this.state === MenuState.Rematch) return 3;
+    if (this.state === MenuState.Rematch) return 4;
     return 1;
   }
 
-  private activateListEntry(index: number, audio: AudioEngine): void {
+  private activateListEntry(index: number, settings: Settings, audio: AudioEngine): void {
     if (this.state === MenuState.Main) {
       if (index === 0) {
-        audio.play(SfxId.MatchStart);
-        this.pendingAction = MenuAction.StartMatch;
-        this.state = MenuState.Play;
+        audio.play(SfxId.MenuConfirm);
+        this.openArenaSelect(MenuState.Main, settings);
       } else if (index === 1) {
         audio.play(SfxId.MenuConfirm);
         this.state = MenuState.FighterSelect;
         this.selectSlot = 0;
       } else if (index === 2) {
         audio.play(SfxId.MenuConfirm);
+        this.openArenaSelect(MenuState.Main, settings);
+      } else if (index === 3) {
+        audio.play(SfxId.MenuConfirm);
         this.returnState = MenuState.Main;
         this.state = MenuState.Settings;
         this.selectedIndex = 0;
-      } else if (index === 3) {
+      } else if (index === 4) {
         audio.play(SfxId.MenuConfirm);
         this.returnState = MenuState.Main;
         this.state = MenuState.Controls;
@@ -240,9 +265,12 @@ export class Menu {
         this.state = MenuState.Play;
       } else if (index === 1) {
         audio.play(SfxId.MenuConfirm);
+        this.openArenaSelect(MenuState.Rematch, settings);
+      } else if (index === 2) {
+        audio.play(SfxId.MenuConfirm);
         this.state = MenuState.FighterSelect;
         this.selectSlot = 0;
-      } else if (index === 2) {
+      } else if (index === 3) {
         audio.play(SfxId.MenuBack);
         this.pendingAction = MenuAction.ReturnToMain;
         this.state = MenuState.Main;
@@ -274,13 +302,50 @@ export class Menu {
       this.selectSlot = this.selectSlot === 0 ? 1 : 0;
       audio.play(SfxId.MenuMove);
     } else if (input.menuConfirm()) {
-      audio.play(SfxId.MatchStart);
-      this.pendingAction = MenuAction.StartMatch;
-      this.state = MenuState.Play;
+      audio.play(SfxId.MenuConfirm);
+      this.openArenaSelect(MenuState.FighterSelect, settings);
     } else if (input.menuCancel()) {
       audio.play(SfxId.MenuBack);
       this.state = MenuState.Main;
       this.selectedIndex = 0;
+    }
+  }
+
+  private updateArenaSelect(
+    input: InputManager,
+    settings: Settings,
+    audio: AudioEngine
+  ): void {
+    const res = stepArenaSelect(this.arenaSelectIndex, {
+      left: input.menuLeft(),
+      right: input.menuRight(),
+      up: input.menuUp(),
+      down: input.menuDown(),
+      confirm: input.menuConfirm(),
+      cancel: input.menuCancel(),
+    });
+
+    if (res.moved) {
+      this.arenaSelectIndex = res.selectedIndex;
+      settings.arenaId = res.arenaId;
+      this.pendingAction = MenuAction.PreviewArena;
+      audio.play(SfxId.MenuMove);
+      return;
+    }
+
+    if (res.cancelled) {
+      audio.play(SfxId.MenuBack);
+      this.pendingAction = MenuAction.SaveSettings;
+      this.state = this.returnState;
+      this.selectedIndex = 0;
+      return;
+    }
+
+    if (res.confirmed) {
+      settings.arenaId = res.arenaId;
+      audio.play(SfxId.MatchStart);
+      this.pendingAction = MenuAction.StartMatch;
+      this.state = MenuState.Play;
     }
   }
 
@@ -398,11 +463,15 @@ export class Menu {
       case MenuState.FighterSelect:
         this.renderFighterSelect(ctx, settings, audio);
         break;
+      case MenuState.ArenaSelect:
+        this.renderArenaSelect(ctx, settings, audio);
+        break;
       case MenuState.Paused:
         this.renderSimpleList(
           ctx,
           'PAUSED',
           ['RESUME', 'RESTART MATCH', 'SETTINGS', 'CONTROLS', 'QUIT TO TITLE'],
+          settings,
           audio
         );
         break;
@@ -410,7 +479,8 @@ export class Menu {
         this.renderSimpleList(
           ctx,
           'MATCH COMPLETE',
-          ['REMATCH', 'FIGHTER SELECT', 'MAIN MENU'],
+          ['REMATCH', 'STAGE SELECT', 'FIGHTER SELECT', 'MAIN MENU'],
+          settings,
           audio
         );
         break;
@@ -482,19 +552,20 @@ export class Menu {
     ctx.fillStyle = '#f5cb5c';
     ctx.fillText('EMBER CLASH', W * 0.5, 152);
 
+    const currentArena = arenaRegistry.tryGet(settings.arenaId);
     ctx.font = '600 15px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = '#a8b7d4';
     ctx.fillText(
-      `2D PLATFORM FIGHTER  ·  ${settings.gameMode === 'cpu' ? `1P VS CPU (${settings.aiDifficulty.toUpperCase()})` : '2P LOCAL VERSUS'}`,
+      `2D PLATFORM FIGHTER  ·  ${settings.gameMode === 'cpu' ? `1P VS CPU (${settings.aiDifficulty.toUpperCase()})` : '2P LOCAL VERSUS'}  ·  ${currentArena ? currentArena.name : 'OBSIDIAN BRIDGE'}`,
       W * 0.5,
       204
     );
 
-    const items = ['PLAY MATCH', 'FIGHTER SELECT', 'SETTINGS', 'CONTROLS'];
+    const items = ['PLAY MATCH', 'FIGHTER SELECT', 'STAGE SELECT', 'SETTINGS', 'CONTROLS'];
     const btnW = 320;
-    const btnH = 52;
-    const startY = 276;
-    const gap = 16;
+    const btnH = 48;
+    const startY = 252;
+    const gap = 14;
 
     items.forEach((label, idx) => {
       const bx = (W - btnW) * 0.5;
@@ -511,7 +582,7 @@ export class Menu {
         hoverId: id,
         onClick: () => {
           this.selectedIndex = idx;
-          this.activateListEntry(idx, audio);
+          this.activateListEntry(idx, settings, audio);
         },
       });
     });
@@ -733,7 +804,7 @@ export class Menu {
       actionY,
       310,
       52,
-      'START FIGHT',
+      'SELECT STAGE',
       this.hoveredId === 'fs_start',
       true
     );
@@ -744,17 +815,215 @@ export class Menu {
       h: 52,
       hoverId: 'fs_start',
       onClick: () => {
+        audio.play(SfxId.MenuConfirm);
+        this.openArenaSelect(MenuState.FighterSelect, settings);
+      },
+    });
+  }
+
+  private renderArenaSelect(
+    ctx: CanvasRenderingContext2D,
+    settings: Settings,
+    audio: AudioEngine
+  ): void {
+    const W = CONFIG.renderWidth;
+    const arenas = getArenaSelectList();
+    this.arenaSelectIndex = resolveArenaSelectIndex(settings.arenaId);
+    const activeArena = arenas[this.arenaSelectIndex] ?? arenas[0];
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 36px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#f5cb5c';
+    ctx.fillText('STAGE SELECT', W * 0.5, 50);
+
+    const p1Prof = getFighterProfile(settings.p1Fighter);
+    const p2Prof = getFighterProfile(settings.p2Fighter);
+    ctx.font = '600 13px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#a8b7d4';
+    ctx.fillText(
+      `P1 ${p1Prof.name}  VS  ${settings.gameMode === 'cpu' ? `CPU (${settings.aiDifficulty.toUpperCase()})` : 'P2'} ${p2Prof.name}`,
+      W * 0.5,
+      82
+    );
+
+    // 2x2 Stage Card Grid
+    const cardW = 470;
+    const cardH = 198;
+    const gapX = 36;
+    const gapY = 22;
+    const startX = (W - (cardW * 2 + gapX)) * 0.5;
+    const startY = 108;
+
+    arenas.forEach((arenaDef, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = startX + col * (cardW + gapX);
+      const cy = startY + row * (cardH + gapY);
+      const id = `arena_${arenaDef.id}`;
+      const isSelected = idx === this.arenaSelectIndex;
+      const isHovered = this.hoveredId === id;
+
+      ctx.fillStyle = isSelected
+        ? 'rgba(30, 38, 66, 0.96)'
+        : isHovered
+          ? 'rgba(24, 32, 56, 0.94)'
+          : 'rgba(16, 22, 40, 0.9)';
+      ctx.fillRect(cx, cy, cardW, cardH);
+
+      ctx.strokeStyle = isSelected
+        ? '#f5cb5c'
+        : isHovered
+          ? 'rgba(245, 203, 92, 0.65)'
+          : 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = isSelected ? 3 : 1.5;
+      ctx.strokeRect(cx + 1, cy + 1, cardW - 2, cardH - 2);
+
+      // Visual miniature preview on left side of card
+      const thumbX = cx + 14;
+      const thumbY = cy + 14;
+      const thumbW = 212;
+      const thumbH = 128;
+      renderArenaThumbnail(ctx, arenaDef, thumbX, thumbY, thumbW, thumbH);
+      ctx.strokeStyle = isSelected ? 'rgba(245, 203, 92, 0.8)' : 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(thumbX + 0.5, thumbY + 0.5, thumbW - 1, thumbH - 1);
+
+      // Right info column inside card
+      const infoX = thumbX + thumbW + 16;
+      const infoW = cardW - (thumbW + 44);
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.font = '800 17px "JetBrains Mono", monospace';
+      ctx.fillStyle = isSelected ? '#f5cb5c' : '#f0f4fc';
+      ctx.fillText(arenaDef.name, infoX, cy + 16);
+
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#8fa8d4';
+      ctx.fillText(arenaDef.subtitle.toUpperCase(), infoX, cy + 40);
+
+      // Layout metadata tag
+      const tagLabel =
+        arenaDef.metadata.layoutType === 'competitive_flat'
+          ? 'TOURNAMENT FLAT'
+          : arenaDef.metadata.layoutType === 'symmetrical'
+            ? 'BALANCED SYMMETRICAL'
+            : arenaDef.metadata.layoutType === 'asymmetrical'
+              ? 'ASYMMETRICAL HEIGHTS'
+              : 'VERTICAL MULTI-TIER';
+      ctx.fillStyle = isSelected ? 'rgba(245, 203, 92, 0.2)' : 'rgba(130, 165, 220, 0.14)';
+      ctx.fillRect(infoX, cy + 62, Math.min(infoW, 178), 22);
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = isSelected ? '#f5cb5c' : '#a8c2e8';
+      ctx.fillText(tagLabel, infoX + 8, cy + 67);
+
+      // Platform / recovery concise readout
+      ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#c4d2ea';
+      ctx.fillText(
+        `Platforms: ${1 + arenaDef.elevatedPlatforms.length}  ·  Recovery: ${arenaDef.metadata.recoveryDifficulty}`,
+        infoX,
+        cy + 94
+      );
+
+      if (isSelected) {
+        ctx.fillStyle = '#f5cb5c';
+        ctx.fillRect(infoX, cy + 118, 96, 22);
+        ctx.fillStyle = '#101524';
+        ctx.font = '800 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('SELECTED', infoX + 48, cy + 123);
+      }
+
+      // Concise description strip along card bottom
+      ctx.textAlign = 'left';
+      ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = isSelected ? '#e8eef9' : '#9eb0d0';
+      ctx.fillText(arenaDef.description, cx + 14, cy + 158, cardW - 28);
+
+      this.clickRegions.push({
+        x: cx,
+        y: cy,
+        w: cardW,
+        h: cardH,
+        hoverId: id,
+        onClick: () => {
+          if (this.arenaSelectIndex === idx) {
+            settings.arenaId = arenaDef.id as ArenaId;
+            audio.play(SfxId.MatchStart);
+            this.pendingAction = MenuAction.StartMatch;
+            this.state = MenuState.Play;
+          } else {
+            this.arenaSelectIndex = idx;
+            settings.arenaId = arenaDef.id as ArenaId;
+            this.pendingAction = MenuAction.PreviewArena;
+            audio.play(SfxId.MenuMove);
+          }
+        },
+      });
+    });
+
+    // Selected Arena Summary Bar + Action Buttons
+    const backX = W * 0.5 - 270;
+    const startBtnX = W * 0.5 - 40;
+    const actionY = 568;
+
+    this.drawButton(ctx, backX, actionY, 200, 52, 'BACK', this.hoveredId === 'as_back', false);
+    this.clickRegions.push({
+      x: backX,
+      y: actionY,
+      w: 200,
+      h: 52,
+      hoverId: 'as_back',
+      onClick: () => {
+        audio.play(SfxId.MenuBack);
+        this.pendingAction = MenuAction.SaveSettings;
+        this.state = this.returnState;
+        this.selectedIndex = 0;
+      },
+    });
+
+    this.drawButton(
+      ctx,
+      startBtnX,
+      actionY,
+      310,
+      52,
+      `FIGHT · ${activeArena.name}`,
+      this.hoveredId === 'as_start',
+      true
+    );
+    this.clickRegions.push({
+      x: startBtnX,
+      y: actionY,
+      w: 310,
+      h: 52,
+      hoverId: 'as_start',
+      onClick: () => {
+        settings.arenaId = activeArena.id as ArenaId;
         audio.play(SfxId.MatchStart);
         this.pendingAction = MenuAction.StartMatch;
         this.state = MenuState.Play;
       },
     });
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(186, 202, 228, 0.78)';
+    ctx.fillText(
+      'Arrows / WASD / D-Pad to browse stages  ·  Enter / Space / A to confirm  ·  Esc / B to go back',
+      W * 0.5,
+      656
+    );
   }
 
   private renderSimpleList(
     ctx: CanvasRenderingContext2D,
     title: string,
     items: string[],
+    settings: Settings,
     audio: AudioEngine
   ): void {
     const W = CONFIG.renderWidth;
@@ -784,7 +1053,7 @@ export class Menu {
         hoverId: id,
         onClick: () => {
           this.selectedIndex = idx;
-          this.activateListEntry(idx, audio);
+          this.activateListEntry(idx, settings, audio);
         },
       });
     });

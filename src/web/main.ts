@@ -2,6 +2,7 @@ import { FixedStepClock } from '../engine/core/clock.ts';
 import { Match } from '../engine/core/match.ts';
 import { ArenaRenderer } from './arena';
 import { AudioEngine } from './audio';
+import { DynamicCamera } from './camera';
 import { COLORS, CONFIG, rgbaStr } from './config';
 import { renderFighter } from './fighter';
 import { Hud } from './hud';
@@ -20,9 +21,8 @@ class EmberClashApp {
   private menu = new Menu();
   private match: Match;
   private arenaRenderer = new ArenaRenderer();
+  private camera: DynamicCamera;
 
-  private cameraX = 0;
-  private cameraY = 0;
   private clock = new FixedStepClock(CONFIG);
   private lastTimestamp = 0;
   private matchOverDelay = 0;
@@ -45,8 +45,16 @@ class EmberClashApp {
       this.settings.p1Fighter,
       this.settings.p2Fighter,
       this.settings.aiDifficulty,
-      this.settings.gameMode
+      this.settings.gameMode,
+      { arenaId: this.settings.arenaId }
     );
+    this.camera = new DynamicCamera(this.match.arena.world);
+    this.camera.snapTo({
+      fighters: this.match.fighters,
+      bounds: this.match.arena.cameraBounds,
+      world: this.match.arena.world,
+      activeMatch: false,
+    });
   }
 
   start(): void {
@@ -86,9 +94,16 @@ class EmberClashApp {
           this.settings.p1Fighter,
           this.settings.p2Fighter,
           this.settings.aiDifficulty,
-          this.settings.gameMode
+          this.settings.gameMode,
+          this.settings.arenaId
         );
         this.match.reset();
+        this.camera.snapTo({
+          fighters: this.match.fighters,
+          bounds: this.match.arena.cameraBounds,
+          world: this.match.arena.world,
+          activeMatch: true,
+        });
         this.matchOverDelay = 0;
         this.menu.enterPlay();
         break;
@@ -100,10 +115,22 @@ class EmberClashApp {
           this.settings.p1Fighter,
           this.settings.p2Fighter,
           this.settings.aiDifficulty,
-          this.settings.gameMode
+          this.settings.gameMode,
+          this.settings.arenaId
         );
         this.match.reset();
         this.matchOverDelay = 0;
+        break;
+      case MenuAction.PreviewArena:
+        saveSettings(this.settings);
+        this.match.configure(
+          this.settings.p1Fighter,
+          this.settings.p2Fighter,
+          this.settings.aiDifficulty,
+          this.settings.gameMode,
+          this.settings.arenaId
+        );
+        this.match.reset();
         break;
       case MenuAction.SaveSettings:
         saveSettings(this.settings);
@@ -150,46 +177,15 @@ class EmberClashApp {
         }
       }
     }
-  }
 
-  private updateCamera(worldScale: number): void {
-    const f0 = this.match.fighters[0];
-    const f1 = this.match.fighters[1];
-    const f0Alive = !f0.dead;
-    const f1Alive = !f1.dead;
-
-    let focusX: number;
-    let focusY: number;
-
-    if (f0Alive && f1Alive) {
-      focusX = (f0.body.x + f1.body.x) * 0.5 + 24;
-      focusY = (f0.body.y + f1.body.y) * 0.5 + 32;
-    } else if (f0Alive) {
-      focusX = f0.body.x + 24;
-      focusY = f0.body.y + 32;
-    } else if (f1Alive) {
-      focusX = f1.body.x + 24;
-      focusY = f1.body.y + 32;
-    } else {
-      focusX = CONFIG.renderWidth * 0.5;
-      focusY = CONFIG.renderHeight * 0.5;
-    }
-
-    // Vertical bias so floor sits cleanly in the lower third
-    focusY += 40;
-
-    const visibleW = CONFIG.renderWidth / worldScale;
-    const visibleH = CONFIG.renderHeight / worldScale;
-    const targetX = focusX - visibleW * 0.5;
-    const targetY = focusY - visibleH * 0.5;
-
-    this.cameraX += (targetX - this.cameraX) * 0.16;
-    this.cameraY += (targetY - this.cameraY) * 0.16;
-
-    const maxCamX = Math.max(0, CONFIG.renderWidth - visibleW);
-    const maxCamY = Math.max(0, CONFIG.renderHeight - visibleH);
-    this.cameraX = Math.max(0, Math.min(maxCamX, this.cameraX));
-    this.cameraY = Math.max(0, Math.min(maxCamY, this.cameraY));
+    // Update dynamic camera smoothly at fixed 60 Hz (never mutates engine state)
+    this.camera.update({
+      fighters: this.match.fighters,
+      bounds: this.match.arena.cameraBounds,
+      world: this.match.arena.world,
+      activeMatch: this.menu.state === MenuState.Play,
+      dt,
+    });
   }
 
   private render(): void {
@@ -198,24 +194,16 @@ class EmberClashApp {
     ctx.fillRect(0, 0, CONFIG.renderWidth, CONFIG.renderHeight);
 
     const isPlaying = this.menu.state === MenuState.Play;
-    const worldScale = isPlaying ? CONFIG.matchZoom : 1.0;
-
-    if (isPlaying) {
-      this.updateCamera(worldScale);
-    } else {
-      this.cameraX = 0;
-      this.cameraY = 0;
-    }
-
+    const cam = this.camera.state;
     const shakeX = this.settings.screenShake ? this.match.koShakeOffsetX : 0;
     const shakeY = this.settings.screenShake ? this.match.koShakeOffsetY : 0;
 
-    // 1) World-space pass (Arena + Feline Fighters + Floating Damage + Hit Sparks)
+    // 1) World-space pass (Dynamic Camera + Arena + Feline Fighters + Floating Damage + Hit Sparks)
     ctx.save();
-    ctx.scale(worldScale, worldScale);
-    ctx.translate(-(this.cameraX + shakeX), -(this.cameraY + shakeY));
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-(cam.x + shakeX), -(cam.y + shakeY));
 
-    this.arenaRenderer.render(ctx, this.match.arena);
+    this.arenaRenderer.render(ctx, this.match.arena, cam);
     renderFighter(ctx, this.match.fighters[0], this.settings.colorBlindPalette);
     renderFighter(ctx, this.match.fighters[1], this.settings.colorBlindPalette);
     Hud.drawWorldOverlays(ctx, this.match, this.settings.colorBlindPalette);

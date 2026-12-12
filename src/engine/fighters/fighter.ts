@@ -120,9 +120,10 @@ export class Fighter {
     const sx = opponentBody
       ? arena.selectSafeSpawnX(this.playerIndex, opponentBody)
       : arena.spawnX(this.playerIndex);
+    const sy = arena.spawnYFor ? arena.spawnYFor(this.playerIndex) : arena.spawnY;
     this.body = {
       x: sx,
-      y: arena.spawnY - FIGHTER_BODY_HEIGHT,
+      y: sy - FIGHTER_BODY_HEIGHT,
       w: FIGHTER_BODY_WIDTH,
       h: FIGHTER_BODY_HEIGHT,
     };

@@ -40,6 +40,10 @@ export class InputManager {
   private padHeld = new Set<number>();
   private padAxisX = 0;
   private padAxisY = 0;
+  private prevStickDirX: -1 | 0 | 1 = 0;
+  private prevStickDirY: -1 | 0 | 1 = 0;
+  private stickEdgeX: -1 | 0 | 1 = 0;
+  private stickEdgeY: -1 | 0 | 1 = 0;
 
   pointer: PointerState = { x: 0, y: 0, clicked: false, inside: false };
   private queuedClick = false;
@@ -132,6 +136,8 @@ export class InputManager {
     this.padHeld.clear();
     this.padAxisX = 0;
     this.padAxisY = 0;
+    this.stickEdgeX = 0;
+    this.stickEdgeY = 0;
 
     if (!navigator.getGamepads) return;
     const pads = navigator.getGamepads();
@@ -144,12 +150,24 @@ export class InputManager {
     }
     if (!pad) {
       this.prevGamepadButtons = [];
+      this.prevStickDirX = 0;
+      this.prevStickDirY = 0;
       return;
     }
 
     const deadzone = 0.25;
     this.padAxisX = Math.abs(pad.axes[0] ?? 0) > deadzone ? (pad.axes[0] ?? 0) : 0;
     this.padAxisY = Math.abs(pad.axes[1] ?? 0) > deadzone ? (pad.axes[1] ?? 0) : 0;
+
+    const menuThreshold = 0.55;
+    const dirX: -1 | 0 | 1 =
+      this.padAxisX < -menuThreshold ? -1 : this.padAxisX > menuThreshold ? 1 : 0;
+    const dirY: -1 | 0 | 1 =
+      this.padAxisY < -menuThreshold ? -1 : this.padAxisY > menuThreshold ? 1 : 0;
+    if (dirX !== 0 && dirX !== this.prevStickDirX) this.stickEdgeX = dirX;
+    if (dirY !== 0 && dirY !== this.prevStickDirY) this.stickEdgeY = dirY;
+    this.prevStickDirX = dirX;
+    this.prevStickDirY = dirY;
 
     for (let i = 0; i < pad.buttons.length; i++) {
       const pressed = Boolean(pad.buttons[i]?.pressed);
@@ -184,7 +202,8 @@ export class InputManager {
     return (
       this.wasPressed('ArrowUp') ||
       this.wasPressed('KeyW') ||
-      this.padJustPressed.has(12)
+      this.padJustPressed.has(12) ||
+      this.stickEdgeY === -1
     );
   }
 
@@ -192,7 +211,8 @@ export class InputManager {
     return (
       this.wasPressed('ArrowDown') ||
       this.wasPressed('KeyS') ||
-      this.padJustPressed.has(13)
+      this.padJustPressed.has(13) ||
+      this.stickEdgeY === 1
     );
   }
 
@@ -200,7 +220,8 @@ export class InputManager {
     return (
       this.wasPressed('ArrowLeft') ||
       this.wasPressed('KeyA') ||
-      this.padJustPressed.has(14)
+      this.padJustPressed.has(14) ||
+      this.stickEdgeX === -1
     );
   }
 
@@ -208,7 +229,8 @@ export class InputManager {
     return (
       this.wasPressed('ArrowRight') ||
       this.wasPressed('KeyD') ||
-      this.padJustPressed.has(15)
+      this.padJustPressed.has(15) ||
+      this.stickEdgeX === 1
     );
   }
 

@@ -115,6 +115,11 @@ export enum SfxId {
 }
 
 export type FighterId = 'cat_01' | 'cat_02' | 'cat_03';
+export type ArenaId =
+  | 'ember_citadel'
+  | 'moonlit_rooftops'
+  | 'obsidian_bridge'
+  | 'sky_spire';
 export type DifficultyName = 'easy' | 'standard' | 'hard';
 export type GameMode = 'cpu' | 'local2p';
 
@@ -141,6 +146,7 @@ export interface Settings {
   gameMode: GameMode;
   p1Fighter: FighterId;
   p2Fighter: FighterId;
+  arenaId: ArenaId;
   p1Bindings: KeyBindings;
   p2Bindings: KeyBindings;
 }

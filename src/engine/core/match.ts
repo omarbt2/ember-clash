@@ -1,7 +1,11 @@
 import { AiController } from '../ai/aiController.ts';
 import { Xorshift32 } from '../ai/rng.ts';
 import { Arena } from '../arenas/arena.ts';
-import { aabbIntersects, type ArenaSnapshot } from '../arenas/types.ts';
+import {
+  aabbIntersects,
+  type ArenaDefinition,
+  type ArenaSnapshot,
+} from '../arenas/types.ts';
 import {
   BASELINE_ATTACKS,
   computeKnockbackVelocity,
@@ -16,6 +20,7 @@ import {
   AttackId,
   MatchPhase,
   SfxId,
+  type ArenaId,
   type DifficultyName,
   type FighterId,
   type FighterInputFrame,
@@ -34,6 +39,8 @@ export interface MatchOptions {
   p2Id?: FighterId;
   difficulty?: DifficultyName;
   mode?: GameMode;
+  arenaId?: ArenaId | string;
+  arenaDefinition?: ArenaDefinition;
   arenaSnapshot?: ArenaSnapshot;
   attackCatalog?: AttackCatalog;
   shakeRngSeed?: number;
@@ -58,7 +65,7 @@ const DEFAULT_SHAKE_SEED = 0x54a4e001;
  * Owns Arena, Fighters, AI controllers, intro/grace gate, simultaneous hit resolution,
  * multi-hit tracking, 4-sided blast zones, safe respawning, pause/resume, deterministic
  * KO shake RNG, and 64-bit FNV-1a stateHash().
- * Zero DOM, Canvas, or Math.random() dependencies.
+ * Zero DOM, Canvas, or non-deterministic RNG dependencies.
  */
 export class Match {
   readonly arena: Arena;
@@ -85,15 +92,25 @@ export class Match {
   private p2Id: FighterId;
   private difficulty: DifficultyName;
   private mode: GameMode;
+  private configuredArenaId: string | null = null;
+  private configuredArenaDef: ArenaDefinition | null = null;
+  private configuredArenaSnap: ArenaSnapshot | null = null;
 
   constructor(
     p1Id: FighterId = 'cat_01',
     p2Id: FighterId = 'cat_02',
     difficulty: DifficultyName = 'standard',
     mode: GameMode = 'cpu',
-    options?: Pick<MatchOptions, 'arenaSnapshot' | 'attackCatalog' | 'shakeRngSeed'>
+    options?: Pick<
+      MatchOptions,
+      'arenaId' | 'arenaDefinition' | 'arenaSnapshot' | 'attackCatalog' | 'shakeRngSeed'
+    >
   ) {
-    this.arena = new Arena(options?.arenaSnapshot);
+    this.configuredArenaId = options?.arenaId ?? null;
+    this.configuredArenaDef = options?.arenaDefinition ?? null;
+    this.configuredArenaSnap = options?.arenaSnapshot ?? null;
+    this.arena = new Arena();
+    this.reloadConfiguredArena();
     this.attackCatalog = options?.attackCatalog ?? BASELINE_ATTACKS;
     this.shakeSeed = options?.shakeRngSeed ?? DEFAULT_SHAKE_SEED;
     this.shakeRng = new Xorshift32(this.shakeSeed);
@@ -107,6 +124,10 @@ export class Match {
     ];
     this.configureControllers();
     this.reset();
+  }
+
+  get arenaId(): string {
+    return this.arena.arenaId;
   }
 
   get matchStartupTicks(): number {
@@ -141,13 +162,32 @@ export class Match {
     p1Id: FighterId,
     p2Id: FighterId,
     difficulty: DifficultyName,
-    mode: GameMode
+    mode: GameMode,
+    arenaId?: ArenaId | string
   ): void {
     this.p1Id = p1Id;
     this.p2Id = p2Id;
     this.difficulty = difficulty;
     this.mode = mode;
+    if (arenaId !== undefined) {
+      this.configuredArenaId = arenaId;
+      this.configuredArenaDef = null;
+      this.configuredArenaSnap = null;
+      this.reloadConfiguredArena();
+    }
     this.configureControllers();
+  }
+
+  private reloadConfiguredArena(): void {
+    if (this.configuredArenaDef) {
+      this.arena.loadDefinition(this.configuredArenaDef);
+    } else if (this.configuredArenaId) {
+      this.arena.loadById(this.configuredArenaId);
+    } else if (this.configuredArenaSnap) {
+      this.arena.loadSnapshot(this.configuredArenaSnap);
+    } else {
+      this.arena.resetDefault();
+    }
   }
 
   private configureControllers(): void {
@@ -162,7 +202,7 @@ export class Match {
   }
 
   reset(): void {
-    this.arena.resetDefault();
+    this.reloadConfiguredArena();
     this.fighters = [
       new Fighter(0, this.p1Id, this.arena, this.attackCatalog),
       new Fighter(1, this.p2Id, this.arena, this.attackCatalog),

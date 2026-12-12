@@ -71,6 +71,7 @@ export function createDefaultSettings(): Settings {
     gameMode: 'cpu',
     p1Fighter: 'cat_01',
     p2Fighter: 'cat_02',
+    arenaId: 'obsidian_bridge',
     p1Bindings: { ...DEFAULT_P1_BINDINGS },
     p2Bindings: { ...DEFAULT_P2_BINDINGS },
   };

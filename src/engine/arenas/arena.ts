@@ -3,22 +3,39 @@ import { MOVEMENT_CONFIG, PHYSICS_CONFIG } from '../physics/config.ts';
 import type { Aabb, BlastZones, BlastZoneSide, Vec2 } from '../core/types.ts';
 import {
   aabbIntersects,
+  arenaDefinitionToSnapshot,
   createDefaultArenaSnapshot,
+  type ArenaDefinition,
   type ArenaSnapshot,
+  type ArenaWorldBounds,
+  type CameraBounds,
   type CollisionOutcome,
   type IArenaCollision,
   type Platform,
   type StagePositionInfo,
 } from './types.ts';
+import { getArenaDefinition } from './registry.ts';
+import { assertValidArenaDefinition } from './validation.ts';
+
+const DEFAULT_CAMERA_BOUNDS: CameraBounds = {
+  minX: -120,
+  maxX: SIMULATION_CONFIG.renderWidth + 120,
+  minY: -120,
+  maxY: SIMULATION_CONFIG.renderHeight + 60,
+  minZoom: 0.88,
+  maxZoom: 1.32,
+};
 
 /**
  * Authoritative headless Arena simulation.
  * Owns stage geometry, one-way & solid platform collision resolution (fixing the
  * C++ Arena.cpp horizontal velocity clamping bug), 4-sided blast zones, safe
- * spawn selection, and stage spatial classification for AI recovery.
+ * spawn selection, camera bounds metadata, and stage spatial classification for AI recovery.
  * Zero DOM, Canvas, or non-deterministic RNG dependencies.
  */
 export class Arena implements IArenaCollision {
+  arenaId = 'ember_citadel';
+  definition: ArenaDefinition | null = null;
   platforms: Platform[] = [];
   deathZoneY = SIMULATION_CONFIG.renderHeight + 200;
   blastZones: BlastZones = {
@@ -27,11 +44,24 @@ export class Arena implements IArenaCollision {
     top: -260,
     bottom: SIMULATION_CONFIG.renderHeight + 200,
   };
+  world: ArenaWorldBounds = {
+    width: SIMULATION_CONFIG.renderWidth,
+    height: SIMULATION_CONFIG.renderHeight,
+  };
+  cameraBounds: CameraBounds = { ...DEFAULT_CAMERA_BOUNDS };
   spawnY = SIMULATION_CONFIG.renderHeight - 80;
   private spawnXs: [number, number] = [340, SIMULATION_CONFIG.renderWidth - 340 - 48];
+  private spawnYs: [number, number] = [
+    SIMULATION_CONFIG.renderHeight - 80,
+    SIMULATION_CONFIG.renderHeight - 80,
+  ];
 
-  constructor(initial?: ArenaSnapshot) {
-    if (initial) {
+  constructor(initial?: ArenaSnapshot | ArenaDefinition | string) {
+    if (typeof initial === 'string') {
+      this.loadById(initial);
+    } else if (initial && 'mainPlatform' in initial) {
+      this.loadDefinition(initial);
+    } else if (initial) {
       this.loadSnapshot(initial);
     } else {
       this.resetDefault();
@@ -39,14 +69,27 @@ export class Arena implements IArenaCollision {
   }
 
   resetDefault(): void {
+    this.definition = null;
     this.loadSnapshot(createDefaultArenaSnapshot());
   }
 
+  loadById(id: string): void {
+    this.loadDefinition(getArenaDefinition(id));
+  }
+
+  loadDefinition(def: ArenaDefinition): void {
+    assertValidArenaDefinition(def);
+    this.definition = def;
+    this.loadSnapshot(arenaDefinitionToSnapshot(def));
+  }
+
   loadSnapshot(snap: ArenaSnapshot): void {
+    this.arenaId = snap.arenaId ?? 'ember_citadel';
     this.platforms = snap.platforms.map((p) => ({
       aabb: { ...p.aabb },
       isMainFloor: p.isMainFloor,
       oneWay: Boolean(p.oneWay),
+      label: p.label,
     }));
     this.deathZoneY = snap.deathZoneY;
     this.blastZones = snap.blastZones
@@ -57,21 +100,35 @@ export class Arena implements IArenaCollision {
           top: -260,
           bottom: snap.deathZoneY,
         };
+    this.world = snap.world
+      ? { ...snap.world }
+      : { width: SIMULATION_CONFIG.renderWidth, height: SIMULATION_CONFIG.renderHeight };
+    this.cameraBounds = snap.cameraBounds
+      ? { ...snap.cameraBounds }
+      : { ...DEFAULT_CAMERA_BOUNDS };
     this.spawnY = snap.spawnY;
     this.spawnXs = [snap.spawnXs[0], snap.spawnXs[1]];
+    this.spawnYs = snap.spawnYs
+      ? [snap.spawnYs[0], snap.spawnYs[1]]
+      : [snap.spawnY, snap.spawnY];
   }
 
   toSnapshot(): ArenaSnapshot {
     return {
+      arenaId: this.arenaId,
       platforms: this.platforms.map((p) => ({
         aabb: { ...p.aabb },
         isMainFloor: p.isMainFloor,
         oneWay: Boolean(p.oneWay),
+        label: p.label,
       })),
       deathZoneY: this.deathZoneY,
       blastZones: { ...this.blastZones },
       spawnXs: [this.spawnXs[0], this.spawnXs[1]],
       spawnY: this.spawnY,
+      spawnYs: [this.spawnYs[0], this.spawnYs[1]],
+      world: { ...this.world },
+      cameraBounds: { ...this.cameraBounds },
     };
   }
 
@@ -81,6 +138,10 @@ export class Arena implements IArenaCollision {
 
   spawnX(playerIndex: number): number {
     return this.spawnXs[playerIndex === 0 ? 0 : 1];
+  }
+
+  spawnYFor(playerIndex: number): number {
+    return this.spawnYs[playerIndex === 0 ? 0 : 1];
   }
 
   /**
