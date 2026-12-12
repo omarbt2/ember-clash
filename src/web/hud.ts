@@ -2,35 +2,53 @@ import { COLORS, COMBAT, CONFIG, getFighterProfile, rgbaStr } from './config';
 import { spriteBank } from './sprites';
 import { MatchPhase } from './types';
 import type { Fighter } from './fighter';
+import { getInterpolatedFighterOrigin } from './fighter';
 import type { Match } from './match';
+
+const HUD_TEXT_COLOR = rgbaStr(COLORS.hudText);
+const HUD_TEXT_CB_COLOR = rgbaStr(COLORS.hudTextColorBlind);
+const HUD_STOCK_LOST_COLOR = rgbaStr(COLORS.hudStockLost);
+const HIT_SPARK_OUTER_COLOR = '#fab43c';
+const HIT_SPARK_INNER_COLOR = rgbaStr(COLORS.hitSparkInner);
+const P1_COLOR = rgbaStr(COLORS.fighterP1);
+const P2_COLOR = rgbaStr(COLORS.fighterP2);
+const P1_CB_COLOR = rgbaStr(COLORS.fighterP1CB);
+const P2_CB_COLOR = rgbaStr(COLORS.fighterP2CB);
+const P1_RING_COLOR = rgbaStr(COLORS.fighterP1, 0.7);
+const P2_RING_COLOR = rgbaStr(COLORS.fighterP2, 0.7);
+const P1_CB_RING_COLOR = rgbaStr(COLORS.fighterP1CB, 0.7);
+const P2_CB_RING_COLOR = rgbaStr(COLORS.fighterP2CB, 0.7);
 
 export class Hud {
   static drawWorldOverlays(
     ctx: CanvasRenderingContext2D,
     match: Match,
-    colorBlind: boolean
+    colorBlind: boolean,
+    alpha = 1
   ): void {
     // Floating damage % above fighters (world space)
+    ctx.save();
+    ctx.font = '700 15px "JetBrains Mono", "Consolas", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+
     for (const f of match.fighters) {
       if (f.dead) continue;
       const dmg = `${f.damagePercent}%`;
-      const cx = f.body.x + f.body.w * 0.5;
-      const y = f.body.y - 52;
+      const origin = getInterpolatedFighterOrigin(f, alpha);
+      const cx = origin.x + f.body.w * 0.5;
+      const y = origin.y - 52;
 
-      ctx.save();
-      ctx.font = '700 15px "JetBrains Mono", "Consolas", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
       ctx.fillStyle = 'rgba(8, 12, 22, 0.85)';
       ctx.fillText(dmg, cx + 1.5, y + 1.5);
       ctx.fillStyle = colorBlind
-        ? rgbaStr(COLORS.hudTextColorBlind)
+        ? HUD_TEXT_CB_COLOR
         : f.damagePercent >= 100
           ? '#ff7a59'
-          : rgbaStr(COLORS.hudText);
+          : HUD_TEXT_COLOR;
       ctx.fillText(dmg, cx, y);
-      ctx.restore();
     }
+    ctx.restore();
 
     // Hit-spark burst at impact point
     if (match.hitSparkAge > 0 && match.lastHit.valid) {
@@ -53,7 +71,8 @@ export class Hud {
     ctx.translate(x, y);
 
     // Outer amber starburst
-    ctx.fillStyle = rgbaStr(COLORS.hitSparkOuter, Math.min(1, t + 0.25));
+    ctx.fillStyle = HIT_SPARK_OUTER_COLOR;
+    ctx.globalAlpha = Math.min(1, t + 0.25);
     ctx.fillRect(-armLong, -armShort, armLong * 2, armShort * 2);
     ctx.fillRect(-armShort, -armLong, armShort * 2, armLong * 2);
 
@@ -63,7 +82,8 @@ export class Hud {
     ctx.fillRect(-armShort * 0.7, -diag, armShort * 1.4, diag * 2);
 
     // Hot white core
-    ctx.fillStyle = rgbaStr(COLORS.hitSparkInner);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = HIT_SPARK_INNER_COLOR;
     const core = 7 * t + 3;
     ctx.fillRect(-core, -core, core * 2, core * 2);
     ctx.restore();
@@ -85,7 +105,7 @@ export class Hud {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText(
-      'A/D Move  ·  W/Space Jump  ·  S Fast Fall  ·  J Jab  ·  K Forward Tilt  ·  L Neutral Air  ·  P / Esc Pause',
+      'A/D Move · W/Space Jump · S Down · I Up-Aim · J Attack · K Tilt · L Air · U Special · O Smash · H Shield · N Dodge · P Pause',
       CONFIG.renderWidth * 0.5,
       CONFIG.renderHeight - 10
     );
@@ -128,14 +148,22 @@ export class Hud {
     const x = side === 0 ? margin : CONFIG.renderWidth - margin - cardW;
     const y = margin;
 
-    const accent =
+    const accentSolid =
       side === 0
         ? colorBlind
-          ? COLORS.fighterP1CB
-          : COLORS.fighterP1
+          ? P1_CB_COLOR
+          : P1_COLOR
         : colorBlind
-          ? COLORS.fighterP2CB
-          : COLORS.fighterP2;
+          ? P2_CB_COLOR
+          : P2_COLOR;
+    const accentRing =
+      side === 0
+        ? colorBlind
+          ? P1_CB_RING_COLOR
+          : P1_RING_COLOR
+        : colorBlind
+          ? P2_CB_RING_COLOR
+          : P2_RING_COLOR;
 
     ctx.save();
 
@@ -144,7 +172,7 @@ export class Hud {
     ctx.fillRect(x, y, cardW, cardH);
 
     // Top accent border
-    ctx.fillStyle = rgbaStr(accent);
+    ctx.fillStyle = accentSolid;
     ctx.fillRect(x, y, cardW, 3);
 
     // Subtle frame outline
@@ -158,7 +186,7 @@ export class Hud {
     const portY = y + 9;
     ctx.fillStyle = 'rgba(26, 35, 58, 0.9)';
     ctx.fillRect(portX, portY, portSize, portSize);
-    ctx.strokeStyle = rgbaStr(accent, 0.7);
+    ctx.strokeStyle = accentRing;
     ctx.strokeRect(portX + 0.5, portY + 0.5, portSize - 1, portSize - 1);
 
     if (sprite) {
@@ -179,7 +207,7 @@ export class Hud {
 
     // Tag + Fighter name
     ctx.font = '700 13px "JetBrains Mono", "Consolas", monospace';
-    ctx.fillStyle = rgbaStr(accent);
+    ctx.fillStyle = accentSolid;
     ctx.textBaseline = 'top';
     ctx.fillText(`${tag}  ${profile.name}`, infoX, y + 10);
 
@@ -194,10 +222,10 @@ export class Hud {
           ? infoX + i * (pipW + pipGap)
           : infoX - (i + 1) * pipW - i * pipGap;
       if (i < fighter.stocks) {
-        ctx.fillStyle = rgbaStr(accent);
+        ctx.fillStyle = accentSolid;
         ctx.fillRect(px, pipY, pipW, pipH);
       } else {
-        ctx.strokeStyle = rgbaStr(COLORS.hudStockLost);
+        ctx.strokeStyle = HUD_STOCK_LOST_COLOR;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(px + 0.75, pipY + 0.75, pipW - 1.5, pipH - 1.5);
       }
@@ -208,12 +236,12 @@ export class Hud {
     ctx.font = '800 30px "JetBrains Mono", "Consolas", monospace';
     ctx.textBaseline = 'bottom';
     const dmgColor = colorBlind
-      ? rgbaStr(COLORS.hudTextColorBlind)
+      ? HUD_TEXT_CB_COLOR
       : fighter.damagePercent >= 120
         ? '#ff5f4b'
         : fighter.damagePercent >= 70
           ? '#ffd166'
-          : rgbaStr(COLORS.hudText);
+          : HUD_TEXT_COLOR;
     ctx.fillStyle = dmgColor;
     ctx.fillText(dmgText, infoX, y + cardH - 6);
 

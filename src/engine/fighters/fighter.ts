@@ -1,16 +1,22 @@
 import {
+  attackFrameIsActive,
   attackTotalFrames,
   BASELINE_ATTACKS,
   getActiveHitGroups,
   getAttack,
   type AttackCatalog,
 } from '../combat/attacks.ts';
-import { COMBAT_CONFIG } from '../combat/config.ts';
+import {
+  getCharacterCombatProfile,
+  type CharacterCombatProfile,
+} from '../combat/characterMovesets.ts';
+import { COMBAT_CONFIG, DEFENSE_CONFIG } from '../combat/config.ts';
 import {
   AttackId,
   FighterState,
   type Aabb,
   type CombatIntent,
+  type DodgeKind,
   type FighterId,
   type PlayerIntent,
   type Vec2,
@@ -39,18 +45,26 @@ function rotateVec2(v: Vec2, radians: number): Vec2 {
   };
 }
 
+export interface IncomingHitResult {
+  readonly outcome: 'hit' | 'blocked' | 'shield_break' | 'countered' | 'invulnerable';
+  readonly counterDamage?: number;
+  readonly shieldHpRemaining?: number;
+}
+
+const MAX_ATTACK_SLOTS = 24;
+
 /**
  * Authoritative headless Fighter simulation.
- * Owns movement physics (ground accel/friction/walk-vs-run/turnaround, short/full hop,
- * 6f jump buffer, 5f coyote time, air control, DI, fast fall, one-way drop-through,
- * landing lag, knockdown, ground tech) and combat state (attacks, multi-hit tracking,
- * hitstun, interruption, invulnerability, stocks).
+ * Owns movement physics, full 17-move character combat state, defensive options
+ * (shield, shield break, spot dodge, roll, air dodge, counter stance),
+ * cooldowns, cancel chains, movement impulses, and deterministic animation/VFX cues.
  * Zero DOM, Canvas, spriteBank, or Math.random() dependencies.
  */
 export class Fighter {
   readonly playerIndex: number;
   fighterId: FighterId;
   attackCatalog: AttackCatalog;
+  combatProfile: CharacterCombatProfile;
 
   body: Aabb = { x: 0, y: 0, w: FIGHTER_BODY_WIDTH, h: FIGHTER_BODY_HEIGHT };
   prevBody: Aabb = { x: 0, y: 0, w: FIGHTER_BODY_WIDTH, h: FIGHTER_BODY_HEIGHT };
@@ -74,6 +88,8 @@ export class Fighter {
   // Phase 1 movement, platform, landing & tech timers
   coyoteFrames = 0;
   jumpBufferFrames = 0;
+  attackBufferFrames = 0;
+  bufferedAttackId: AttackId = AttackId.None;
   dropThroughFrames = 0;
   landingLagFrames = 0;
   knockdownFrames = 0;
@@ -86,6 +102,21 @@ export class Fighter {
   shortHopApplied = false;
   wasFastFallHeldOnGround = false;
   groundedTicks = 0;
+
+  // Phase 3 defensive, special cooldown, counter & air-dodge state
+  shieldHp: number = DEFENSE_CONFIG.maxShieldHp;
+  shieldStunFrames = 0;
+  shieldBreakFrames = 0;
+  dodgeFrames = 0;
+  dodgeDuration = 0;
+  dodgeKind: DodgeKind = 'none';
+  dodgeDir: -1 | 0 | 1 = 0;
+  airDodgeUsed = false;
+  helpless = false;
+  counterTriggeredDamage = 0;
+  private attackCooldowns = new Int16Array(MAX_ATTACK_SLOTS);
+  private customAttackDamageOverride = 0;
+  private customAttackKbOverride = 0;
 
   // Latest directional intent sampled (used for launch-frame DI angle shift)
   private lastMotionIntent: PlayerIntent = {
@@ -100,6 +131,7 @@ export class Fighter {
   hitFlashFrames = 0;
   landSquashFrames = 0;
   jumpBurstFrames = 0;
+  counterFlashFrames = 0;
   lastJumpedType: 'none' | 'first' | 'double' = 'none';
   lastLandedTech = false;
 
@@ -112,6 +144,7 @@ export class Fighter {
     this.playerIndex = playerIndex;
     this.fighterId = fighterId;
     this.attackCatalog = attackCatalog;
+    this.combatProfile = getCharacterCombatProfile(fighterId);
     this.stocks = COMBAT_CONFIG.startingStocks;
     this.respawn(arena);
   }
@@ -145,6 +178,8 @@ export class Fighter {
 
     this.coyoteFrames = MOVEMENT_CONFIG.coyoteTimeFrames;
     this.jumpBufferFrames = 0;
+    this.attackBufferFrames = 0;
+    this.bufferedAttackId = AttackId.None;
     this.dropThroughFrames = 0;
     this.landingLagFrames = 0;
     this.knockdownFrames = 0;
@@ -158,9 +193,24 @@ export class Fighter {
     this.wasFastFallHeldOnGround = false;
     this.groundedTicks = 1;
 
+    this.shieldHp = DEFENSE_CONFIG.maxShieldHp;
+    this.shieldStunFrames = 0;
+    this.shieldBreakFrames = 0;
+    this.dodgeFrames = 0;
+    this.dodgeDuration = 0;
+    this.dodgeKind = 'none';
+    this.dodgeDir = 0;
+    this.airDodgeUsed = false;
+    this.helpless = false;
+    this.counterTriggeredDamage = 0;
+    this.attackCooldowns.fill(0);
+    this.customAttackDamageOverride = 0;
+    this.customAttackKbOverride = 0;
+
     this.hitFlashFrames = 0;
     this.landSquashFrames = 0;
     this.jumpBurstFrames = 0;
+    this.counterFlashFrames = 0;
     this.lastJumpedType = 'none';
     this.lastLandedTech = false;
 
@@ -182,6 +232,11 @@ export class Fighter {
     this.respawn(arena);
   }
 
+  getAttackCooldown(attackId: AttackId): number {
+    if (attackId <= 0 || attackId >= MAX_ATTACK_SLOTS) return 0;
+    return this.attackCooldowns[attackId];
+  }
+
   hasHitGroup(groupIndex: number): boolean {
     return (this.hitGroupsHit & (1 << groupIndex)) !== 0;
   }
@@ -198,39 +253,270 @@ export class Fighter {
     }
   }
 
+  isAttackInvulnerable(): boolean {
+    if (this.state !== FighterState.Attacking) return false;
+    const atk = getAttack(this.currentAttackId, this.attackCatalog);
+    if (!atk.invulnWindow) return false;
+    return (
+      this.attackFrame >= atk.invulnWindow.startFrame &&
+      this.attackFrame <= atk.invulnWindow.endFrame
+    );
+  }
+
+  hasSuperArmor(): boolean {
+    if (this.state !== FighterState.Attacking) return false;
+    const atk = getAttack(this.currentAttackId, this.attackCatalog);
+    if (!atk.superArmorWindow) return false;
+    return (
+      this.attackFrame >= atk.superArmorWindow.startFrame &&
+      this.attackFrame <= atk.superArmorWindow.endFrame
+    );
+  }
+
+  isDodgeInvulnerable(): boolean {
+    if (this.state !== FighterState.Dodge) return false;
+    if (this.dodgeKind === 'spot') {
+      return (
+        this.dodgeFrames >= DEFENSE_CONFIG.spotDodgeInvulnStart &&
+        this.dodgeFrames <= DEFENSE_CONFIG.spotDodgeInvulnEnd
+      );
+    }
+    if (this.dodgeKind === 'roll') {
+      return (
+        this.dodgeFrames >= DEFENSE_CONFIG.rollInvulnStart &&
+        this.dodgeFrames <= DEFENSE_CONFIG.rollInvulnEnd
+      );
+    }
+    if (this.dodgeKind === 'air') {
+      return (
+        this.dodgeFrames >= DEFENSE_CONFIG.airDodgeInvulnStart &&
+        this.dodgeFrames <= DEFENSE_CONFIG.airDodgeInvulnEnd
+      );
+    }
+    return false;
+  }
+
+  isCounterActive(): boolean {
+    if (this.state !== FighterState.Attacking) return false;
+    const atk = getAttack(this.currentAttackId, this.attackCatalog);
+    if (!atk.counterWindow) return false;
+    return (
+      this.attackFrame >= atk.counterWindow.startFrame &&
+      this.attackFrame <= atk.counterWindow.endFrame
+    );
+  }
+
+  isInVulnerableRecovery(): boolean {
+    if (this.state === FighterState.Landing || this.state === FighterState.ShieldBreak) {
+      return true;
+    }
+    if (this.state === FighterState.Dodge && !this.isDodgeInvulnerable()) {
+      return true;
+    }
+    if (this.state === FighterState.Attacking) {
+      const atk = getAttack(this.currentAttackId, this.attackCatalog);
+      return this.attackFrame >= atk.startupFrames + atk.activeFrames;
+    }
+    return false;
+  }
+
   private clearAttack(): void {
     this.currentAttackId = AttackId.None;
     this.attackFrame = 0;
     this.attackHasHit = false;
     this.hitGroupsHit = 0;
+    this.customAttackDamageOverride = 0;
+    this.customAttackKbOverride = 0;
   }
 
-  private tryStartAttack(ci: CombatIntent): boolean {
-    let requested = AttackId.None;
-    if (ci.nairPressed) requested = AttackId.NeutralAir;
-    if (ci.ftiltPressed) requested = AttackId.ForwardTilt;
-    if (ci.jabPressed) requested = AttackId.Jab;
-    if (requested === AttackId.None) return false;
-
-    const atk = getAttack(requested, this.attackCatalog);
+  private isMoveAvailable(attackId: AttackId): boolean {
+    if (attackId === AttackId.None) return false;
+    if (this.helpless) return false;
+    if (this.getAttackCooldown(attackId) > 0) return false;
+    const atk = getAttack(attackId, this.attackCatalog);
     if (atk.requiresGround && !this.grounded) return false;
     if (atk.requiresAir && this.grounded) return false;
+    return true;
+  }
+
+  private resolveRequestedAttack(ci: CombatIntent, mi: PlayerIntent): AttackId {
+    if (ci.moveOverride) {
+      return ci.moveOverride;
+    }
+
+    const moveDir: -1 | 0 | 1 =
+      mi.moveRight && !mi.moveLeft ? 1 : mi.moveLeft && !mi.moveRight ? -1 : 0;
+    const up = Boolean(ci.upHeld || ci.upPressed);
+    const down = Boolean(ci.downHeld || mi.fastFallHeld);
+
+    // 1) Specials (ground or air)
+    if (ci.specialPressed) {
+      if (up) return AttackId.UpSpecial;
+      if (down) return AttackId.DownSpecial;
+      if (moveDir !== 0) return AttackId.SideSpecial;
+      return AttackId.NeutralSpecial;
+    }
+
+    // 2) Smash attacks (grounded heavy finishers)
+    if (ci.smashPressed) {
+      if (!this.grounded) {
+        if (up) return AttackId.UpAir;
+        if (down) return AttackId.DownAir;
+        if (moveDir === 0) return AttackId.NeutralAir;
+        return moveDir === this.facing ? AttackId.ForwardAir : AttackId.BackAir;
+      }
+      if (up) return AttackId.UpSmash;
+      if (down) return AttackId.DownSmash;
+      return AttackId.ForwardSmash;
+    }
+
+    // 3) Explicit legacy Air button (`L` / `nairPressed`) with directional air support
+    if (ci.nairPressed) {
+      if (this.grounded) return AttackId.None;
+      if (up) return AttackId.UpAir;
+      if (down) return AttackId.DownAir;
+      if (moveDir !== 0) {
+        return moveDir === this.facing ? AttackId.ForwardAir : AttackId.BackAir;
+      }
+      return AttackId.NeutralAir;
+    }
+
+    // 4) Explicit legacy Forward Tilt button (`K` / `ftiltPressed`) with air + tilt fallback
+    if (ci.ftiltPressed) {
+      if (!this.grounded) {
+        if (up) return AttackId.UpAir;
+        if (down) return AttackId.DownAir;
+        if (moveDir !== 0 && moveDir !== this.facing) return AttackId.BackAir;
+        return AttackId.ForwardAir;
+      }
+      if (up) return AttackId.UpTilt;
+      if (down) return AttackId.DownTilt;
+      return AttackId.ForwardTilt;
+    }
+
+    // 5) Standard Attack button (`J` / `jabPressed` or `attackPressed`)
+    if (ci.jabPressed || ci.attackPressed) {
+      if (!this.grounded) {
+        if (up) return AttackId.UpAir;
+        if (down) return AttackId.DownAir;
+        if (moveDir !== 0) {
+          return moveDir === this.facing ? AttackId.ForwardAir : AttackId.BackAir;
+        }
+        return AttackId.NeutralAir;
+      }
+      if (up) return AttackId.UpTilt;
+      if (down) return AttackId.DownTilt;
+      const isRunning =
+        Boolean(mi.runHeld) ||
+        this.runHoldFrames >= MOVEMENT_CONFIG.runRampTicks ||
+        Math.abs(this.velocity.x) > PHYSICS_CONFIG.walkSpeed + 0.5;
+      if (moveDir !== 0 && isRunning) return AttackId.DashAttack;
+      if (moveDir !== 0 && ci.attackPressed && !ci.jabPressed) return AttackId.ForwardTilt;
+      return AttackId.Jab;
+    }
+
+    return AttackId.None;
+  }
+
+  private tryStartAttackById(requested: AttackId, moveDir: -1 | 0 | 1 = 0): boolean {
+    if (!this.isMoveAvailable(requested)) return false;
+
+    const atk = getAttack(requested, this.attackCatalog);
+    if (atk.facingBehavior === 'flip_to_input' && moveDir !== 0) {
+      this.facing = moveDir;
+    } else if (atk.facingBehavior === 'reverse') {
+      this.facing = this.facing === 1 ? -1 : 1;
+    } else if (
+      this.state === FighterState.Idle &&
+      moveDir !== 0 &&
+      atk.category !== 'aerial'
+    ) {
+      this.facing = moveDir;
+    }
 
     this.currentAttackId = requested;
     this.attackFrame = 0;
     this.attackHasHit = false;
     this.hitGroupsHit = 0;
+    this.attackBufferFrames = 0;
+    this.bufferedAttackId = AttackId.None;
+    this.customAttackDamageOverride = 0;
+    this.customAttackKbOverride = 0;
+    if (atk.cooldownFrames && atk.cooldownFrames > 0 && requested < MAX_ATTACK_SLOTS) {
+      this.attackCooldowns[requested] = atk.cooldownFrames;
+    }
     this.state = FighterState.Attacking;
     return true;
+  }
+
+  private tryCancelAttack(requested: AttackId, moveDir: -1 | 0 | 1): boolean {
+    if (requested === AttackId.None || this.state !== FighterState.Attacking) return false;
+    const current = getAttack(this.currentAttackId, this.attackCatalog);
+    if (!current.cancelRules || current.cancelRules.length === 0) return false;
+
+    const connected = this.attackHasHit || this.hitGroupsHit !== 0;
+    for (const rule of current.cancelRules) {
+      if (!rule.allowedTargets.includes(requested)) continue;
+      if (this.attackFrame < rule.windowStartFrame) continue;
+      if (rule.windowEndFrame !== undefined && this.attackFrame > rule.windowEndFrame) continue;
+      if (rule.trigger === 'onHit' && !connected) continue;
+      if (this.tryStartAttackById(requested, moveDir)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private advanceAttack(): void {
     this.attackFrame += 1;
     const atk = getAttack(this.currentAttackId, this.attackCatalog);
     if (this.attackFrame >= attackTotalFrames(atk)) {
+      if (atk.grantsHelplessOnEnd && !this.grounded) {
+        this.helpless = true;
+        this.jumpsRemaining = 0;
+      }
       this.state = FighterState.Idle;
       this.clearAttack();
     }
+  }
+
+  private tryStartDodge(
+    moveDir: -1 | 0 | 1,
+    fastFallHeld: boolean
+  ): boolean {
+    if (this.helpless) return false;
+    if (this.grounded) {
+      this.state = FighterState.Dodge;
+      this.dodgeFrames = 0;
+      if (moveDir !== 0) {
+        this.dodgeKind = 'roll';
+        this.dodgeDir = moveDir;
+        this.facing = moveDir;
+        this.dodgeDuration = DEFENSE_CONFIG.rollDurationFrames;
+        this.velocity.x = moveDir * DEFENSE_CONFIG.rollSpeed;
+      } else {
+        this.dodgeKind = 'spot';
+        this.dodgeDir = 0;
+        this.dodgeDuration = DEFENSE_CONFIG.spotDodgeDurationFrames;
+        this.velocity.x *= 0.25;
+      }
+      return true;
+    }
+
+    if (!this.airDodgeUsed) {
+      this.state = FighterState.Dodge;
+      this.dodgeFrames = 0;
+      this.dodgeKind = 'air';
+      this.dodgeDir = moveDir;
+      this.dodgeDuration = DEFENSE_CONFIG.airDodgeDurationFrames;
+      this.airDodgeUsed = true;
+      const aimY = fastFallHeld ? 0.65 : moveDir === 0 ? -0.35 : -0.15;
+      const mag = Math.hypot(moveDir, aimY) || 1;
+      this.velocity.x = (moveDir / mag) * DEFENSE_CONFIG.airDodgeSpeed;
+      this.velocity.y = (aimY / mag) * DEFENSE_CONFIG.airDodgeSpeed;
+      return true;
+    }
+    return false;
   }
 
   update(motionIntent: PlayerIntent, combatIntent: CombatIntent, arena: IArenaCollision): void {
@@ -248,6 +534,13 @@ export class Fighter {
     if (this.landSquashFrames > 0) this.landSquashFrames -= 1;
     if (this.jumpBurstFrames > 0) this.jumpBurstFrames -= 1;
     if (this.dropThroughFrames > 0) this.dropThroughFrames -= 1;
+    if (this.counterFlashFrames > 0) this.counterFlashFrames -= 1;
+
+    for (let i = 1; i < MAX_ATTACK_SLOTS; i++) {
+      if (this.attackCooldowns[i] > 0) {
+        this.attackCooldowns[i] -= 1;
+      }
+    }
 
     // Input buffers (jump buffer: 6f, ground tech buffer: 10f)
     if (motionIntent.jumpPressed) {
@@ -266,15 +559,36 @@ export class Fighter {
       this.techBufferFrames -= 1;
     }
 
-    // Coyote time maintenance
+    // Coyote time & aerial resource maintenance
     if (this.grounded) {
       this.coyoteFrames = MOVEMENT_CONFIG.coyoteTimeFrames;
       this.jumpsRemaining = 2;
+      this.airDodgeUsed = false;
+      this.helpless = false;
       this.groundedTicks += 1;
     } else {
       if (this.coyoteFrames > 0) this.coyoteFrames -= 1;
       this.groundedTicks = 0;
       this.wasFastFallHeldOnGround = false;
+    }
+
+    const moveDir: -1 | 0 | 1 =
+      motionIntent.moveRight && !motionIntent.moveLeft
+        ? 1
+        : motionIntent.moveLeft && !motionIntent.moveRight
+          ? -1
+          : 0;
+
+    // Attack input buffer (4-frame span so inputs near end of landing/recovery aren't dropped)
+    const freshAttackRequest = this.resolveRequestedAttack(combatIntent, motionIntent);
+    if (freshAttackRequest !== AttackId.None) {
+      this.bufferedAttackId = freshAttackRequest;
+      this.attackBufferFrames = 4;
+    } else if (this.attackBufferFrames > 0) {
+      this.attackBufferFrames -= 1;
+      if (this.attackBufferFrames === 0) {
+        this.bufferedAttackId = AttackId.None;
+      }
     }
 
     // State timer transitions
@@ -307,24 +621,88 @@ export class Fighter {
         this.state = FighterState.Idle;
         this.velocity.x *= 0.35;
       }
+    } else if (this.state === FighterState.ShieldStun) {
+      this.shieldStunFrames -= 1;
+      if (this.shieldStunFrames <= 0) {
+        this.shieldStunFrames = 0;
+        this.state =
+          combatIntent.shieldHeld && this.grounded && this.shieldHp > 0
+            ? FighterState.Shielding
+            : FighterState.Idle;
+      }
+    } else if (this.state === FighterState.ShieldBreak) {
+      this.shieldBreakFrames -= 1;
+      if (this.shieldBreakFrames <= 0) {
+        this.shieldBreakFrames = 0;
+        this.shieldHp = DEFENSE_CONFIG.maxShieldHp * 0.65;
+        this.state = FighterState.Idle;
+      }
+    } else if (this.state === FighterState.Dodge) {
+      this.dodgeFrames += 1;
+      if (this.dodgeFrames >= this.dodgeDuration) {
+        this.dodgeFrames = 0;
+        this.dodgeKind = 'none';
+        this.dodgeDir = 0;
+        this.state = FighterState.Idle;
+        this.velocity.x *= 0.4;
+      }
     } else if (this.state === FighterState.Attacking) {
-      this.advanceAttack();
+      const cancelled =
+        freshAttackRequest !== AttackId.None &&
+        this.tryCancelAttack(freshAttackRequest, moveDir);
+      if (!cancelled) {
+        this.advanceAttack();
+      }
     }
 
-    // Start new attack only when actionable
-    if (this.state === FighterState.Idle) {
-      this.tryStartAttack(combatIntent);
+    // Regenerate shield when not actively shielding or shield-stunned
+    if (
+      this.state !== FighterState.Shielding &&
+      this.state !== FighterState.ShieldStun &&
+      this.state !== FighterState.ShieldBreak
+    ) {
+      this.shieldHp = Math.min(
+        DEFENSE_CONFIG.maxShieldHp,
+        this.shieldHp + DEFENSE_CONFIG.shieldRegenPerFrame
+      );
     }
 
-    const moveDir: -1 | 0 | 1 =
-      motionIntent.moveRight && !motionIntent.moveLeft
-        ? 1
-        : motionIntent.moveLeft && !motionIntent.moveRight
-          ? -1
-          : 0;
+    // Shielding state management (can jump-cancel or roll/spot-dodge out of shield)
+    if (this.state === FighterState.Shielding) {
+      if (!this.grounded) {
+        this.state = FighterState.Idle;
+      } else if (motionIntent.jumpPressed) {
+        this.state = FighterState.Idle;
+      } else if (combatIntent.dodgePressed || (combatIntent.shieldHeld && moveDir !== 0)) {
+        this.tryStartDodge(moveDir, motionIntent.fastFallHeld);
+      } else if (!combatIntent.shieldHeld) {
+        this.state = FighterState.Landing;
+        this.landingLagFrames = DEFENSE_CONFIG.shieldReleaseLagFrames;
+      } else {
+        this.shieldHp -= DEFENSE_CONFIG.shieldDecayPerFrame;
+        if (this.shieldHp <= 0) {
+          this.triggerShieldBreak();
+        }
+      }
+    }
 
+    // Update facing BEFORE starting an action so same-frame turnaround attacks face correctly
     if (this.state === FighterState.Idle && moveDir !== 0) {
       this.facing = moveDir;
+    }
+
+    // Action initiation when Idle
+    if (this.state === FighterState.Idle && !this.helpless) {
+      if (combatIntent.dodgePressed) {
+        this.tryStartDodge(moveDir, motionIntent.fastFallHeld);
+      } else if (combatIntent.shieldHeld && this.grounded && this.shieldHp > 1) {
+        this.state = FighterState.Shielding;
+        this.runHoldFrames = 0;
+      } else {
+        if (!this.tryStartAttackById(freshAttackRequest, moveDir) && this.attackBufferFrames > 0) {
+          this.tryStartAttackById(this.bufferedAttackId, moveDir);
+        }
+      }
     }
 
     const wasGrounded = this.grounded;
@@ -346,6 +724,17 @@ export class Fighter {
     } else if (this.state === FighterState.TechRoll) {
       this.velocity.x *= 0.92;
       this.applyGravity(false);
+    } else if (this.state === FighterState.Shielding) {
+      this.velocity.x = moveToward(this.velocity.x, 0, MOVEMENT_CONFIG.groundFriction * 1.2);
+      this.applyGravity(false);
+    } else if (this.state === FighterState.ShieldStun) {
+      this.velocity.x = moveToward(this.velocity.x, 0, MOVEMENT_CONFIG.groundFriction * 0.85);
+      this.applyGravity(false);
+    } else if (this.state === FighterState.ShieldBreak) {
+      this.velocity.x = moveToward(this.velocity.x, 0, MOVEMENT_CONFIG.groundFriction * 0.4);
+      this.applyGravity(false);
+    } else if (this.state === FighterState.Dodge) {
+      this.stepDodgePhysics();
     }
 
     const preCollisionVy = this.velocity.y;
@@ -429,7 +818,6 @@ export class Fighter {
       this.runHoldFrames = 0;
       if (moveDir !== 0) {
         const targetVx = moveDir * MOVEMENT_CONFIG.airMaxSpeed;
-        // Preserve higher momentum if already moving faster in the same direction
         if (
           Math.sign(this.velocity.x) === moveDir &&
           Math.abs(this.velocity.x) > MOVEMENT_CONFIG.airMaxSpeed
@@ -444,29 +832,31 @@ export class Fighter {
       this.lastMoveDir = moveDir;
     }
 
-    // 3) Jump execution (first jump via ground/coyote + buffer, or airborne double jump)
-    const canFirstJump = this.grounded || this.coyoteFrames > 0;
-    if (this.jumpBufferFrames > 0 && canFirstJump) {
-      this.velocity.y = PHYSICS_CONFIG.firstJumpVelocity;
-      this.grounded = false;
-      this.onOneWayPlatform = false;
-      this.coyoteFrames = 0;
-      this.jumpBufferFrames = 0;
-      this.jumpsRemaining = 1;
-      this.jumpAgeFrames = 0;
-      this.shortHopApplied = false;
-      this.isTumbling = false;
-      this.lastJumpedType = 'first';
-      this.jumpBurstFrames = 8;
-    } else if (motionIntent.jumpPressed && !canFirstJump && this.jumpsRemaining > 0) {
-      this.velocity.y = PHYSICS_CONFIG.doubleJumpVelocity;
-      this.jumpsRemaining -= 1;
-      this.jumpBufferFrames = 0;
-      this.jumpAgeFrames = 0;
-      this.shortHopApplied = true;
-      this.isTumbling = false;
-      this.lastJumpedType = 'double';
-      this.jumpBurstFrames = 8;
+    // 3) Jump execution (suppressed while helpless after UpSpecial)
+    if (!this.helpless) {
+      const canFirstJump = this.grounded || this.coyoteFrames > 0;
+      if (this.jumpBufferFrames > 0 && canFirstJump) {
+        this.velocity.y = PHYSICS_CONFIG.firstJumpVelocity;
+        this.grounded = false;
+        this.onOneWayPlatform = false;
+        this.coyoteFrames = 0;
+        this.jumpBufferFrames = 0;
+        this.jumpsRemaining = 1;
+        this.jumpAgeFrames = 0;
+        this.shortHopApplied = false;
+        this.isTumbling = false;
+        this.lastJumpedType = 'first';
+        this.jumpBurstFrames = 8;
+      } else if (motionIntent.jumpPressed && !canFirstJump && this.jumpsRemaining > 0) {
+        this.velocity.y = PHYSICS_CONFIG.doubleJumpVelocity;
+        this.jumpsRemaining -= 1;
+        this.jumpBufferFrames = 0;
+        this.jumpAgeFrames = 0;
+        this.shortHopApplied = true;
+        this.isTumbling = false;
+        this.lastJumpedType = 'double';
+        this.jumpBurstFrames = 8;
+      }
     }
 
     // 4) Short-hop release check during early ascent of first jump
@@ -483,7 +873,7 @@ export class Fighter {
     }
 
     // 5) Gravity & fast-fall
-    this.applyGravity(motionIntent.fastFallHeld);
+    this.applyGravity(motionIntent.fastFallHeld && !this.helpless);
   }
 
   private stepHitstunPhysics(motionIntent: PlayerIntent, moveDir: -1 | 0 | 1): void {
@@ -501,19 +891,87 @@ export class Fighter {
       this.velocity.x *= MOVEMENT_CONFIG.hitstunGroundDrag;
     }
 
-    // Gravity without player fast-fall multiplier override during hitstun
     this.applyGravity(false);
   }
 
   private stepAttackPhysics(motionIntent: PlayerIntent, moveDir: -1 | 0 | 1): void {
+    const atk = getAttack(this.currentAttackId, this.attackCatalog);
+    let suppressGravity = false;
+
+    if (atk.impulses && atk.impulses.length > 0) {
+      for (const imp of atk.impulses) {
+        if (imp.frame === this.attackFrame) {
+          if (imp.vx !== undefined) {
+            this.velocity.x = imp.vx * this.facing;
+          }
+          if (imp.vy !== undefined) {
+            this.velocity.y = imp.vy;
+            if (imp.vy < -0.5) {
+              this.grounded = false;
+              this.onOneWayPlatform = false;
+              this.coyoteFrames = 0;
+            }
+          }
+          if (imp.addVx !== undefined) {
+            this.velocity.x += imp.addVx * this.facing;
+          }
+          if (imp.addVy !== undefined) {
+            this.velocity.y += imp.addVy;
+          }
+          if (imp.overrideAirGravity) {
+            suppressGravity = true;
+          }
+        }
+      }
+    }
+
     if (this.grounded) {
       this.velocity.x *= MOVEMENT_CONFIG.attackGroundDrag;
     } else if (moveDir !== 0) {
-      // Modest air drift during aerials
-      const targetVx = moveDir * MOVEMENT_CONFIG.airMaxSpeed;
-      this.velocity.x = moveToward(this.velocity.x, targetVx, MOVEMENT_CONFIG.airAccel * 0.5);
+      const driftMax = MOVEMENT_CONFIG.airMaxSpeed * this.combatProfile.airDriftMultiplier;
+      const targetVx = moveDir * driftMax;
+      this.velocity.x = moveToward(
+        this.velocity.x,
+        targetVx,
+        MOVEMENT_CONFIG.airAccel * 0.55 * this.combatProfile.airDriftMultiplier
+      );
     }
-    this.applyGravity(motionIntent.fastFallHeld);
+    if (!suppressGravity) {
+      this.applyGravity(motionIntent.fastFallHeld);
+    }
+  }
+
+  private stepDodgePhysics(): void {
+    if (this.dodgeKind === 'roll') {
+      if (this.dodgeFrames > DEFENSE_CONFIG.rollInvulnEnd) {
+        this.velocity.x = moveToward(this.velocity.x, 0, MOVEMENT_CONFIG.groundFriction * 1.15);
+      } else {
+        this.velocity.x *= 0.96;
+      }
+      this.applyGravity(false);
+    } else if (this.dodgeKind === 'spot') {
+      this.velocity.x = moveToward(this.velocity.x, 0, MOVEMENT_CONFIG.groundFriction * 1.4);
+      this.applyGravity(false);
+    } else {
+      // Air dodge loses momentum past invuln span and resumes gravity
+      if (this.dodgeFrames > DEFENSE_CONFIG.airDodgeInvulnEnd) {
+        this.velocity.x *= 0.9;
+        this.applyGravity(false);
+      } else {
+        this.velocity.x *= 0.94;
+        this.velocity.y *= 0.92;
+      }
+    }
+  }
+
+  private triggerShieldBreak(): void {
+    this.shieldHp = 0;
+    this.state = FighterState.ShieldBreak;
+    this.shieldBreakFrames = DEFENSE_CONFIG.shieldBreakStunFrames;
+    this.velocity.y = DEFENSE_CONFIG.shieldBreakPopVy;
+    this.grounded = false;
+    this.onOneWayPlatform = false;
+    this.coyoteFrames = 0;
   }
 
   private applyGravity(fastFallHeld: boolean): void {
@@ -536,6 +994,8 @@ export class Fighter {
     this.jumpsRemaining = 2;
     this.coyoteFrames = MOVEMENT_CONFIG.coyoteTimeFrames;
     this.dropThroughFrames = 0;
+    this.airDodgeUsed = false;
+    this.helpless = false;
 
     // 1) Landing from Hitstun or tumble -> Tech or Knockdown
     if (
@@ -566,15 +1026,42 @@ export class Fighter {
 
     this.isTumbling = false;
 
-    // 2) Landing during an aerial attack -> cancel into aerial landing lag
-    if (preCollisionState === FighterState.Attacking) {
-      this.clearAttack();
+    // Clear buffered air-only moves on landing
+    if (
+      this.bufferedAttackId === AttackId.NeutralAir ||
+      this.bufferedAttackId === AttackId.ForwardAir ||
+      this.bufferedAttackId === AttackId.BackAir ||
+      this.bufferedAttackId === AttackId.UpAir ||
+      this.bufferedAttackId === AttackId.DownAir
+    ) {
+      this.bufferedAttackId = AttackId.None;
+      this.attackBufferFrames = 0;
+    }
+
+    // 2) Landing during an air dodge -> air-dodge landing lag
+    if (preCollisionState === FighterState.Dodge && this.dodgeKind === 'air') {
+      this.dodgeFrames = 0;
+      this.dodgeKind = 'none';
+      this.dodgeDir = 0;
       this.state = FighterState.Landing;
-      this.landingLagFrames = MOVEMENT_CONFIG.aerialLandingLagFrames;
+      this.landingLagFrames = DEFENSE_CONFIG.airDodgeLandingLagFrames;
       return;
     }
 
-    // 3) Hard fall landing lag (unless player buffered an immediate jump!)
+    // 3) Landing during an attack -> cancel into move-specific or default aerial landing lag
+    if (preCollisionState === FighterState.Attacking) {
+      const prevAtk = getAttack(this.currentAttackId, this.attackCatalog);
+      // Ground-compatible specials (like Counter or NeutralSpecial) don't auto-cancel on small hops unless aerial
+      if (prevAtk.category === 'aerial' || prevAtk.grantsHelplessOnEnd) {
+        const lag = prevAtk.landingLagFrames ?? MOVEMENT_CONFIG.aerialLandingLagFrames;
+        this.clearAttack();
+        this.state = FighterState.Landing;
+        this.landingLagFrames = lag;
+        return;
+      }
+    }
+
+    // 4) Hard fall landing lag (unless player buffered an immediate jump!)
     if (
       preCollisionState === FighterState.Idle &&
       preCollisionVy >= MOVEMENT_CONFIG.hardLandingVelocityThreshold &&
@@ -585,14 +1072,33 @@ export class Fighter {
     }
   }
 
+  /**
+   * Direct hit application (used by direct tests & after defense checks pass).
+   */
   applyHit(damage: number, knockbackVelocity: Vec2, hitstun: number): boolean {
     if (this.dead) return false;
-    if (this.invulnFrames > 0) return false;
+    if (this.invulnFrames > 0 || this.isAttackInvulnerable() || this.isDodgeInvulnerable()) {
+      return false;
+    }
+
+    // Super armor absorbs knockback and interruption while still receiving chip damage
+    if (this.hasSuperArmor()) {
+      this.damagePercent = Math.min(
+        COMBAT_CONFIG.maxDamagePercent,
+        this.damagePercent + Math.max(1, Math.round(damage * 0.7))
+      );
+      this.hitFlashFrames = 3;
+      return true;
+    }
 
     this.damagePercent = Math.min(COMBAT_CONFIG.maxDamagePercent, this.damagePercent + damage);
 
-    // Apply launch-frame DI angle rotation (up to +/-18 deg) based on defender's held input
-    let launchVel: Vec2 = { x: knockbackVelocity.x, y: knockbackVelocity.y };
+    const scale = this.combatProfile.weightKnockbackScale;
+    let launchVel: Vec2 = {
+      x: knockbackVelocity.x * scale,
+      y: knockbackVelocity.y * scale,
+    };
+
     const diX =
       (this.lastMotionIntent.moveRight ? 1 : 0) - (this.lastMotionIntent.moveLeft ? 1 : 0);
     const diY =
@@ -602,7 +1108,6 @@ export class Fighter {
       const diMag = Math.hypot(diX, diY);
       const nx = launchVel.x / kbMag;
       const ny = launchVel.y / kbMag;
-      // Signed cross product determines perpendicular DI deflection direction
       const cross = nx * (diY / diMag) - ny * (diX / diMag);
       const angleShift = Math.max(-1, Math.min(1, cross)) * MOVEMENT_CONFIG.diLaunchAngleRadians;
       launchVel = rotateVec2(launchVel, angleShift);
@@ -618,17 +1123,83 @@ export class Fighter {
     this.hitFlashFrames = 5;
     this.state = FighterState.Hitstun;
     this.isTumbling = true;
+    this.helpless = false;
     this.landingLagFrames = 0;
     this.knockdownFrames = 0;
     this.techFrames = 0;
+    this.shieldStunFrames = 0;
+    this.shieldBreakFrames = 0;
+    this.dodgeFrames = 0;
+    this.dodgeKind = 'none';
+    this.attackBufferFrames = 0;
+    this.bufferedAttackId = AttackId.None;
     this.clearAttack();
     return true;
   }
 
   /**
+   * Full incoming attack resolution accounting for invulnerability, Counter Stance,
+   * Shield guard / Shield Break, Super Armor, and normal Hitstun.
+   */
+  resolveIncomingHit(
+    damage: number,
+    knockbackVelocity: Vec2,
+    hitstun: number,
+    attackerX: number,
+    shieldDamageBonus = 0
+  ): IncomingHitResult {
+    if (this.dead) return { outcome: 'invulnerable' };
+    if (this.invulnFrames > 0 || this.isAttackInvulnerable() || this.isDodgeInvulnerable()) {
+      return { outcome: 'invulnerable' };
+    }
+
+    // 1) Counter Stance triggers automatic riposte!
+    if (this.isCounterActive()) {
+      const counterAtk = getAttack(this.currentAttackId, this.attackCatalog);
+      const spec = counterAtk.counterWindow!;
+      const riposteDamage = Math.max(
+        spec.minDamage,
+        Math.min(spec.maxDamage, Math.round(damage * spec.damageMultiplier))
+      );
+      this.facing = attackerX >= this.body.x ? 1 : -1;
+      const riposteAtk = getAttack(spec.riposteAttackId, this.attackCatalog);
+      this.currentAttackId = spec.riposteAttackId;
+      this.attackFrame = Math.max(0, riposteAtk.startupFrames - 1);
+      this.attackHasHit = false;
+      this.hitGroupsHit = 0;
+      this.customAttackDamageOverride = riposteDamage;
+      this.customAttackKbOverride = Math.max(riposteAtk.baseKnockback, 10.5);
+      this.counterFlashFrames = 12;
+      this.invulnFrames = Math.max(this.invulnFrames, 8);
+      return { outcome: 'countered', counterDamage: riposteDamage };
+    }
+
+    // 2) Active Shield absorption (including ShieldStun so multi-hit moves cannot bypass shield)
+    if (this.state === FighterState.Shielding || this.state === FighterState.ShieldStun) {
+      const shieldDmg = damage + shieldDamageBonus;
+      this.shieldHp = Math.max(0, this.shieldHp - shieldDmg);
+      const pushDir = this.body.x >= attackerX ? 1 : -1;
+      this.velocity.x = pushDir * Math.max(2.5, Math.abs(knockbackVelocity.x) * DEFENSE_CONFIG.shieldPushbackScale);
+
+      if (this.shieldHp <= 0) {
+        this.triggerShieldBreak();
+        return { outcome: 'shield_break', shieldHpRemaining: 0 };
+      }
+
+      this.state = FighterState.ShieldStun;
+      this.shieldStunFrames = Math.round(
+        DEFENSE_CONFIG.shieldStunBaseFrames + damage * DEFENSE_CONFIG.shieldStunPerDamage
+      );
+      return { outcome: 'blocked', shieldHpRemaining: this.shieldHp };
+    }
+
+    // 3) Standard hit (or Super Armor hit)
+    const landed = this.applyHit(damage, knockbackVelocity, hitstun);
+    return { outcome: landed ? 'hit' : 'invulnerable' };
+  }
+
+  /**
    * Returns all currently active, unconsumed hitboxes for this fighter's active attack.
-   * Single-hit attacks return at most 1 hitbox and become empty once hit group 0 connects.
-   * Multi-hit attacks return each active hit group that has not yet connected.
    */
   activeHitboxes(): ActiveHitbox[] {
     if (this.state !== FighterState.Attacking) return [];
@@ -639,6 +1210,7 @@ export class Fighter {
     const out: ActiveHitbox[] = [];
     for (const g of groups) {
       if (this.hasHitGroup(g.groupIndex)) continue;
+      if (g.hitbox.w <= 0 || g.hitbox.h <= 0) continue;
       const localX =
         this.facing > 0 ? g.hitbox.x : FIGHTER_BODY_WIDTH - g.hitbox.x - g.hitbox.w;
       out.push({
@@ -649,11 +1221,16 @@ export class Fighter {
           w: g.hitbox.w,
           h: g.hitbox.h,
         },
-        damage: g.damage,
-        baseKnockback: g.baseKnockback,
+        damage: this.customAttackDamageOverride > 0 ? this.customAttackDamageOverride : g.damage,
+        baseKnockback:
+          this.customAttackKbOverride > 0 ? this.customAttackKbOverride : g.baseKnockback,
         hitstunFrames: g.hitstunFrames,
         knockbackAngleX: g.knockbackAngleX,
         knockbackAngleY: g.knockbackAngleY,
+        shieldDamageBonus: g.shieldDamageBonus ?? atk.shieldDamageBonus,
+        backstabBonus:
+          g.backstabBonus ?? Boolean(atk.backstabMultiplier && atk.backstabMultiplier > 1),
+        sweetspot: g.sweetspot,
       });
     }
     return out;
@@ -693,6 +1270,13 @@ export class Fighter {
       knockdownFrames: this.knockdownFrames,
       techFrames: this.techFrames,
       onOneWayPlatform: this.onOneWayPlatform,
+      shieldHp: Math.round(this.shieldHp * 10),
+      shieldStunFrames: this.shieldStunFrames,
+      shieldBreakFrames: this.shieldBreakFrames,
+      dodgeFrames: this.dodgeFrames,
+      dodgeKind: this.dodgeKind,
+      helpless: this.helpless,
+      counterActive: this.isCounterActive(),
     };
   }
 }

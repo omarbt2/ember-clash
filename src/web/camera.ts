@@ -25,12 +25,12 @@ export interface CameraConfig {
 export const DEFAULT_CAMERA_CONFIG: Readonly<CameraConfig> = {
   viewportWidth: 1280,
   viewportHeight: 720,
-  paddingX: 250,
-  paddingY: 185,
-  verticalBiasY: 22,
-  positionSmooth: 0.14,
-  zoomSmooth: 0.1,
-  maxZoomDeltaPerTick: 0.025,
+  paddingX: 215,
+  paddingY: 165,
+  verticalBiasY: 20,
+  positionSmooth: 0.28,
+  zoomSmooth: 0.22,
+  maxZoomDeltaPerTick: 0.036,
 };
 
 export interface CameraState {
@@ -40,6 +40,12 @@ export interface CameraState {
   centerY: number;
   /** Current zoom scale factor (>1 zooms in, <1 zooms out). */
   zoom: number;
+  /** Previous 60 Hz tick center X (for smooth sub-frame render interpolation). */
+  prevCenterX: number;
+  /** Previous 60 Hz tick center Y (for smooth sub-frame render interpolation). */
+  prevCenterY: number;
+  /** Previous 60 Hz tick zoom (for smooth sub-frame render interpolation). */
+  prevZoom: number;
   /** Top-left world X of the current camera view (derived from centerX & zoom). */
   x: number;
   /** Top-left world Y of the current camera view (derived from centerY & zoom). */
@@ -82,16 +88,21 @@ export function createCameraState(
   world: Readonly<ArenaWorldBounds> = { width: 1280, height: 720 },
   config: CameraConfig = DEFAULT_CAMERA_CONFIG
 ): CameraState {
+  const cx = world.width * 0.5;
+  const cy = world.height * 0.5;
   const state: CameraState = {
-    centerX: world.width * 0.5,
-    centerY: world.height * 0.5,
+    centerX: cx,
+    centerY: cy,
     zoom: 1.0,
+    prevCenterX: cx,
+    prevCenterY: cy,
+    prevZoom: 1.0,
     x: 0,
     y: 0,
     visibleWidth: config.viewportWidth,
     visibleHeight: config.viewportHeight,
-    targetCenterX: world.width * 0.5,
-    targetCenterY: world.height * 0.5,
+    targetCenterX: cx,
+    targetCenterY: cy,
     targetZoom: 1.0,
   };
   deriveViewportRect(state, config);
@@ -117,13 +128,10 @@ export function computeCameraTargets(
   const alive = input.fighters.filter((f) => !f.dead);
 
   if (alive.length === 0) {
-    // Both fighters off-stage / respawning: frame central stage calmly
     const neutralZoom = clamp(1.0, bounds.minZoom, bounds.maxZoom);
     return clampCenterToBounds(stageCenterX, stageCenterY, neutralZoom, bounds, config);
   }
 
-  // Softly constrain extreme off-stage fighter coordinates so a KO near the blast zone
-  // does not yank the entire arena out of view while still tracking recovery plays.
   const softMinX = bounds.minX - 60;
   const softMaxX = bounds.maxX + 60;
   const softMinY = bounds.minY - 60;
@@ -137,7 +145,6 @@ export function computeCameraTargets(
   for (const f of alive) {
     const fx1 = clamp(f.body.x, softMinX, softMaxX);
     const fx2 = clamp(f.body.x + f.body.w, softMinX, softMaxX);
-    // Include visual sprite headroom (~32px above hurtbox top)
     const fy1 = clamp(f.body.y - 32, softMinY, softMaxY);
     const fy2 = clamp(f.body.y + f.body.h, softMinY, softMaxY);
     if (fx1 < minX) minX = fx1;
@@ -152,8 +159,6 @@ export function computeCameraTargets(
   let spanY: number;
 
   if (alive.length === 1) {
-    // One fighter alive while opponent is dead/respawning: blend toward stage center
-    // so respawn transitions stay smooth and the stage stays readable.
     const fCx = (minX + maxX) * 0.5;
     const fCy = (minY + maxY) * 0.5;
     focusX = fCx * 0.7 + stageCenterX * 0.3;
@@ -207,6 +212,10 @@ export function updateCameraState(
   input: CameraUpdateInput,
   config: CameraConfig = DEFAULT_CAMERA_CONFIG
 ): CameraState {
+  state.prevCenterX = state.centerX;
+  state.prevCenterY = state.centerY;
+  state.prevZoom = state.zoom;
+
   const target = computeCameraTargets(input, config);
   state.targetCenterX = target.centerX;
   state.targetCenterY = target.centerY;
@@ -223,7 +232,6 @@ export function updateCameraState(
   state.centerX += (target.centerX - state.centerX) * posAlpha;
   state.centerY += (target.centerY - state.centerY) * posAlpha;
 
-  // Re-clamp smoothed center to arena bounds at current smoothed zoom
   const clamped = clampCenterToBounds(
     state.centerX,
     state.centerY,
@@ -238,11 +246,39 @@ export function updateCameraState(
 }
 
 /**
+ * Pure sub-frame camera interpolation helper writing into outState (zero allocation).
+ */
+export function interpolateCameraState(
+  state: Readonly<CameraState>,
+  alpha: number,
+  outState: CameraState,
+  config: CameraConfig = DEFAULT_CAMERA_CONFIG
+): CameraState {
+  const t = alpha >= 0.999 ? 1 : alpha <= 0 ? 0 : alpha;
+  const cx = state.prevCenterX + (state.centerX - state.prevCenterX) * t;
+  const cy = state.prevCenterY + (state.centerY - state.prevCenterY) * t;
+  const zoom = state.prevZoom + (state.zoom - state.prevZoom) * t;
+
+  outState.centerX = cx;
+  outState.centerY = cy;
+  outState.zoom = zoom;
+  outState.prevCenterX = state.prevCenterX;
+  outState.prevCenterY = state.prevCenterY;
+  outState.prevZoom = state.prevZoom;
+  outState.targetCenterX = state.targetCenterX;
+  outState.targetCenterY = state.targetCenterY;
+  outState.targetZoom = state.targetZoom;
+  deriveViewportRect(outState, config);
+  return outState;
+}
+
+/**
  * Stateful convenience wrapper used by src/web/main.ts.
  */
 export class DynamicCamera {
   readonly state: CameraState;
   readonly config: CameraConfig;
+  private readonly renderScratch: CameraState;
 
   constructor(
     world: Readonly<ArenaWorldBounds> = { width: 1280, height: 720 },
@@ -250,6 +286,7 @@ export class DynamicCamera {
   ) {
     this.config = config;
     this.state = createCameraState(world, config);
+    this.renderScratch = createCameraState(world, config);
   }
 
   snapTo(input: CameraUpdateInput): CameraState {
@@ -257,6 +294,9 @@ export class DynamicCamera {
     this.state.centerX = target.centerX;
     this.state.centerY = target.centerY;
     this.state.zoom = target.zoom;
+    this.state.prevCenterX = target.centerX;
+    this.state.prevCenterY = target.centerY;
+    this.state.prevZoom = target.zoom;
     this.state.targetCenterX = target.centerX;
     this.state.targetCenterY = target.centerY;
     this.state.targetZoom = target.zoom;
@@ -266,5 +306,10 @@ export class DynamicCamera {
 
   update(input: CameraUpdateInput): CameraState {
     return updateCameraState(this.state, input, this.config);
+  }
+
+  getInterpolatedView(alpha: number): Readonly<CameraState> {
+    if (alpha >= 0.999) return this.state;
+    return interpolateCameraState(this.state, alpha, this.renderScratch, this.config);
   }
 }

@@ -1,5 +1,6 @@
 import { sampleFighterInputFrame } from '../engine/input/inputFrame.ts';
 import { CONFIG } from './config';
+import { normalizeInputTimestamp } from './perfDiagnostics';
 import type { CombatIntent, KeyBindings, PlayerIntent } from './types';
 
 export interface PointerState {
@@ -30,13 +31,19 @@ export function formatKeyCode(code: string): string {
 
 export class InputManager {
   private held = new Set<string>();
-  private justPressed = new Set<string>();
   private queuedPresses = new Set<string>();
+
+  // Gameplay edges persist across 0-tick render frames until consumed by the first sim tick
+  private gameplayJustPressed = new Set<string>();
+  private gameplayPadJustPressed = new Set<number>();
+
+  // UI/menu/pause edges are consumed once per render frame for instant UI/pause responsiveness
+  private uiJustPressed = new Set<string>();
+  private uiPadJustPressed = new Set<number>();
   private lastCapturedKey: string | null = null;
   private queuedCaptureKey: string | null = null;
 
   private prevGamepadButtons: boolean[] = [];
-  private padJustPressed = new Set<number>();
   private padHeld = new Set<number>();
   private padAxisX = 0;
   private padAxisY = 0;
@@ -49,10 +56,16 @@ export class InputManager {
   private queuedClick = false;
   private canvas: HTMLCanvasElement;
   private onUserGesture: () => void;
+  private onInputTimestamp?: (timestampMs: number) => void;
 
-  constructor(canvas: HTMLCanvasElement, onUserGesture: () => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    onUserGesture: () => void,
+    onInputTimestamp?: (timestampMs: number) => void
+  ) {
     this.canvas = canvas;
     this.onUserGesture = onUserGesture;
+    this.onInputTimestamp = onInputTimestamp;
 
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
@@ -78,13 +91,17 @@ export class InputManager {
       e.code === 'ArrowUp' ||
       e.code === 'ArrowDown' ||
       e.code === 'ArrowLeft' ||
-      e.code === 'ArrowRight'
+      e.code === 'ArrowRight' ||
+      e.code === 'F3' ||
+      e.code === 'F4'
     ) {
       e.preventDefault();
     }
     if (!e.repeat) {
       this.queuedPresses.add(e.code);
       this.queuedCaptureKey = e.code;
+      const now = performance.now();
+      this.onInputTimestamp?.(normalizeInputTimestamp(e.timeStamp, now));
     }
     this.held.add(e.code);
   };
@@ -95,6 +112,9 @@ export class InputManager {
 
   private handleBlur = (): void => {
     this.held.clear();
+    this.queuedPresses.clear();
+    this.gameplayJustPressed.clear();
+    this.uiJustPressed.clear();
   };
 
   private updatePointerCoords(e: MouseEvent): void {
@@ -119,11 +139,24 @@ export class InputManager {
     this.canvas.focus();
     this.updatePointerCoords(e);
     this.queuedClick = true;
+    const now = performance.now();
+    this.onInputTimestamp?.(normalizeInputTimestamp(e.timeStamp, now));
   };
 
-  beginFrame(): void {
-    this.justPressed = new Set(this.queuedPresses);
-    this.queuedPresses.clear();
+  /**
+   * Called once at the start of every requestAnimationFrame callback.
+   * Merges queued physical events into both UI and Gameplay edge sets so UI/Pause
+   * respond immediately on every render frame while gameplay edges never get lost on
+   * 0-tick high-refresh frames.
+   */
+  beginRenderFrame(): void {
+    if (this.queuedPresses.size > 0) {
+      for (const code of this.queuedPresses) {
+        this.uiJustPressed.add(code);
+        this.gameplayJustPressed.add(code);
+      }
+      this.queuedPresses.clear();
+    }
     this.lastCapturedKey = this.queuedCaptureKey;
     this.queuedCaptureKey = null;
     this.pointer.clicked = this.queuedClick;
@@ -131,8 +164,32 @@ export class InputManager {
     this.pollGamepad();
   }
 
+  /** Clears per-render-frame UI/menu/pause edges after the render frame handles UI. */
+  consumeUiEdges(): void {
+    this.uiJustPressed.clear();
+    this.uiPadJustPressed.clear();
+    this.stickEdgeX = 0;
+    this.stickEdgeY = 0;
+    this.pointer.clicked = false;
+  }
+
+  /**
+   * Clears gameplay edge-triggered presses after the first simulation tick consumes them,
+   * ensuring 2+ catch-up ticks in a frame never double-fire attacks or jumps.
+   */
+  consumeGameplayEdges(): void {
+    this.gameplayJustPressed.clear();
+    this.gameplayPadJustPressed.clear();
+  }
+
+  /** Backward-compatible single-step helper if invoked directly. */
+  beginFrame(): void {
+    this.consumeUiEdges();
+    this.consumeGameplayEdges();
+    this.beginRenderFrame();
+  }
+
   private pollGamepad(): void {
-    this.padJustPressed.clear();
     this.padHeld.clear();
     this.padAxisX = 0;
     this.padAxisY = 0;
@@ -169,16 +226,22 @@ export class InputManager {
     this.prevStickDirX = dirX;
     this.prevStickDirY = dirY;
 
+    let anyNewButton = false;
     for (let i = 0; i < pad.buttons.length; i++) {
       const pressed = Boolean(pad.buttons[i]?.pressed);
       if (pressed) {
         this.padHeld.add(i);
         if (!this.prevGamepadButtons[i]) {
-          this.padJustPressed.add(i);
+          this.uiPadJustPressed.add(i);
+          this.gameplayPadJustPressed.add(i);
           this.onUserGesture();
+          anyNewButton = true;
         }
       }
       this.prevGamepadButtons[i] = pressed;
+    }
+    if (anyNewButton) {
+      this.onInputTimestamp?.(performance.now());
     }
   }
 
@@ -187,11 +250,11 @@ export class InputManager {
   }
 
   wasPressed(code: string): boolean {
-    return this.justPressed.has(code);
+    return this.uiJustPressed.has(code);
   }
 
   anyKeyPressed(): boolean {
-    return this.justPressed.size > 0 || this.padJustPressed.size > 0 || this.pointer.clicked;
+    return this.uiJustPressed.size > 0 || this.uiPadJustPressed.size > 0 || this.pointer.clicked;
   }
 
   capturedKey(): string | null {
@@ -202,7 +265,7 @@ export class InputManager {
     return (
       this.wasPressed('ArrowUp') ||
       this.wasPressed('KeyW') ||
-      this.padJustPressed.has(12) ||
+      this.uiPadJustPressed.has(12) ||
       this.stickEdgeY === -1
     );
   }
@@ -211,7 +274,7 @@ export class InputManager {
     return (
       this.wasPressed('ArrowDown') ||
       this.wasPressed('KeyS') ||
-      this.padJustPressed.has(13) ||
+      this.uiPadJustPressed.has(13) ||
       this.stickEdgeY === 1
     );
   }
@@ -220,7 +283,7 @@ export class InputManager {
     return (
       this.wasPressed('ArrowLeft') ||
       this.wasPressed('KeyA') ||
-      this.padJustPressed.has(14) ||
+      this.uiPadJustPressed.has(14) ||
       this.stickEdgeX === -1
     );
   }
@@ -229,7 +292,7 @@ export class InputManager {
     return (
       this.wasPressed('ArrowRight') ||
       this.wasPressed('KeyD') ||
-      this.padJustPressed.has(15) ||
+      this.uiPadJustPressed.has(15) ||
       this.stickEdgeX === 1
     );
   }
@@ -238,7 +301,7 @@ export class InputManager {
     return (
       this.wasPressed('Enter') ||
       this.wasPressed('Space') ||
-      this.padJustPressed.has(0)
+      this.uiPadJustPressed.has(0)
     );
   }
 
@@ -246,7 +309,7 @@ export class InputManager {
     return (
       this.wasPressed('Escape') ||
       this.wasPressed('Backspace') ||
-      this.padJustPressed.has(1)
+      this.uiPadJustPressed.has(1)
     );
   }
 
@@ -254,7 +317,7 @@ export class InputManager {
     return (
       this.wasPressed('KeyP') ||
       this.wasPressed('Escape') ||
-      this.padJustPressed.has(9)
+      this.uiPadJustPressed.has(9)
     );
   }
 
@@ -269,13 +332,13 @@ export class InputManager {
       isSinglePlayer,
       {
         held: this.held,
-        justPressed: this.justPressed,
+        justPressed: this.gameplayJustPressed,
       },
       {
         axisX: this.padAxisX,
         axisY: this.padAxisY,
         heldButtons: this.padHeld,
-        justPressedButtons: this.padJustPressed,
+        justPressedButtons: this.gameplayPadJustPressed,
       }
     );
   }

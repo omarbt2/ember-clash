@@ -21,4 +21,29 @@ export const COMBAT_CONFIG = {
   koShakeFrames: 14,
 } as const;
 
+export const DEFENSE_CONFIG = {
+  maxShieldHp: 60,
+  shieldDecayPerFrame: 0.12,
+  shieldRegenPerFrame: 0.16,
+  shieldReleaseLagFrames: 5,
+  shieldStunBaseFrames: 4,
+  shieldStunPerDamage: 0.55,
+  shieldBreakStunFrames: 105,
+  shieldBreakPopVy: -10.5,
+  shieldPushbackScale: 0.42,
+  spotDodgeDurationFrames: 18,
+  spotDodgeInvulnStart: 2,
+  spotDodgeInvulnEnd: 11,
+  rollDurationFrames: 24,
+  rollInvulnStart: 3,
+  rollInvulnEnd: 13,
+  rollSpeed: 8.8,
+  airDodgeDurationFrames: 26,
+  airDodgeInvulnStart: 3,
+  airDodgeInvulnEnd: 14,
+  airDodgeSpeed: 7.4,
+  airDodgeLandingLagFrames: 10,
+} as const;
+
 export type CombatConfig = typeof COMBAT_CONFIG;
+export type DefenseConfig = typeof DEFENSE_CONFIG;

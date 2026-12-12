@@ -7,10 +7,11 @@ import {
   type ArenaSnapshot,
 } from '../arenas/types.ts';
 import {
-  BASELINE_ATTACKS,
   computeKnockbackVelocity,
+  getAttack,
   type AttackCatalog,
 } from '../combat/attacks.ts';
+import { getCharacterAttackCatalog } from '../combat/characterMovesets.ts';
 import { COMBAT_CONFIG } from '../combat/config.ts';
 import { Fighter } from '../fighters/fighter.ts';
 import { computeMatchStateHash, type MatchStateSnapshot } from '../testing/stateHash.ts';
@@ -18,6 +19,7 @@ import { SIMULATION_CONFIG } from './config.ts';
 import { MatchIntroGate } from './introGate.ts';
 import {
   AttackId,
+  FighterState,
   MatchPhase,
   SfxId,
   type ArenaId,
@@ -54,6 +56,7 @@ interface PendingHit {
   damage: number;
   knockbackVelocity: Vec2;
   hitstunFrames: number;
+  shieldDamageBonus: number;
   impactX: number;
   impactY: number;
 }
@@ -86,7 +89,7 @@ export class Match {
   private introGate = new MatchIntroGate();
   private shakeSeed: number;
   private shakeRng: Xorshift32;
-  private attackCatalog: AttackCatalog;
+  private customAttackCatalog: AttackCatalog | null;
 
   private p1Id: FighterId;
   private p2Id: FighterId;
@@ -111,7 +114,7 @@ export class Match {
     this.configuredArenaSnap = options?.arenaSnapshot ?? null;
     this.arena = new Arena();
     this.reloadConfiguredArena();
-    this.attackCatalog = options?.attackCatalog ?? BASELINE_ATTACKS;
+    this.customAttackCatalog = options?.attackCatalog ?? null;
     this.shakeSeed = options?.shakeRngSeed ?? DEFAULT_SHAKE_SEED;
     this.shakeRng = new Xorshift32(this.shakeSeed);
     this.p1Id = p1Id;
@@ -119,11 +122,15 @@ export class Match {
     this.difficulty = difficulty;
     this.mode = mode;
     this.fighters = [
-      new Fighter(0, p1Id, this.arena, this.attackCatalog),
-      new Fighter(1, p2Id, this.arena, this.attackCatalog),
+      new Fighter(0, p1Id, this.arena, this.catalogFor(p1Id)),
+      new Fighter(1, p2Id, this.arena, this.catalogFor(p2Id)),
     ];
     this.configureControllers();
     this.reset();
+  }
+
+  private catalogFor(fighterId: FighterId): AttackCatalog {
+    return this.customAttackCatalog ?? getCharacterAttackCatalog(fighterId);
   }
 
   get arenaId(): string {
@@ -204,8 +211,8 @@ export class Match {
   reset(): void {
     this.reloadConfiguredArena();
     this.fighters = [
-      new Fighter(0, this.p1Id, this.arena, this.attackCatalog),
-      new Fighter(1, this.p2Id, this.arena, this.attackCatalog),
+      new Fighter(0, this.p1Id, this.arena, this.catalogFor(this.p1Id)),
+      new Fighter(1, this.p2Id, this.arena, this.catalogFor(this.p2Id)),
     ];
     this.respawnTimer = [-1, -1];
     if (this.ai[0]) this.ai[0].reset();
@@ -336,12 +343,15 @@ export class Match {
       const inp = inputs[i];
       if (self.dead || !inp) continue;
 
+      const prevState = self.state;
       self.update(inp.motion, inp.combat, this.arena);
 
       if (self.lastJumpedType === 'first') {
         callbacks?.onSfx?.(SfxId.Jump);
       } else if (self.lastJumpedType === 'double') {
         callbacks?.onSfx?.(SfxId.DoubleJump);
+      } else if (prevState !== FighterState.Dodge && self.state === FighterState.Dodge) {
+        callbacks?.onSfx?.(SfxId.Dodge);
       }
     }
 
@@ -354,6 +364,8 @@ export class Match {
       const activeBoxes = attacker.activeHitboxes();
       if (activeBoxes.length === 0) continue;
 
+      const atk = getAttack(attacker.currentAttackId, attacker.attackCatalog);
+
       for (let d = 0; d < 2; d++) {
         if (d === a) continue;
         const target = this.fighters[d];
@@ -361,19 +373,35 @@ export class Match {
 
         for (const hb of activeBoxes) {
           if (aabbIntersects(hb.box, target.body)) {
+            let finalDamage = hb.damage;
+            let kbScale = 1.0;
+            if (hb.backstabBonus) {
+              const fromBehind = attacker.facing === target.facing;
+              const catchingWhiff = target.isInVulnerableRecovery();
+              if (fromBehind || catchingWhiff) {
+                const mult = atk.backstabMultiplier ?? 1.3;
+                finalDamage = Math.round(hb.damage * mult);
+                kbScale = 1.12;
+              }
+            }
+
             const knockbackVelocity = computeKnockbackVelocity(
               hb,
               attacker.facing,
               target.damagePercent
             );
+            knockbackVelocity.x *= kbScale;
+            knockbackVelocity.y *= kbScale;
+
             pendingHits.push({
               attackerIndex: a,
               targetIndex: d,
               groupIndex: hb.groupIndex,
               attackId: attacker.currentAttackId,
-              damage: hb.damage,
+              damage: finalDamage,
               knockbackVelocity,
               hitstunFrames: hb.hitstunFrames,
+              shieldDamageBonus: hb.shieldDamageBonus ?? 0,
               impactX: hb.box.x + hb.box.w * 0.5,
               impactY: hb.box.y + hb.box.h * 0.5,
             });
@@ -388,10 +416,16 @@ export class Match {
     for (const hit of pendingHits) {
       const attacker = this.fighters[hit.attackerIndex];
       const target = this.fighters[hit.targetIndex];
-      const landed = target.applyHit(hit.damage, hit.knockbackVelocity, hit.hitstunFrames);
+      const result = target.resolveIncomingHit(
+        hit.damage,
+        hit.knockbackVelocity,
+        hit.hitstunFrames,
+        attacker.body.x,
+        hit.shieldDamageBonus
+      );
       attacker.markHitGroup(hit.groupIndex);
 
-      if (landed) {
+      if (result.outcome === 'hit') {
         this.lastHit = {
           x: hit.impactX,
           y: hit.impactY,
@@ -400,7 +434,42 @@ export class Match {
         };
         this.hitSparkAge = COMBAT_CONFIG.hitSparkFrames;
         this.hitStopFrames = COMBAT_CONFIG.hitStopFrames;
-        callbacks?.onSfx?.(hit.attackId === AttackId.Jab ? SfxId.HitLight : SfxId.HitHeavy);
+        const isLight =
+          hit.attackId === AttackId.Jab ||
+          hit.attackId === AttackId.DownTilt ||
+          hit.attackId === AttackId.UpTilt ||
+          hit.attackId === AttackId.NeutralAir;
+        callbacks?.onSfx?.(isLight ? SfxId.HitLight : SfxId.HitHeavy);
+      } else if (result.outcome === 'blocked') {
+        this.lastHit = {
+          x: hit.impactX,
+          y: hit.impactY,
+          valid: true,
+          attackerIndex: hit.attackerIndex,
+        };
+        this.hitSparkAge = Math.max(3, Math.floor(COMBAT_CONFIG.hitSparkFrames * 0.6));
+        this.hitStopFrames = 2;
+        callbacks?.onSfx?.(SfxId.ShieldHit);
+      } else if (result.outcome === 'shield_break') {
+        this.lastHit = {
+          x: hit.impactX,
+          y: hit.impactY,
+          valid: true,
+          attackerIndex: hit.attackerIndex,
+        };
+        this.hitSparkAge = COMBAT_CONFIG.hitSparkFrames;
+        this.hitStopFrames = 6;
+        callbacks?.onSfx?.(SfxId.ShieldBreak);
+      } else if (result.outcome === 'countered') {
+        this.lastHit = {
+          x: hit.impactX,
+          y: hit.impactY,
+          valid: true,
+          attackerIndex: hit.targetIndex,
+        };
+        this.hitSparkAge = COMBAT_CONFIG.hitSparkFrames;
+        this.hitStopFrames = 5;
+        callbacks?.onSfx?.(SfxId.CounterTrigger);
       }
     }
 

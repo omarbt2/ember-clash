@@ -7,6 +7,7 @@ export * from './physics/config.ts';
 export * from './physics/motion.ts';
 export * from './combat/config.ts';
 export * from './combat/attacks.ts';
+export * from './combat/characterMovesets.ts';
 export * from './fighters/types.ts';
 export * from './fighters/roster.ts';
 export * from './fighters/fighter.ts';

@@ -22,6 +22,84 @@ export enum AttackId {
   Jab = 1,
   ForwardTilt = 2,
   NeutralAir = 3,
+  UpTilt = 4,
+  DownTilt = 5,
+  DashAttack = 6,
+  ForwardAir = 7,
+  BackAir = 8,
+  UpAir = 9,
+  DownAir = 10,
+  ForwardSmash = 11,
+  UpSmash = 12,
+  DownSmash = 13,
+  NeutralSpecial = 14,
+  SideSpecial = 15,
+  UpSpecial = 16,
+  DownSpecial = 17,
+}
+
+export type MoveCategory = 'ground' | 'aerial' | 'smash' | 'special';
+export type MoveFacingBehavior = 'lock' | 'flip_to_input' | 'preserve' | 'reverse';
+
+export interface MoveCancelRule {
+  readonly trigger: 'onHit' | 'onShield' | 'alwaysAfterActive';
+  readonly allowedTargets: readonly AttackId[];
+  readonly windowStartFrame: number;
+  readonly windowEndFrame?: number;
+}
+
+export interface MoveImpulse {
+  readonly frame: number;
+  readonly vx?: number;
+  readonly vy?: number;
+  readonly addVx?: number;
+  readonly addVy?: number;
+  readonly overrideAirGravity?: boolean;
+}
+
+export interface MoveAnimationSpec {
+  readonly pose:
+    | 'slash_light'
+    | 'slash_heavy'
+    | 'spin'
+    | 'uppercut'
+    | 'low_sweep'
+    | 'dash_lunge'
+    | 'thrust'
+    | 'dive_kick'
+    | 'pounce'
+    | 'counter'
+    | 'parry_slash'
+    | 'twin_flurry'
+    | 'upper_ascent';
+  readonly lungePx?: number;
+  readonly tiltAngle?: number;
+  readonly trailStyle?:
+    | 'arc'
+    | 'twin_arc'
+    | 'thrust'
+    | 'spin'
+    | 'crescent'
+    | 'ember_flash'
+    | 'shield_burst';
+}
+
+export interface MoveVfxSpec {
+  readonly accentIntensity: number;
+  readonly arcRadius?: number;
+  readonly arcStartRad?: number;
+  readonly arcEndRad?: number;
+  readonly sparkOnHit?: boolean;
+  readonly heavyImpact?: boolean;
+}
+
+export interface CounterWindowSpec {
+  readonly startFrame: number;
+  readonly endFrame: number;
+  readonly damageMultiplier: number;
+  readonly minDamage: number;
+  readonly maxDamage: number;
+  readonly riposteAttackId: AttackId;
 }
 
 export interface AttackHitGroup {
@@ -34,6 +112,9 @@ export interface AttackHitGroup {
   readonly knockbackAngleX: number;
   readonly knockbackAngleY: number;
   readonly hitbox: Aabb;
+  readonly shieldDamageBonus?: number;
+  readonly backstabBonus?: boolean;
+  readonly sweetspot?: boolean;
 }
 
 export interface Attack {
@@ -52,6 +133,22 @@ export interface Attack {
   hitbox: Aabb;
   /** Optional explicit multi-hit groups. When omitted, attack deals a single hit across activeFrames. */
   hitGroups?: readonly AttackHitGroup[];
+  /** Phase 3 data-driven metadata */
+  category?: MoveCategory;
+  inputMapping?: string;
+  facingBehavior?: MoveFacingBehavior;
+  cooldownFrames?: number;
+  cancelRules?: readonly MoveCancelRule[];
+  impulses?: readonly MoveImpulse[];
+  invulnWindow?: { readonly startFrame: number; readonly endFrame: number };
+  superArmorWindow?: { readonly startFrame: number; readonly endFrame: number };
+  counterWindow?: CounterWindowSpec;
+  grantsHelplessOnEnd?: boolean;
+  landingLagFrames?: number;
+  shieldDamageBonus?: number;
+  backstabMultiplier?: number;
+  animation?: MoveAnimationSpec;
+  vfx?: MoveVfxSpec;
 }
 
 export interface PlayerIntent {
@@ -73,6 +170,16 @@ export interface CombatIntent {
   jabPressed: boolean;
   ftiltPressed: boolean;
   nairPressed: boolean;
+  /** Phase 3 extended directional & move inputs (optional for backward compatibility). */
+  upHeld?: boolean;
+  upPressed?: boolean;
+  downHeld?: boolean;
+  attackPressed?: boolean;
+  specialPressed?: boolean;
+  smashPressed?: boolean;
+  shieldHeld?: boolean;
+  dodgePressed?: boolean;
+  moveOverride?: AttackId;
 }
 
 export interface FighterInputFrame {
@@ -87,7 +194,13 @@ export enum FighterState {
   Landing = 3,
   Knockdown = 4,
   TechRoll = 5,
+  Shielding = 6,
+  ShieldStun = 7,
+  ShieldBreak = 8,
+  Dodge = 9,
 }
+
+export type DodgeKind = 'none' | 'spot' | 'roll' | 'air';
 
 export enum MatchPhase {
   Fighting = 0,
@@ -112,6 +225,10 @@ export enum SfxId {
   Unpause = 14,
   LoadingTick = 15,
   Error = 16,
+  ShieldHit = 17,
+  ShieldBreak = 18,
+  Dodge = 19,
+  CounterTrigger = 20,
 }
 
 export type FighterId = 'cat_01' | 'cat_02' | 'cat_03';

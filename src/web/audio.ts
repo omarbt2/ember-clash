@@ -142,6 +142,7 @@ function concatBuffers(parts: Float32Array[]): Float32Array {
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private bank = new Map<SfxId, Float32Array>();
   private audioBuffers = new Map<SfxId, AudioBuffer>();
   private sfxMute = false;
@@ -205,6 +206,22 @@ export class AudioEngine {
       SfxId.Error,
       mixBuffers(synthSine(220, 0.2, 0.01, 0.15, 0), synthSine(233, 0.2, 0.01, 0.15, 0))
     );
+    this.bank.set(
+      SfxId.ShieldHit,
+      mixBuffers(synthTriangle(320, 0.08, 0.003, 0.06, 0), synthNoise(0.05, 0.003, 0.04, 0))
+    );
+    this.bank.set(
+      SfxId.ShieldBreak,
+      mixBuffers(synthSawtooth(620, 140, 0.28, 0.005, 0.22, 0), synthNoise(0.24, 0.005, 0.2, 0))
+    );
+    this.bank.set(SfxId.Dodge, synthSawtooth(360, 180, 0.09, 0.005, 0.07, 0));
+    this.bank.set(
+      SfxId.CounterTrigger,
+      concatBuffers([
+        synthSine(880, 0.045, 0.002, 0.04, 0),
+        synthSine(1320, 0.08, 0.002, 0.07, 0),
+      ])
+    );
   }
 
   unlock(): void {
@@ -212,6 +229,9 @@ export class AudioEngine {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx({ sampleRate: SAMPLE_RATE });
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.connect(this.ctx.destination);
+      this.syncGain();
       for (const [id, samples] of this.bank.entries()) {
         const buf = this.ctx.createBuffer(1, samples.length, SAMPLE_RATE);
         buf.copyToChannel(new Float32Array(samples), 0);
@@ -223,10 +243,17 @@ export class AudioEngine {
     }
   }
 
+  private syncGain(): void {
+    if (!this.masterGain) return;
+    const g = this.sfxMute ? 0 : (this.masterVolume / 100) * (this.sfxVolume / 100) * 0.55;
+    this.masterGain.gain.value = g;
+  }
+
   applySettings(s: Settings): void {
     this.sfxMute = s.sfxMute || s.masterMute;
     this.masterVolume = s.masterVolume;
     this.sfxVolume = s.sfxVolume;
+    this.syncGain();
   }
 
   play(id: SfxId): void {
@@ -234,17 +261,14 @@ export class AudioEngine {
     const gainValue = (this.masterVolume / 100) * (this.sfxVolume / 100) * 0.55;
     if (gainValue <= 0.001) return;
     if (!this.ctx) this.unlock();
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
 
     const buffer = this.audioBuffers.get(id);
     if (!buffer) return;
 
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    const gain = this.ctx.createGain();
-    gain.gain.value = gainValue;
-    src.connect(gain);
-    gain.connect(this.ctx.destination);
+    src.connect(this.masterGain);
     src.start();
   }
 }

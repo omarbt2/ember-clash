@@ -104,8 +104,8 @@ export class Menu {
     this.selectedIndex = 0;
   }
 
-  update(input: InputManager, settings: Settings, audio: AudioEngine): void {
-    this.pulseTick += 1;
+  update(input: InputManager, settings: Settings, audio: AudioEngine, dtSeconds = 1 / 60): void {
+    this.pulseTick += Math.min(3, Math.max(0.1, dtSeconds * 60));
 
     if (this.state === MenuState.Play) {
       return;
@@ -1169,8 +1169,8 @@ export class Menu {
       ctx.fillText(title, x + 22, 154);
 
       rows.forEach(([action, key], idx) => {
-        const ry = 204 + idx * 46;
-        ctx.font = '600 14px "JetBrains Mono", monospace';
+        const ry = 186 + idx * 29;
+        ctx.font = '600 13px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
         ctx.fillStyle = '#d8e2f2';
         ctx.fillText(action, x + 22, ry);
@@ -1180,16 +1180,30 @@ export class Menu {
       });
     };
 
-    const p1Rows: Array<[string, string]> = BIND_KEYS.map((b) => [
-      b.label,
-      b.key === 'jump'
-        ? `${formatKeyCode(settings.p1Bindings[b.key])} / SPACE`
-        : formatKeyCode(settings.p1Bindings[b.key]),
-    ]);
-    const p2Rows: Array<[string, string]> = BIND_KEYS.map((b) => [
-      b.label,
-      formatKeyCode(settings.p2Bindings[b.key]),
-    ]);
+    const p1Rows: Array<[string, string]> = [
+      ...BIND_KEYS.map((b): [string, string] => [
+        b.label,
+        b.key === 'jump'
+          ? `${formatKeyCode(settings.p1Bindings[b.key])} / SPACE`
+          : formatKeyCode(settings.p1Bindings[b.key]),
+      ]),
+      ['UP AIM (UP TILT / AIR / SPEC)', 'I'],
+      ['SPECIAL (NEUTRAL/SIDE/UP/DOWN)', 'U'],
+      ['SMASH ATTACK (HEAVY FINISHER)', 'O'],
+      ['SHIELD GUARD (HOLD)', 'H'],
+      ['DODGE / ROLL / AIR DODGE', 'N'],
+    ];
+    const p2Rows: Array<[string, string]> = [
+      ...BIND_KEYS.map((b): [string, string] => [
+        b.label,
+        formatKeyCode(settings.p2Bindings[b.key]),
+      ]),
+      ['UP AIM (UP TILT / AIR / SPEC)', 'NUM 8'],
+      ['SPECIAL (NEUTRAL/SIDE/UP/DOWN)', 'NUM 4'],
+      ['SMASH ATTACK (HEAVY FINISHER)', 'NUM 5'],
+      ['SHIELD GUARD (HOLD)', 'NUM 6'],
+      ['DODGE / ROLL / AIR DODGE', 'NUM 0'],
+    ];
 
     drawColumn(140, 'PLAYER 1 (KEYBOARD / GAMEPAD)', rgbaStr(COLORS.fighterP1), p1Rows);
     drawColumn(670, 'PLAYER 2 (2P LOCAL MODE)', rgbaStr(COLORS.fighterP2), p2Rows);

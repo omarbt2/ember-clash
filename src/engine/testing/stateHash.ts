@@ -114,6 +114,11 @@ export function computeMatchStateHash(snapshot: MatchStateSnapshot): bigint {
     h.mixUint32(f.landingLagFrames ?? 0);
     h.mixUint32(f.knockdownFrames ?? 0);
     h.mixUint32(f.techFrames ?? 0);
+    h.mixUint32(f.shieldHp ?? 0);
+    h.mixUint32(f.shieldStunFrames ?? 0);
+    h.mixUint32(f.shieldBreakFrames ?? 0);
+    h.mixUint32(f.dodgeFrames ?? 0);
+    h.mixUint32(f.helpless ? 1 : 0);
   }
 
   // --- Match flow ---

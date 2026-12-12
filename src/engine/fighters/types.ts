@@ -1,4 +1,4 @@
-import type { Aabb, AttackId, FighterId, FighterState, Vec2 } from '../core/types.ts';
+import type { Aabb, AttackId, DodgeKind, FighterId, FighterState, Vec2 } from '../core/types.ts';
 
 export const FIGHTER_BODY_WIDTH = 48;
 export const FIGHTER_BODY_HEIGHT = 64;
@@ -11,6 +11,9 @@ export interface ActiveHitbox {
   readonly hitstunFrames: number;
   readonly knockbackAngleX: number;
   readonly knockbackAngleY: number;
+  readonly shieldDamageBonus?: number;
+  readonly backstabBonus?: boolean;
+  readonly sweetspot?: boolean;
 }
 
 export interface FighterSnapshot {
@@ -38,4 +41,11 @@ export interface FighterSnapshot {
   readonly knockdownFrames?: number;
   readonly techFrames?: number;
   readonly onOneWayPlatform?: boolean;
+  readonly shieldHp?: number;
+  readonly shieldStunFrames?: number;
+  readonly shieldBreakFrames?: number;
+  readonly dodgeFrames?: number;
+  readonly dodgeKind?: DodgeKind;
+  readonly helpless?: boolean;
+  readonly counterActive?: boolean;
 }
