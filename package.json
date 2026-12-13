@@ -9,7 +9,8 @@
     "build": "vite build",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --test tests/engine/*.test.ts"
+    "test": "node --experimental-transform-types --test tests/engine/*.test.ts tests/assets/*.test.ts",
+    "validate:assets": "node --experimental-transform-types tools/pixel-pipeline/validateAssets.ts"
   },
   "dependencies": {
     "express": "^5.3.0"

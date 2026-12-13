@@ -1,0 +1,1603 @@
+{
+  "schemaVersion": 1,
+  "characterId": "cat_01",
+  "characterCode": "CAT_01",
+  "characterName": "SIAMESE BLADE",
+  "weapon": "Twin Curved Blades",
+  "referenceAsset": "src/assets/images/cat_01_siamese_fighter_1797021847435.jpg",
+  "format": "horizontal_strip_rgba_png",
+  "cellWidth": 160,
+  "cellHeight": 128,
+  "groundBaseline": 116,
+  "pivot": {
+    "x": 80,
+    "y": 116
+  },
+  "facingDirection": "right",
+  "recommendedRenderDimensions": {
+    "cellWidthPx": 160,
+    "cellHeightPx": 128,
+    "characterStandingHeightPx": 78,
+    "targetWorldBodyHeightPx": 68,
+    "targetWorldSpriteHeightPx": 112,
+    "renderScale": 1.43,
+    "anchorRule": "Align sprite pivot (80, 116) to engine foot ground position (fighter.x + fighter.w/2, fighter.y + fighter.h)."
+  },
+  "facingRules": {
+    "authoredDirection": "right",
+    "flipMethod": "ctx.translate(anchorX, anchorY); ctx.scale(facingDir, 1); drawImage(...) with imageSmoothingEnabled = false",
+    "note": "All sheets are authored facing RIGHT. Mirror horizontally around pivot.x when facingDir === -1."
+  },
+  "assetLoadingRequirements": {
+    "preloadStrategy": "Batch-preload all 38 sprite sheets via HTMLImageElement + createImageBitmap at match/character load before gameplay starts.",
+    "runtimeAllocationRule": "Zero per-frame canvas allocations or PNG decoding during 60Hz render ticks.",
+    "fallbackRetention": "Keep procedural Canvas 2D fallback renderer intact in src/web/fighter.ts until Phase 4.2 integration is validated."
+  },
+  "moveToAnimationMap": {
+    "Jab": "jab",
+    "ForwardTilt": "forward_tilt",
+    "UpTilt": "up_tilt",
+    "DownTilt": "down_tilt",
+    "DashAttack": "dash_attack",
+    "ForwardSmash": "forward_smash",
+    "UpSmash": "up_smash",
+    "DownSmash": "down_smash",
+    "NeutralAir": "neutral_air",
+    "ForwardAir": "forward_air",
+    "BackAir": "back_air",
+    "UpAir": "up_air",
+    "DownAir": "down_air",
+    "NeutralSpecial": "neutral_special",
+    "SideSpecial": "side_special",
+    "UpSpecial": "up_special",
+    "DownSpecial": "down_special"
+  },
+  "stateToAnimationMap": {
+    "Idle": {
+      "groundedIdle": "idle",
+      "groundedWalk": "walk",
+      "groundedRun": "run",
+      "turnaround": "turnaround",
+      "jumpStartup": "jump_startup",
+      "airRising": "rising",
+      "airFalling": "falling",
+      "doubleJump": "double_jump",
+      "fastFall": "fast_fall"
+    },
+    "Landing": "landing",
+    "Attacking": "moveToAnimationMap[fighter.activeAttack]",
+    "Shielding": "shield_idle",
+    "ShieldStun": "shield_hit",
+    "ShieldBreak": "shield_break",
+    "Dodge": {
+      "spot": "spot_dodge",
+      "rollForward": "forward_roll",
+      "rollBackward": "backward_roll",
+      "air": "air_dodge"
+    },
+    "Hitstun": "hitstun",
+    "Knockdown": "knockdown",
+    "TechRoll": "tech_roll",
+    "KO": "ko"
+  },
+  "animationCount": 38,
+  "animations": {
+    "idle": {
+      "characterId": "cat_01",
+      "animationId": "idle",
+      "displayName": "Idle Breathing Stance",
+      "category": "movement",
+      "filePath": "sprites/idle.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 110,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "walk": {
+      "characterId": "cat_01",
+      "animationId": "walk",
+      "displayName": "Combat Walk",
+      "category": "movement",
+      "filePath": "sprites/walk.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 8,
+      "frameDurationMs": 75,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "run": {
+      "characterId": "cat_01",
+      "animationId": "run",
+      "displayName": "Sprint Run",
+      "category": "movement",
+      "filePath": "sprites/run.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 8,
+      "frameDurationMs": 55,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "turnaround": {
+      "characterId": "cat_01",
+      "animationId": "turnaround",
+      "displayName": "Pivot Turnaround",
+      "category": "movement",
+      "filePath": "sprites/turnaround.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 45,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "jump_startup": {
+      "characterId": "cat_01",
+      "animationId": "jump_startup",
+      "displayName": "Jump Crouch Startup",
+      "category": "movement",
+      "filePath": "sprites/jump_startup.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 3,
+      "frameDurationMs": 35,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "rising"
+    },
+    "rising": {
+      "characterId": "cat_01",
+      "animationId": "rising",
+      "displayName": "Airborne Rising",
+      "category": "movement",
+      "filePath": "sprites/rising.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "falling": {
+      "characterId": "cat_01",
+      "animationId": "falling",
+      "displayName": "Airborne Falling",
+      "category": "movement",
+      "filePath": "sprites/falling.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "double_jump": {
+      "characterId": "cat_01",
+      "animationId": "double_jump",
+      "displayName": "Mid-Air Double Jump Flip",
+      "category": "movement",
+      "filePath": "sprites/double_jump.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 40,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling"
+    },
+    "fast_fall": {
+      "characterId": "cat_01",
+      "animationId": "fast_fall",
+      "displayName": "Fast Fall Dive",
+      "category": "movement",
+      "filePath": "sprites/fast_fall.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 55,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "landing": {
+      "characterId": "cat_01",
+      "animationId": "landing",
+      "displayName": "Landing Recovery",
+      "category": "movement",
+      "filePath": "sprites/landing.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 40,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "jab": {
+      "characterId": "cat_01",
+      "animationId": "jab",
+      "displayName": "Twin Quick Slash",
+      "category": "ground_combat",
+      "filePath": "sprites/jab.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 38,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 1,
+        "attackEnumName": "Jab",
+        "moveName": "Twin Quick Slash",
+        "startupFrames": 3,
+        "activeFrames": 2,
+        "recoveryFrames": 4,
+        "totalEngineTicks": 9,
+        "cancelRules": [
+          {
+            "trigger": "onHit",
+            "allowedTargets": [
+              2,
+              4,
+              5,
+              15
+            ],
+            "windowStartFrame": 4,
+            "windowEndFrame": 8
+          }
+        ],
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 2,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 3,
+            "endTick": 4,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 5,
+            "endTick": 6,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 7,
+            "endTick": 8,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "forward_tilt": {
+      "characterId": "cat_01",
+      "animationId": "forward_tilt",
+      "displayName": "Scissor Crescent",
+      "category": "ground_combat",
+      "filePath": "sprites/forward_tilt.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 55,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 2,
+        "attackEnumName": "ForwardTilt",
+        "moveName": "Scissor Crescent",
+        "startupFrames": 6,
+        "activeFrames": 5,
+        "recoveryFrames": 9,
+        "totalEngineTicks": 20,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 2,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 3,
+            "endTick": 5,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 6,
+            "endTick": 7,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 8,
+            "endTick": 10,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 11,
+            "endTick": 14,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 15,
+            "endTick": 19,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "up_tilt": {
+      "characterId": "cat_01",
+      "animationId": "up_tilt",
+      "displayName": "Rising Fang Arc",
+      "category": "ground_combat",
+      "filePath": "sprites/up_tilt.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 60,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 4,
+        "attackEnumName": "UpTilt",
+        "moveName": "Rising Fang Arc",
+        "startupFrames": 5,
+        "activeFrames": 4,
+        "recoveryFrames": 9,
+        "totalEngineTicks": 18,
+        "cancelRules": [
+          {
+            "trigger": "onHit",
+            "allowedTargets": [
+              16
+            ],
+            "windowStartFrame": 8,
+            "windowEndFrame": 14
+          }
+        ],
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 6,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 7,
+            "endTick": 8,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 9,
+            "endTick": 12,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 13,
+            "endTick": 17,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "down_tilt": {
+      "characterId": "cat_01",
+      "animationId": "down_tilt",
+      "displayName": "Low Blade Trip",
+      "category": "ground_combat",
+      "filePath": "sprites/down_tilt.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 62,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 5,
+        "attackEnumName": "DownTilt",
+        "moveName": "Low Blade Trip",
+        "startupFrames": 4,
+        "activeFrames": 3,
+        "recoveryFrames": 8,
+        "totalEngineTicks": 15,
+        "cancelRules": [
+          {
+            "trigger": "onHit",
+            "allowedTargets": [
+              4,
+              2,
+              1
+            ],
+            "windowStartFrame": 6,
+            "windowEndFrame": 12
+          }
+        ],
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 3,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 4,
+            "endTick": 6,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 7,
+            "endTick": 10,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 11,
+            "endTick": 14,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "dash_attack": {
+      "characterId": "cat_01",
+      "animationId": "dash_attack",
+      "displayName": "Twin Slide Rend",
+      "category": "ground_combat",
+      "filePath": "sprites/dash_attack.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 6,
+        "attackEnumName": "DashAttack",
+        "moveName": "Twin Slide Rend",
+        "startupFrames": 5,
+        "activeFrames": 5,
+        "recoveryFrames": 11,
+        "totalEngineTicks": 21,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 6,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 7,
+            "endTick": 9,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 10,
+            "endTick": 14,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 15,
+            "endTick": 20,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "forward_smash": {
+      "characterId": "cat_01",
+      "animationId": "forward_smash",
+      "displayName": "Twin Fang Cross",
+      "category": "ground_combat",
+      "filePath": "sprites/forward_smash.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 7,
+      "frameDurationMs": 83,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 11,
+        "attackEnumName": "ForwardSmash",
+        "moveName": "Twin Fang Cross",
+        "startupFrames": 12,
+        "activeFrames": 5,
+        "recoveryFrames": 18,
+        "totalEngineTicks": 35,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 5,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 6,
+            "endTick": 11,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 12,
+            "endTick": 13,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 14,
+            "endTick": 16,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 17,
+            "endTick": 22,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 23,
+            "endTick": 28,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 6,
+            "startTick": 29,
+            "endTick": 34,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "up_smash": {
+      "characterId": "cat_01",
+      "animationId": "up_smash",
+      "displayName": "Siamese Scissor Fang",
+      "category": "ground_combat",
+      "filePath": "sprites/up_smash.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 7,
+      "frameDurationMs": 83,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 12,
+        "attackEnumName": "UpSmash",
+        "moveName": "Siamese Scissor Fang",
+        "startupFrames": 11,
+        "activeFrames": 6,
+        "recoveryFrames": 18,
+        "totalEngineTicks": 35,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 10,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 11,
+            "endTick": 13,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 14,
+            "endTick": 16,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 17,
+            "endTick": 22,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 23,
+            "endTick": 28,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 6,
+            "startTick": 29,
+            "endTick": 34,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "down_smash": {
+      "characterId": "cat_01",
+      "animationId": "down_smash",
+      "displayName": "Whirling Blade Sweep",
+      "category": "ground_combat",
+      "filePath": "sprites/down_smash.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 88,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 13,
+        "attackEnumName": "DownSmash",
+        "moveName": "Whirling Blade Sweep",
+        "startupFrames": 10,
+        "activeFrames": 5,
+        "recoveryFrames": 17,
+        "totalEngineTicks": 32,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 9,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 10,
+            "endTick": 11,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 12,
+            "endTick": 14,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 15,
+            "endTick": 22,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 23,
+            "endTick": 31,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "neutral_air": {
+      "characterId": "cat_01",
+      "animationId": "neutral_air",
+      "displayName": "Cyclone Twin Spin",
+      "category": "aerial_combat",
+      "filePath": "sprites/neutral_air.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 63,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 3,
+        "attackEnumName": "NeutralAir",
+        "moveName": "Cyclone Twin Spin",
+        "startupFrames": 4,
+        "activeFrames": 6,
+        "recoveryFrames": 9,
+        "totalEngineTicks": 19,
+        "landingLagFrames": 8,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 3,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 4,
+            "endTick": 6,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 7,
+            "endTick": 9,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 10,
+            "endTick": 13,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 14,
+            "endTick": 18,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "forward_air": {
+      "characterId": "cat_01",
+      "animationId": "forward_air",
+      "displayName": "Cross-Wing Slash",
+      "category": "aerial_combat",
+      "filePath": "sprites/forward_air.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 7,
+        "attackEnumName": "ForwardAir",
+        "moveName": "Cross-Wing Slash",
+        "startupFrames": 6,
+        "activeFrames": 5,
+        "recoveryFrames": 10,
+        "totalEngineTicks": 21,
+        "landingLagFrames": 10,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 5,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 6,
+            "endTick": 7,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 8,
+            "endTick": 10,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 11,
+            "endTick": 15,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 16,
+            "endTick": 20,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "back_air": {
+      "characterId": "cat_01",
+      "animationId": "back_air",
+      "displayName": "Reverse Scissor Cut",
+      "category": "aerial_combat",
+      "filePath": "sprites/back_air.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 8,
+        "attackEnumName": "BackAir",
+        "moveName": "Reverse Scissor Cut",
+        "startupFrames": 6,
+        "activeFrames": 4,
+        "recoveryFrames": 11,
+        "totalEngineTicks": 21,
+        "landingLagFrames": 10,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 5,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 6,
+            "endTick": 7,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 8,
+            "endTick": 9,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 10,
+            "endTick": 14,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 15,
+            "endTick": 20,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "up_air": {
+      "characterId": "cat_01",
+      "animationId": "up_air",
+      "displayName": "Dual Sky Flick",
+      "category": "aerial_combat",
+      "filePath": "sprites/up_air.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 63,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 9,
+        "attackEnumName": "UpAir",
+        "moveName": "Dual Sky Flick",
+        "startupFrames": 5,
+        "activeFrames": 4,
+        "recoveryFrames": 10,
+        "totalEngineTicks": 19,
+        "landingLagFrames": 9,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 6,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 7,
+            "endTick": 8,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 9,
+            "endTick": 13,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 14,
+            "endTick": 18,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "down_air": {
+      "characterId": "cat_01",
+      "animationId": "down_air",
+      "displayName": "Spiral Talon Dive",
+      "category": "aerial_combat",
+      "filePath": "sprites/down_air.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 90,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 10,
+        "attackEnumName": "DownAir",
+        "moveName": "Spiral Talon Dive",
+        "startupFrames": 8,
+        "activeFrames": 6,
+        "recoveryFrames": 13,
+        "totalEngineTicks": 27,
+        "landingLagFrames": 12,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 7,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 8,
+            "endTick": 10,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 11,
+            "endTick": 13,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 14,
+            "endTick": 19,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 20,
+            "endTick": 26,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "neutral_special": {
+      "characterId": "cat_01",
+      "animationId": "neutral_special",
+      "displayName": "Whirlwind Flurry",
+      "category": "special",
+      "filePath": "sprites/neutral_special.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 86,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 14,
+        "attackEnumName": "NeutralSpecial",
+        "moveName": "Whirlwind Flurry",
+        "startupFrames": 8,
+        "activeFrames": 9,
+        "recoveryFrames": 14,
+        "totalEngineTicks": 31,
+        "cooldownFrames": 32,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 7,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 8,
+            "endTick": 10,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 11,
+            "endTick": 13,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 14,
+            "endTick": 16,
+            "phase": "active",
+            "hitGroupIndex": 2
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 17,
+            "endTick": 23,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 24,
+            "endTick": 30,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "side_special": {
+      "characterId": "cat_01",
+      "animationId": "side_special",
+      "displayName": "Crescent Dash",
+      "category": "special",
+      "filePath": "sprites/side_special.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 96,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 15,
+        "attackEnumName": "SideSpecial",
+        "moveName": "Crescent Dash",
+        "startupFrames": 7,
+        "activeFrames": 7,
+        "recoveryFrames": 15,
+        "totalEngineTicks": 29,
+        "cooldownFrames": 42,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 6,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 7,
+            "endTick": 9,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 10,
+            "endTick": 13,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 14,
+            "endTick": 20,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 21,
+            "endTick": 28,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "up_special": {
+      "characterId": "cat_01",
+      "animationId": "up_special",
+      "displayName": "Tempest Spiral Ascent",
+      "category": "special",
+      "filePath": "sprites/up_special.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 100,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling",
+      "engineTiming": {
+        "attackId": 16,
+        "attackEnumName": "UpSpecial",
+        "moveName": "Tempest Spiral Ascent",
+        "startupFrames": 5,
+        "activeFrames": 11,
+        "recoveryFrames": 14,
+        "totalEngineTicks": 30,
+        "cooldownFrames": 20,
+        "grantsHelplessOnEnd": true,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 4,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 5,
+            "endTick": 9,
+            "phase": "active",
+            "hitGroupIndex": 0
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 10,
+            "endTick": 15,
+            "phase": "active",
+            "hitGroupIndex": 1
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 16,
+            "endTick": 22,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 23,
+            "endTick": 29,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "down_special": {
+      "characterId": "cat_01",
+      "animationId": "down_special",
+      "displayName": "Feint & Sweep",
+      "category": "special",
+      "filePath": "sprites/down_special.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 83,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle",
+      "engineTiming": {
+        "attackId": 17,
+        "attackEnumName": "DownSpecial",
+        "moveName": "Feint & Sweep",
+        "startupFrames": 9,
+        "activeFrames": 5,
+        "recoveryFrames": 16,
+        "totalEngineTicks": 30,
+        "cooldownFrames": 40,
+        "frameTickRanges": [
+          {
+            "frameIndex": 0,
+            "startTick": 0,
+            "endTick": 3,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 1,
+            "startTick": 4,
+            "endTick": 8,
+            "phase": "startup"
+          },
+          {
+            "frameIndex": 2,
+            "startTick": 9,
+            "endTick": 10,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 3,
+            "startTick": 11,
+            "endTick": 13,
+            "phase": "active"
+          },
+          {
+            "frameIndex": 4,
+            "startTick": 14,
+            "endTick": 21,
+            "phase": "recovery"
+          },
+          {
+            "frameIndex": 5,
+            "startTick": 22,
+            "endTick": 29,
+            "phase": "recovery"
+          }
+        ]
+      }
+    },
+    "shield_idle": {
+      "characterId": "cat_01",
+      "animationId": "shield_idle",
+      "displayName": "Shield Guard",
+      "category": "defensive",
+      "filePath": "sprites/shield_idle.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 90,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "shield_hit": {
+      "characterId": "cat_01",
+      "animationId": "shield_hit",
+      "displayName": "Shield Impact",
+      "category": "defensive",
+      "filePath": "sprites/shield_hit.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 3,
+      "frameDurationMs": 55,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "shield_idle"
+    },
+    "shield_break": {
+      "characterId": "cat_01",
+      "animationId": "shield_break",
+      "displayName": "Shield Break Dizzy",
+      "category": "defensive",
+      "filePath": "sprites/shield_break.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 110,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "spot_dodge": {
+      "characterId": "cat_01",
+      "animationId": "spot_dodge",
+      "displayName": "Spot Dodge",
+      "category": "defensive",
+      "filePath": "sprites/spot_dodge.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 75,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "forward_roll": {
+      "characterId": "cat_01",
+      "animationId": "forward_roll",
+      "displayName": "Forward Roll",
+      "category": "defensive",
+      "filePath": "sprites/forward_roll.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 65,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "backward_roll": {
+      "characterId": "cat_01",
+      "animationId": "backward_roll",
+      "displayName": "Backward Roll",
+      "category": "defensive",
+      "filePath": "sprites/backward_roll.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 65,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "air_dodge": {
+      "characterId": "cat_01",
+      "animationId": "air_dodge",
+      "displayName": "Air Dodge",
+      "category": "defensive",
+      "filePath": "sprites/air_dodge.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 70,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "falling"
+    },
+    "hitstun": {
+      "characterId": "cat_01",
+      "animationId": "hitstun",
+      "displayName": "Hitstun Recoil",
+      "category": "defensive",
+      "filePath": "sprites/hitstun.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 4,
+      "frameDurationMs": 75,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    },
+    "knockdown": {
+      "characterId": "cat_01",
+      "animationId": "knockdown",
+      "displayName": "Knockdown",
+      "category": "defensive",
+      "filePath": "sprites/knockdown.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 3,
+      "frameDurationMs": 95,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": null
+    },
+    "tech_roll": {
+      "characterId": "cat_01",
+      "animationId": "tech_roll",
+      "displayName": "Tech Roll Recovery",
+      "category": "defensive",
+      "filePath": "sprites/tech_roll.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 5,
+      "frameDurationMs": 60,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": false,
+      "transitionTo": "idle"
+    },
+    "ko": {
+      "characterId": "cat_01",
+      "animationId": "ko",
+      "displayName": "KO Launch Tumble",
+      "category": "defensive",
+      "filePath": "sprites/ko.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 75,
+      "facingDirection": "right",
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "groundBaseline": 116,
+      "loop": true,
+      "transitionTo": null
+    }
+  }
+}

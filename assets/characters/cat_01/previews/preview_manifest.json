@@ -1,0 +1,119 @@
+{
+  "characterId": "CAT_01",
+  "displayName": "Siamese Blade",
+  "scope": "rework-visual-proof-3-animations",
+  "cellSize": {
+    "width": 160,
+    "height": 128
+  },
+  "groundBaselineY": 116,
+  "pivot": {
+    "x": 80,
+    "y": 116
+  },
+  "allValid": true,
+  "animations": {
+    "idle": {
+      "spriteSheet": "idle_strip.png",
+      "previewSheet": "idle_preview.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 8,
+      "frameDurationMs": 100,
+      "loop": true,
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "phases": [
+        "F0 IDLE",
+        "F1 IDLE",
+        "F2 IDLE",
+        "F3 IDLE",
+        "F4 IDLE",
+        "F5 IDLE",
+        "F6 IDLE",
+        "F7 IDLE"
+      ]
+    },
+    "jab": {
+      "spriteSheet": "jab_strip.png",
+      "previewSheet": "jab_preview.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 6,
+      "frameDurationMs": 42,
+      "loop": false,
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "phases": [
+        "F0 ANTICIPATION",
+        "F1 STARTUP",
+        "F2 ACTIVE",
+        "F3 IMPACT",
+        "F4 FOLLOW-THRU",
+        "F5 RECOVERY"
+      ],
+      "attackId": 1,
+      "moveName": "Twin Quick Slash",
+      "engineTiming": {
+        "startupFrames": 3,
+        "activeFrames": 2,
+        "recoveryFrames": 4,
+        "totalTicks": 9,
+        "hitWindows": [
+          {
+            "groupIndex": 0,
+            "startTick": 3,
+            "endTick": 4
+          }
+        ]
+      }
+    },
+    "forward_tilt": {
+      "spriteSheet": "forward_tilt_strip.png",
+      "previewSheet": "forward_tilt_preview.png",
+      "frameWidth": 160,
+      "frameHeight": 128,
+      "frameCount": 8,
+      "frameDurationMs": 52,
+      "loop": false,
+      "pivot": {
+        "x": 80,
+        "y": 116
+      },
+      "phases": [
+        "F0 ANTICIPATION",
+        "F1 STARTUP",
+        "F2 ACTIVE 1",
+        "F3 IMPACT 1",
+        "F4 ACTIVE 2 CROSS",
+        "F5 IMPACT 2 SPREAD",
+        "F6 FOLLOW-THRU",
+        "F7 RECOVERY"
+      ],
+      "attackId": 2,
+      "moveName": "Scissor Crescent",
+      "engineTiming": {
+        "startupFrames": 6,
+        "activeFrames": 5,
+        "recoveryFrames": 9,
+        "totalTicks": 20,
+        "hitWindows": [
+          {
+            "groupIndex": 0,
+            "startTick": 6,
+            "endTick": 7
+          },
+          {
+            "groupIndex": 1,
+            "startTick": 8,
+            "endTick": 10
+          }
+        ]
+      }
+    }
+  }
+}

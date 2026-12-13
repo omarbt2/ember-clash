@@ -1,0 +1,296 @@
+{
+  "idle": {
+    "frameCount": 8,
+    "adjacentPixelDiffPct": [
+      45.7,
+      34.9,
+      43.6,
+      49.2,
+      48.2,
+      38.1,
+      39.2,
+      49.3
+    ],
+    "weaponMotionDeltas": [
+      7.4,
+      7.7,
+      7.7,
+      7.4,
+      7.4,
+      7.7,
+      7.7
+    ],
+    "phases": [
+      "F0 IDLE",
+      "F1 IDLE",
+      "F2 IDLE",
+      "F3 IDLE",
+      "F4 IDLE",
+      "F5 IDLE",
+      "F6 IDLE",
+      "F7 IDLE"
+    ],
+    "validation": {
+      "valid": true,
+      "width": 1280,
+      "height": 128,
+      "bitDepth": 8,
+      "colorType": 6,
+      "frameBounds": [
+        {
+          "frame": 0,
+          "opaquePixels": 2489,
+          "minX": 47,
+          "maxX": 117,
+          "minY": 26,
+          "maxY": 118
+        },
+        {
+          "frame": 1,
+          "opaquePixels": 2475,
+          "minX": 46,
+          "maxX": 117,
+          "minY": 28,
+          "maxY": 118
+        },
+        {
+          "frame": 2,
+          "opaquePixels": 2456,
+          "minX": 42,
+          "maxX": 117,
+          "minY": 28,
+          "maxY": 118
+        },
+        {
+          "frame": 3,
+          "opaquePixels": 2474,
+          "minX": 38,
+          "maxX": 117,
+          "minY": 28,
+          "maxY": 118
+        },
+        {
+          "frame": 4,
+          "opaquePixels": 2479,
+          "minX": 37,
+          "maxX": 117,
+          "minY": 26,
+          "maxY": 118
+        },
+        {
+          "frame": 5,
+          "opaquePixels": 2496,
+          "minX": 38,
+          "maxX": 117,
+          "minY": 24,
+          "maxY": 118
+        },
+        {
+          "frame": 6,
+          "opaquePixels": 2503,
+          "minX": 42,
+          "maxX": 117,
+          "minY": 23,
+          "maxY": 118
+        },
+        {
+          "frame": 7,
+          "opaquePixels": 2498,
+          "minX": 46,
+          "maxX": 117,
+          "minY": 24,
+          "maxY": 118
+        }
+      ],
+      "errors": []
+    }
+  },
+  "jab": {
+    "frameCount": 6,
+    "adjacentPixelDiffPct": [
+      92.3,
+      94.9,
+      74.2,
+      92.3,
+      89
+    ],
+    "weaponMotionDeltas": [
+      448,
+      138.3,
+      34.3,
+      252.3,
+      87.9
+    ],
+    "phases": [
+      "F0 ANTICIPATION",
+      "F1 STARTUP",
+      "F2 ACTIVE",
+      "F3 IMPACT",
+      "F4 FOLLOW-THRU",
+      "F5 RECOVERY"
+    ],
+    "validation": {
+      "valid": true,
+      "width": 960,
+      "height": 128,
+      "bitDepth": 8,
+      "colorType": 6,
+      "frameBounds": [
+        {
+          "frame": 0,
+          "opaquePixels": 2540,
+          "minX": 25,
+          "maxX": 120,
+          "minY": 31,
+          "maxY": 118
+        },
+        {
+          "frame": 1,
+          "opaquePixels": 2319,
+          "minX": 34,
+          "maxX": 108,
+          "minY": 21,
+          "maxY": 118
+        },
+        {
+          "frame": 2,
+          "opaquePixels": 2963,
+          "minX": 32,
+          "maxX": 149,
+          "minY": 32,
+          "maxY": 118
+        },
+        {
+          "frame": 3,
+          "opaquePixels": 2980,
+          "minX": 32,
+          "maxX": 151,
+          "minY": 37,
+          "maxY": 118
+        },
+        {
+          "frame": 4,
+          "opaquePixels": 2739,
+          "minX": 36,
+          "maxX": 147,
+          "minY": 30,
+          "maxY": 118
+        },
+        {
+          "frame": 5,
+          "opaquePixels": 2414,
+          "minX": 41,
+          "maxX": 118,
+          "minY": 27,
+          "maxY": 118
+        }
+      ],
+      "errors": []
+    }
+  },
+  "forward_tilt": {
+    "frameCount": 8,
+    "adjacentPixelDiffPct": [
+      97.5,
+      94,
+      78.5,
+      76.8,
+      75.3,
+      92.7,
+      87.6
+    ],
+    "weaponMotionDeltas": [
+      144.6,
+      399.9,
+      236.3,
+      95.8,
+      93.2,
+      107.5,
+      118.6
+    ],
+    "phases": [
+      "F0 ANTICIPATION",
+      "F1 STARTUP",
+      "F2 ACTIVE 1",
+      "F3 IMPACT 1",
+      "F4 ACTIVE 2 CROSS",
+      "F5 IMPACT 2 SPREAD",
+      "F6 FOLLOW-THRU",
+      "F7 RECOVERY"
+    ],
+    "validation": {
+      "valid": true,
+      "width": 1280,
+      "height": 128,
+      "bitDepth": 8,
+      "colorType": 6,
+      "frameBounds": [
+        {
+          "frame": 0,
+          "opaquePixels": 2480,
+          "minX": 28,
+          "maxX": 96,
+          "minY": 20,
+          "maxY": 118
+        },
+        {
+          "frame": 1,
+          "opaquePixels": 2822,
+          "minX": 32,
+          "maxX": 113,
+          "minY": 12,
+          "maxY": 118
+        },
+        {
+          "frame": 2,
+          "opaquePixels": 3090,
+          "minX": 32,
+          "maxX": 147,
+          "minY": 33,
+          "maxY": 118
+        },
+        {
+          "frame": 3,
+          "opaquePixels": 2788,
+          "minX": 32,
+          "maxX": 141,
+          "minY": 35,
+          "maxY": 118
+        },
+        {
+          "frame": 4,
+          "opaquePixels": 2997,
+          "minX": 33,
+          "maxX": 151,
+          "minY": 37,
+          "maxY": 118
+        },
+        {
+          "frame": 5,
+          "opaquePixels": 3075,
+          "minX": 34,
+          "maxX": 149,
+          "minY": 21,
+          "maxY": 118
+        },
+        {
+          "frame": 6,
+          "opaquePixels": 2441,
+          "minX": 38,
+          "maxX": 126,
+          "minY": 29,
+          "maxY": 118
+        },
+        {
+          "frame": 7,
+          "opaquePixels": 2456,
+          "minX": 42,
+          "maxX": 117,
+          "minY": 27,
+          "maxY": 118
+        }
+      ],
+      "errors": []
+    }
+  }
+}
