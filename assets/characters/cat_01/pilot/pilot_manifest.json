@@ -1,0 +1,126 @@
+{
+  "characterId": "cat_01",
+  "cellWidth": 160,
+  "cellHeight": 128,
+  "pivot": {
+    "x": 80,
+    "y": 116
+  },
+  "scaleMethod": "nearest-neighbor",
+  "scaleFactor": 0.28,
+  "animations": [
+    {
+      "id": "idle",
+      "frameCount": 8,
+      "delayCs": 14,
+      "framePaths": [
+        "assets/characters/cat_01/frames/idle/frame_00.png",
+        "assets/characters/cat_01/frames/idle/frame_01.png",
+        "assets/characters/cat_01/frames/idle/frame_02.png",
+        "assets/characters/cat_01/frames/idle/frame_03.png",
+        "assets/characters/cat_01/frames/idle/frame_04.png",
+        "assets/characters/cat_01/frames/idle/frame_05.png",
+        "assets/characters/cat_01/frames/idle/frame_06.png",
+        "assets/characters/cat_01/frames/idle/frame_07.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/idle.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/idle_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/idle.gif"
+    },
+    {
+      "id": "jab",
+      "frameCount": 8,
+      "delayCs": 9,
+      "framePaths": [
+        "assets/characters/cat_01/frames/jab/frame_00.png",
+        "assets/characters/cat_01/frames/jab/frame_01.png",
+        "assets/characters/cat_01/frames/jab/frame_02.png",
+        "assets/characters/cat_01/frames/jab/frame_03.png",
+        "assets/characters/cat_01/frames/jab/frame_04.png",
+        "assets/characters/cat_01/frames/jab/frame_05.png",
+        "assets/characters/cat_01/frames/jab/frame_06.png",
+        "assets/characters/cat_01/frames/jab/frame_07.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/jab.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/jab_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/jab.gif"
+    },
+    {
+      "id": "forward_tilt",
+      "frameCount": 10,
+      "delayCs": 10,
+      "framePaths": [
+        "assets/characters/cat_01/frames/forward_tilt/frame_00.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_01.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_02.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_03.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_04.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_05.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_06.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_07.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_08.png",
+        "assets/characters/cat_01/frames/forward_tilt/frame_09.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/forward_tilt.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/forward_tilt_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/forward_tilt.gif"
+    },
+    {
+      "id": "forward_smash",
+      "frameCount": 10,
+      "delayCs": 11,
+      "framePaths": [
+        "assets/characters/cat_01/frames/forward_smash/frame_00.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_01.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_02.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_03.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_04.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_05.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_06.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_07.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_08.png",
+        "assets/characters/cat_01/frames/forward_smash/frame_09.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/forward_smash.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/forward_smash_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/forward_smash.gif"
+    },
+    {
+      "id": "walk",
+      "frameCount": 8,
+      "delayCs": 9,
+      "framePaths": [
+        "assets/characters/cat_01/frames/walk/frame_00.png",
+        "assets/characters/cat_01/frames/walk/frame_01.png",
+        "assets/characters/cat_01/frames/walk/frame_02.png",
+        "assets/characters/cat_01/frames/walk/frame_03.png",
+        "assets/characters/cat_01/frames/walk/frame_04.png",
+        "assets/characters/cat_01/frames/walk/frame_05.png",
+        "assets/characters/cat_01/frames/walk/frame_06.png",
+        "assets/characters/cat_01/frames/walk/frame_07.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/walk.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/walk_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/walk.gif"
+    },
+    {
+      "id": "run",
+      "frameCount": 7,
+      "delayCs": 8,
+      "framePaths": [
+        "assets/characters/cat_01/frames/run/frame_00.png",
+        "assets/characters/cat_01/frames/run/frame_01.png",
+        "assets/characters/cat_01/frames/run/frame_02.png",
+        "assets/characters/cat_01/frames/run/frame_03.png",
+        "assets/characters/cat_01/frames/run/frame_04.png",
+        "assets/characters/cat_01/frames/run/frame_05.png",
+        "assets/characters/cat_01/frames/run/frame_06.png"
+      ],
+      "spriteSheetPath": "assets/characters/cat_01/pilot/sprites/run.png",
+      "contactSheetPath": "assets/characters/cat_01/pilot/contact_sheets/run_contact.png",
+      "gifPath": "assets/characters/cat_01/pilot/gifs/run.gif"
+    }
+  ],
+  "combinedContactSheet": "assets/characters/cat_01/pilot/contact_sheets/cat_01_combined_contact.png",
+  "combinedGif": "assets/characters/cat_01/pilot/gifs/cat_01_combined_preview.gif"
+}
