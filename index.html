@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ember Clash</title>
+    <meta
+      name="description"
+      content="An original 2D platform-fighting game built in C++20 and SDL3, compiled to WebAssembly."
+    />
+    <meta property="og:title" content="Ember Clash" />
+    <meta
+      property="og:description"
+      content="An original 2D platform-fighting game built in C++20 and SDL3, compiled to WebAssembly."
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #0e121e;
+        color: #f5f5fa;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      #game-shell {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #0e121e;
+      }
+
+      #stage-frame {
+        position: relative;
+        width: min(100vw, calc(100vh * 16 / 9));
+        height: min(100vh, calc(100vw * 9 / 16));
+        max-width: 100%;
+        max-height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #0e121e;
+      }
+
+      #ember-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background-color: #0e121e;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        outline: none;
+      }
+
+      .boot-fallback {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        background-color: #0e121e;
+        color: #f5f5fa;
+        box-sizing: border-box;
+      }
+
+      .boot-fallback[hidden] {
+        display: none;
+      }
+
+      .boot-fallback h1 {
+        margin: 0 0 12px;
+        font-size: 24px;
+        color: #f0c850;
+        letter-spacing: 0.06em;
+      }
+
+      .boot-fallback p {
+        margin: 0;
+        max-width: 520px;
+        line-height: 1.5;
+        color: #cbd5e1;
+      }
+
+      .boot-fallback pre {
+        margin: 14px 0 0;
+        padding: 12px 14px;
+        max-width: 640px;
+        width: 100%;
+        overflow: auto;
+        text-align: left;
+        font-size: 12px;
+        background: #141a2b;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        color: #fca5a5;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-shell">
+      <div id="stage-frame">
+        <canvas
+          id="ember-canvas"
+          width="1280"
+          height="720"
+          tabindex="0"
+          aria-label="Ember Clash game canvas"
+        ></canvas>
+        <div id="boot-error" class="boot-fallback" role="alert" hidden>
+          <h1>EMBER CLASH — FAILED TO START</h1>
+          <p>
+            The game frontend encountered an initialization error. Check the browser console for
+            details and reload to retry.
+          </p>
+          <pre id="boot-error-detail"></pre>
+        </div>
+        <noscript>
+          <div class="boot-fallback">
+            <h1>EMBER CLASH</h1>
+            <p>JavaScript is required to run Ember Clash in the browser.</p>
+          </div>
+        </noscript>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var shown = false;
+        window.__EMBER_SHOW_BOOT_ERROR__ = function (detail) {
+          if (shown) return;
+          shown = true;
+          var panel = document.getElementById('boot-error');
+          var text = document.getElementById('boot-error-detail');
+          if (text) {
+            text.textContent = detail || 'Unknown initialization error.';
+          }
+          if (panel) {
+            panel.hidden = false;
+          }
+        };
+        window.addEventListener('error', function (event) {
+          if (!window.__EMBER_APP__) {
+            var msg =
+              (event && event.error && (event.error.stack || event.error.message)) ||
+              (event && event.message) ||
+              'Script error during startup.';
+            window.__EMBER_SHOW_BOOT_ERROR__(msg);
+          }
+        });
+        window.addEventListener('unhandledrejection', function (event) {
+          if (!window.__EMBER_APP__) {
+            var reason = event && event.reason;
+            var msg =
+              (reason && (reason.stack || reason.message)) ||
+              String(reason || 'Unhandled promise rejection during startup.');
+            window.__EMBER_SHOW_BOOT_ERROR__(msg);
+          }
+        });
+      })();
+    </script>
+    <script
+      type="module"
+      src="/src/web/main.ts"
+      onerror="window.__EMBER_SHOW_BOOT_ERROR__ && window.__EMBER_SHOW_BOOT_ERROR__('Failed to load /src/web/main.ts module.');"
+    ></script>
+  </body>
+</html>

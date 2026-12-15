@@ -644,13 +644,31 @@ class EmberClashApp {
   }
 }
 
-const canvas = document.getElementById('ember-canvas') as HTMLCanvasElement | null;
-if (canvas) {
-  const existing = (window as unknown as { __EMBER_APP__?: EmberClashApp }).__EMBER_APP__;
-  if (existing) {
-    existing.stop();
+const showBootError = (detail: string): void => {
+  const win = window as unknown as { __EMBER_SHOW_BOOT_ERROR__?: (msg: string) => void };
+  if (typeof win.__EMBER_SHOW_BOOT_ERROR__ === 'function') {
+    win.__EMBER_SHOW_BOOT_ERROR__(detail);
   }
-  const app = new EmberClashApp(canvas);
-  (window as unknown as { __EMBER_APP__?: EmberClashApp }).__EMBER_APP__ = app;
-  app.start();
+};
+
+const canvas = document.getElementById('ember-canvas') as HTMLCanvasElement | null;
+if (!canvas) {
+  const msg = 'Canvas element "#ember-canvas" was not found in the document.';
+  console.error(msg);
+  showBootError(msg);
+} else {
+  try {
+    const existing = (window as unknown as { __EMBER_APP__?: EmberClashApp }).__EMBER_APP__;
+    if (existing) {
+      existing.stop();
+    }
+    const app = new EmberClashApp(canvas);
+    (window as unknown as { __EMBER_APP__?: EmberClashApp }).__EMBER_APP__ = app;
+    app.start();
+    canvas.focus();
+  } catch (err) {
+    const msg = err instanceof Error ? err.stack || err.message : String(err);
+    console.error('Failed to initialize Ember Clash:', err);
+    showBootError(msg);
+  }
 }

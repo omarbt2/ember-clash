@@ -75,8 +75,9 @@ build-web/
 *.html
 *.wasm
 *.mem
-# Whitelist: any HTML / JS / CSS inside the checked-in web/ folder is
-# allowed (and is the only place we keep .html / .js / .wasm sources).
+# Whitelist: root Vite entry `index.html` and checked-in assets under `web/`
+# remain tracked by Git.
+!index.html
 !web/
 !web/**/*.html
 !web/**/*.js
